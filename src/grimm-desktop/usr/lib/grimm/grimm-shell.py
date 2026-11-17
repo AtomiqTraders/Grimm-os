@@ -40,7 +40,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.3.0'
+VERSION = '0.4.0'
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
 RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
@@ -53,6 +53,7 @@ BAR_H, DOCK_W, GAP = 38, 56, 8
 DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'xfce4-terminal.desktop', 'org.xfce.mousepad.desktop',
                   'grimm:settings']
 BUILTINS = {  # name: (title, theme icon, default size)
+    'welcome': ('Welcome to Grimm OS', 'preferences-desktop', (760, 560)),
     'notes': ('Notes', 'accessories-text-editor', (540, 400)),
     'calc': ('Calculator', 'accessories-calculator', (300, 440)),
     'monitor': ('System Monitor', 'utilities-system-monitor', (500, 560)),
@@ -64,8 +65,14 @@ CAT_MAP = [('web', {'X-Grimm-Web'}), ('dev', {'Development'}),
            ('util', {'Utility', 'Accessories'})]
 HIDE_IDS = {'install-debian.desktop', 'calamares.desktop', 'debian-xterm.desktop', 'debian-uxterm.desktop',
             'openbox.desktop', 'lxpolkit.desktop', 'pcmanfm-desktop-pref.desktop'}
-SETTING_KEYS = {'skin': str, 'auto': bool, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool}
-SETTING_CHOICES = {'skin': ('dark', 'cyber', 'light'), 'night': ('off', 'on', 'auto')}
+SKINS = {'eclipse': ('#08070d', False), 'aurora': ('#060b0d', False), 'ember': ('#0c0907', False),  # id: (background, light?)
+         'neon': ('#070818', False), 'lake': ('#e9edf3', True), 'mist': ('#efeae8', True)}
+OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # names before 0.4
+ACCENTS = ('', '#8f6ff7', '#4c8dff', '#2ec4b6', '#3ddc97', '#ff9d3d', '#ff5d73', '#ff4fa3')  # '' = the theme's own
+WALLS = ('theme', 'art', 'custom') + tuple(SKINS)  # theme = the photo that belongs to the current theme
+SETTING_KEYS = {'skin': str, 'auto': bool, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
+                'accent': str, 'wall': str}
+SETTING_CHOICES = {'skin': tuple(SKINS), 'night': ('off', 'on', 'auto'), 'accent': ACCENTS, 'wall': WALLS}
 NIGHT_K = 4200  # night light colour temperature
 BAT_ALERTS = ((3, 'critical', 'Battery at {}%', 'Grimm OS will sleep in 30 seconds unless you plug in.'),
               (5, 'critical', 'Battery at {}%', 'Plug in now.'),
@@ -257,6 +264,7 @@ class Shell:
         self.mem_total = meminfo().get('MemTotal', 0)
         self.low_spec = self.mem_total <= int(4.5 * 1048576) or (os.cpu_count() or 4) <= 2
         self.s = self.load_settings()
+        self.usage = load_json('usage.json', {})
         self.theme = Gtk.IconTheme.get_default()
 
         self.start_socket()
@@ -276,27 +284,74 @@ class Shell:
         self.apply_night()
         GLib.timeout_add_seconds(3, lambda: self.apply_dnd() and False)  # dunst starts alongside the shell
         GLib.timeout_add_seconds(60, self.minute)
+        if not os.path.exists(os.path.join(CONF_DIR, 'welcome-done')):
+            GLib.timeout_add_seconds(2, lambda: self.open_builtin('welcome') and False)
 
     # ---------- settings
     def load_settings(self):
         s = load_json('settings.json', {})
-        d = {'skin': 'dark', 'auto': False, 'perf': None, 'calm': False, 'quote': 'Better things are coming.',
-             'night': 'off', 'dnd': False, 'pinned': list(DEFAULT_PINNED)}
+        d = {'skin': 'eclipse', 'auto': False, 'perf': None, 'calm': False, 'quote': 'Better things are coming.',
+             'night': 'off', 'dnd': False, 'accent': '', 'wall': 'theme', 'pinned': list(DEFAULT_PINNED)}
         d.update({k: v for k, v in s.items() if k in d})
+        d['skin'] = OLD_SKINS.get(d['skin'], d['skin'])
         for k, ok in SETTING_CHOICES.items():
             if d[k] not in ok:
                 d[k] = ok[0]
         return d
 
     def skin_now(self):
+        """With auto theme: a light theme from 07:00 to 18:00 and a dark one otherwise, keeping the user's pick
+        whenever it already fits the time of day."""
+        skin = self.s['skin']
         if self.s['auto']:
-            hour = time.localtime().tm_hour
-            return 'light' if 7 <= hour < 18 else self.s['skin'] if self.s['skin'] != 'light' else 'dark'
-        return self.s['skin']
+            day = 7 <= time.localtime().tm_hour < 18
+            if SKINS[skin][1] != day:
+                return 'lake' if day else 'eclipse'
+        return skin
 
     def settings_state(self):
         perf = self.s['perf'] if self.s['perf'] is not None else self.low_spec
-        return dict(self.s, skinNow=self.skin_now(), perfNow=perf, nightNow=self.night_now(), lowSpec=self.low_spec, live=LIVE)
+        custom = os.path.join(CONF_DIR, 'wall-custom.jpg')
+        wall_uri = ''
+        if os.path.exists(custom):
+            wall_uri = GLib.filename_to_uri(custom, None) + '?' + str(int(os.path.getmtime(custom)))
+        return dict(self.s, skinNow=self.skin_now(), perfNow=perf, nightNow=self.night_now(), lowSpec=self.low_spec, live=LIVE,
+                    wallUri=wall_uri, wallSrc=self.wall_src(), lightNow=SKINS[self.skin_now()][1])
+
+    def wall_src(self):
+        """The desktop photo, scaled and cropped once to the exact desktop size and cached, so WebKit never has to
+        rescale it when the clock or stats widget repaints over it."""
+        w = self.s['wall']
+        if w == 'art':
+            return ''
+        src = os.path.join(CONF_DIR, 'wall-custom.jpg') if w == 'custom' else \
+            os.path.normpath(os.path.join(SHELL_DIR, '..', 'walls', (self.skin_now() if w == 'theme' else w) + '.jpg'))
+        if not os.path.exists(src):
+            return ''
+        try:
+            r = self.monitor_rect()
+            tw, th = max(1, r.width - DOCK_W), max(1, r.height - BAR_H)
+        except Exception:
+            return GLib.filename_to_uri(src, None)
+        cache_dir = os.path.join(GLib.get_user_cache_dir(), 'grimm')
+        name = 'wall-%s-%d-%dx%d.jpg' % (os.path.basename(src)[:-4], int(os.path.getmtime(src)), tw, th)
+        out = os.path.join(cache_dir, name)
+        if not os.path.exists(out):
+            try:
+                from gi.repository import GdkPixbuf
+                pb = GdkPixbuf.Pixbuf.new_from_file(src)
+                sc = max(tw / pb.get_width(), th / pb.get_height())
+                sw, sh = max(tw, round(pb.get_width() * sc)), max(th, round(pb.get_height() * sc))
+                pb = pb.scale_simple(sw, sh, GdkPixbuf.InterpType.BILINEAR).new_subpixbuf((sw - tw) // 2, (sh - th) // 2, tw, th)
+                os.makedirs(cache_dir, exist_ok=True)
+                for old in os.listdir(cache_dir):  # one cached wallpaper at a time
+                    if old.startswith('wall-') and old != name:
+                        os.unlink(os.path.join(cache_dir, old))
+                pb.savev(out, 'jpeg', ['quality'], ['88'])
+            except Exception as e:
+                log('wallpaper scaling failed:', e)
+                return GLib.filename_to_uri(src, None)
+        return GLib.filename_to_uri(out, None)
 
     def save_settings(self):
         save_json('settings.json', self.s)
@@ -491,12 +546,27 @@ class Shell:
     def launch(self, key):
         if key.startswith('grimm:'):
             self.open_builtin(key[6:])
+            self.count_use(key)
             return
         a = self.apps.get(key)
         if not a:
             raise ValueError('That app is not installed.')
         ctx = Gdk.Display.get_default().get_app_launch_context()
         a['info'].launch([], ctx)
+        self.count_use(key)
+
+    def count_use(self, key):
+        """Launch counts for the launcher's Frequent row. Halved now and then so old habits fade."""
+        self.usage[key] = self.usage.get(key, 0) + 1
+        if sum(self.usage.values()) > 400:
+            self.usage = {k: v // 2 for k, v in self.usage.items() if v > 1}
+        try:
+            save_json('usage.json', self.usage)
+        except OSError:
+            pass
+
+    def cmd_apps_frequent(self, a, done, win):
+        return [k for k, _ in sorted(self.usage.items(), key=lambda x: -x[1]) if k in self.apps][:6]
 
     # ---------- windows + dock
     def key_for(self, w):
@@ -579,7 +649,7 @@ class Shell:
 
     def bg_rgba(self):
         c = Gdk.RGBA()
-        c.parse({'light': '#e7e8ef', 'cyber': '#070818'}.get(self.skin_now(), '#08070d'))
+        c.parse(SKINS[self.skin_now()][0])
         return c
 
     def page_uri(self, page, **q):
@@ -648,7 +718,8 @@ class Shell:
         win.add(view)
         self.desk = win
         self.place_desktop()
-        Gdk.Screen.get_default().connect('monitors-changed', lambda *a: (self.place_desktop(), self.apply_night(True)))
+        Gdk.Screen.get_default().connect('monitors-changed', lambda *a: (self.place_desktop(), self.apply_night(True),
+                                                                            self.broadcast('settings', self.settings_state())))
         win.connect('delete-event', lambda *a: True)
         view.load_uri(self.page_uri('desktop.html', win='desktop'))
         win.show_all()
@@ -1022,6 +1093,133 @@ class Shell:
     def cmd_net_radio(self, a, done, win):
         self.run(['nmcli', 'radio', 'wifi', 'on' if a.get('on') else 'off'], lambda c, o: (done(c == 0, o.strip()), self.refresh_net()))
         return ASYNC
+
+    # ---------- your own wallpaper: scaled once to the screen and saved as a JPEG, so it is as cheap as the built-in ones
+    def cmd_wall_pick(self, a, done, win):
+        parent = self.bwins.get(win)
+        dlg = Gtk.FileChooserNative.new('Choose a wallpaper', parent, Gtk.FileChooserAction.OPEN, 'Use this picture', 'Cancel')
+        f = Gtk.FileFilter()
+        f.set_name('Pictures')
+        for m in ('image/jpeg', 'image/png', 'image/webp'):
+            f.add_mime_type(m)
+        dlg.add_filter(f)
+        pics = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+        if pics:
+            dlg.set_current_folder(pics)
+
+        def resp(d, r):
+            path = d.get_filename() if r == Gtk.ResponseType.ACCEPT else None
+            d.destroy()
+            if not path:
+                done(False, 'cancelled')
+                return
+            try:
+                from gi.repository import GdkPixbuf
+                pb = GdkPixbuf.Pixbuf.new_from_file(path)
+                r_ = self.monitor_rect()
+                sc = max(r_.width / pb.get_width(), r_.height / pb.get_height())
+                if sc < 1:
+                    pb = pb.scale_simple(max(1, int(pb.get_width() * sc)), max(1, int(pb.get_height() * sc)), GdkPixbuf.InterpType.BILINEAR)
+                os.makedirs(CONF_DIR, exist_ok=True)
+                pb.savev(os.path.join(CONF_DIR, 'wall-custom.jpg'), 'jpeg', ['quality'], ['85'])
+            except Exception as e:
+                done(False, 'Could not use that picture: %s' % e)
+                return
+            self.s['wall'] = 'custom'
+            self.save_settings()
+            done(True)
+        dlg.connect('response', resp)
+        self._wall_dlg = dlg  # keep a reference while it is open
+        dlg.show()
+        return ASYNC
+
+    # ---------- welcome screen
+    def cmd_welcome_done(self, a, done, win):
+        os.makedirs(CONF_DIR, exist_ok=True)
+        with open(os.path.join(CONF_DIR, 'welcome-done'), 'w') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M\n'))
+        if 'welcome' in self.bwins:
+            GLib.idle_add(lambda: self.bwins.get('welcome') and self.bwins['welcome'].destroy() and False)
+
+    # ---------- Move in (grimm-move backups)
+    def move_roots(self):
+        user = pwd.getpwuid(os.getuid()).pw_name
+        roots = []
+        for base in ('/media/' + user, '/run/media/' + user, '/media', '/mnt'):
+            try:
+                roots += [os.path.join(base, d) for d in os.listdir(base)]
+            except OSError:
+                pass
+        return [r for r in roots if os.path.ismount(r)] + [os.path.expanduser('~')]
+
+    def cmd_move_find(self, a, done, win):
+        found = []
+        for root in self.move_roots():
+            try:
+                names = os.listdir(root)
+            except OSError:
+                continue
+            for n in names:
+                if n.startswith('grimm-move-'):
+                    try:
+                        with open(os.path.join(root, n, 'manifest.json'), encoding='utf-8') as f:
+                            m = json.load(f)
+                    except (OSError, ValueError):
+                        m = None
+                    if m:
+                        found.append({'dir': os.path.join(root, n), 'host': m.get('host', '?'), 'os': m.get('os', ''),
+                                      'date': m.get('date', '')[:10], 'bytes': m.get('bytes', 0), 'wifi': bool(m.get('wifi')),
+                                      'drive': 'your home folder' if root == os.path.expanduser('~') else os.path.basename(root)})
+        moved = load_json('moved-in.json', None)
+        drives = [os.path.basename(r) for r in self.move_roots()[:-1]]
+        return {'backups': sorted(found, key=lambda b: b['date'], reverse=True), 'drives': drives,
+                'movedFrom': moved and {'host': moved.get('host'), 'date': (moved.get('date') or '')[:10]}}
+
+    def cmd_move_mount(self, a, done, win):
+        """Mount drives that are plugged in but not mounted yet (an internal data disk, say). Asks for the password when needed."""
+        def got(code, out):
+            try:
+                devs = json.loads(out).get('blockdevices', [])
+            except ValueError:
+                done(True, 0)
+                return
+            todo = []
+
+            def walk(ds):
+                for d in ds:
+                    if d.get('fstype') in ('ntfs', 'ntfs3', 'exfat', 'vfat', 'ext4', 'btrfs', 'xfs') and not d.get('mountpoint') \
+                            and d.get('type') == 'part':
+                        todo.append(d['path'])
+                    walk(d.get('children') or [])
+            walk(devs)
+
+            def step(i=0):
+                if i >= len(todo):
+                    done(True, len(todo))
+                    return
+                self.run(['udisksctl', 'mount', '-b', todo[i]], lambda c, o: step(i + 1))
+            step()
+        self.run(['lsblk', '-J', '-o', 'PATH,FSTYPE,MOUNTPOINT,TYPE'], got)
+        return ASYNC
+
+    def cmd_move_import(self, a, done, win):
+        d = str(a.get('dir', ''))
+        if not os.path.isfile(os.path.join(d, 'manifest.json')):
+            raise ValueError('That backup is not there any more. Is the drive still plugged in?')
+        self.terminal('grimm-move import ' + shlex.quote(d))
+
+    def cmd_move_tool(self, a, done, win):
+        """Put a copy of grimm-move on a drive, to run on the old computer."""
+        drive = str(a.get('drive', ''))
+        root = next((r for r in self.move_roots()[:-1] if os.path.basename(r) == drive), None)
+        if not root:
+            raise ValueError('Plug in a USB drive first.')
+        src = GLib.find_program_in_path('grimm-move') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../bin/grimm-move')
+        with open(src, 'rb') as f:
+            data = f.read()
+        with open(os.path.join(root, 'grimm-move'), 'wb') as f:
+            f.write(data)
+        return os.path.join(root, 'grimm-move')
 
     # ---------- web apps: any site as a launcher entry (a .desktop file in ~/.local/share/applications)
     def web_dir(self):

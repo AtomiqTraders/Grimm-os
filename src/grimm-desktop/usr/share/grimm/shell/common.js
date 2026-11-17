@@ -51,6 +51,8 @@ const ICONS = {
   term: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/>',
   eq: '<path d="M6 9h12M6 15h12"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
   leaf: '<path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l7-7"/>',
 };
 (function injectIcons() {
@@ -149,9 +151,16 @@ const G = (() => {
     on(name, f) { (ls[name] || (ls[name] = [])).push(f); },
   };
 })();
+/* Accent colours you can pick on top of any theme, with the text colour that reads on each */
+const ACCENT_INK = { '#8f6ff7': '#ffffff', '#4c8dff': '#ffffff', '#2ec4b6': '#03201c', '#3ddc97': '#04140c',
+  '#ff9d3d': '#1a0c00', '#ff5d73': '#ffffff', '#ff4fa3': '#22000f' };
+const THEMES = [['eclipse', 'Eclipse'], ['aurora', 'Aurora'], ['ember', 'Ember'], ['neon', 'Neon'], ['lake', 'Lake'], ['mist', 'Mist']];
 function applyLook(s) {
   if (!s) return;
-  if (document.documentElement.dataset.skin !== s.skinNow) document.documentElement.dataset.skin = s.skinNow;
+  const r = document.documentElement;
+  if (r.dataset.skin !== s.skinNow) r.dataset.skin = s.skinNow;
+  if (s.accent && ACCENT_INK[s.accent]) { r.style.setProperty('--accent', s.accent); r.style.setProperty('--accent-ink', ACCENT_INK[s.accent]); }
+  else { r.style.removeProperty('--accent'); r.style.removeProperty('--accent-ink'); }
   document.body.classList.toggle('perf', !!s.perfNow);
   document.body.classList.toggle('calm', !!s.calm);
 }

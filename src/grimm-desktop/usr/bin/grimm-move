@@ -1,0 +1,162 @@
+#!/bin/bash
+# grimm-move: carry your files, Wi-Fi networks, browser data and app list from one Linux
+# computer to Grimm OS. Plain bash + tar, so it also runs on Ubuntu, Debian, Mint, etc.
+#
+#   grimm-move plan                       what would be saved, with sizes (changes nothing)
+#   grimm-move export DEST [--everything] save a backup folder onto DEST (a USB drive or another disk)
+#   grimm-move import DIR                 bring a backup into this account (on Grimm OS)
+#
+# By default it saves your personal folders, projects, SSH/GPG keys, git settings, fonts and
+# browser profiles. --everything saves your whole home folder. Caches are always left out.
+set -uo pipefail
+VERSION=1
+cd "$HOME" || exit 1
+
+say() { printf '%s\n' "$*"; }
+ask() { local a; read -rp "$1 [y/N] " a; [[ "$a" =~ ^[Yy] ]]; }
+human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-0} bytes"; }
+
+# Never worth carrying: rebuilt by the apps themselves
+EXCLUDES=(.cache .npm .local/share/Trash node_modules __pycache__ .venv venv
+          Cache 'Code Cache' GPUCache GrShaderCache ShaderCache 'Service Worker' CacheStorage
+          .thumbnails .local/share/recently-used.xbel)
+# Hidden things worth keeping in the default (non --everything) backup
+DOTS=(.ssh .gnupg .gitconfig .config/git .bashrc .bash_aliases .profile .zshrc .vimrc .npmrc .config/gh
+      .local/share/fonts .fonts .local/share/applications .mozilla snap/firefox/common/.mozilla
+      .config/BraveSoftware .config/google-chrome .config/chromium .config/Code/User .config/mpv)
+
+items() {
+  if [ "${EVERYTHING:-0}" = 1 ]; then
+    for f in .[!.]* * ; do [ -e "$f" ] && [ "$f" != snap ] && printf '%s\n' "$f"; done
+    [ -d snap/firefox/common/.mozilla ] && printf '%s\n' snap/firefox/common/.mozilla
+  else
+    for f in * ; do [ -e "$f" ] && [ "$f" != snap ] && printf '%s\n' "$f"; done
+    for f in "${DOTS[@]}"; do [ -e "$f" ] && printf '%s\n' "$f"; done
+  fi
+}
+du_ex() { local a=(); for e in "${EXCLUDES[@]}"; do a+=(--exclude="$e"); done; du -sb "${a[@]}" "$@" 2>/dev/null | awk '{s+=$1} END {print s+0}'; }
+tar_ex() { for e in "${EXCLUDES[@]}"; do printf -- '--exclude=%s\n' "$e"; done; }
+
+plan() {
+  say "Grimm Move: what would be saved from $HOME"
+  [ "${EVERYTHING:-0}" = 1 ] && say "(everything in your home folder, without caches)" || say "(personal folders, projects, keys and browsers; add --everything for all of it)"
+  say ""
+  local total=0 n
+  while IFS= read -r f; do
+    n=$(du_ex "$f"); total=$((total + n))
+    printf '  %-40s %8s\n' "$f" "$(human "$n")"
+  done < <(items)
+  say ""
+  say "  Total before compression: $(human $total)  (the backup is usually 20-50% smaller)"
+  [ -d /etc/NetworkManager/system-connections ] && say "  Plus your saved Wi-Fi networks, if you want them (asks for your password)."
+  PLAN_TOTAL=$total
+}
+
+export_() {
+  local dest="${1:-}"
+  [ -n "$dest" ] && [ -d "$dest" ] || { say "Usage: grimm-move export DEST [--everything]   (DEST = a folder on a USB drive or another disk)"; exit 1; }
+  plan
+  local free; free=$(df -B1 --output=avail "$dest" | tail -1)
+  say "  Free space on $dest: $(human "$free")"
+  if [ "$free" -lt "$PLAN_TOTAL" ]; then say ""; say "That might not fit. Free some space, use a bigger drive, or leave out --everything."; ask "Try anyway?" || exit 1; fi
+  say ""
+  say "Before you go on:"
+  say "  * Brave, Chrome and Chromium lock saved passwords to this computer's keyring, so they"
+  say "    will not open on Grimm OS. Turn on Brave Sync, or export them first:"
+  say "    brave://password-manager/settings  ->  Export passwords."
+  say "  * Firefox passwords and bookmarks move fine."
+  ask "Start the backup?" || exit 1
+
+  local dir; dir="$dest/grimm-move-$(hostname)-$(date +%Y%m%d-%H%M)"
+  mkdir -p "$dir" || exit 1
+  local fs; fs=$(stat -f -c %T "$dest")
+  local comp=(gzip -6) ext=gz
+  command -v zstd >/dev/null && comp=(zstd -q -T0 -3) && ext=zst
+  local tr=()
+  [ ! -e .mozilla ] && [ -d snap/firefox/common/.mozilla ] && tr=(--transform 's,^snap/firefox/common/\.mozilla,.mozilla,')
+
+  say ""; say "Saving your files to $dir ..."
+  mapfile -t list < <(items)
+  mapfile -t exargs < <(tar_ex)
+  if [ "$fs" = msdos ]; then  # FAT32 cannot hold files over 4 GB: split into parts
+    tar -C "$HOME" "${exargs[@]}" "${tr[@]}" --checkpoint=5000 --checkpoint-action=ttyout='  %{w}T\r' -cf - "${list[@]}" \
+      | "${comp[@]}" | split -b 3900M -d - "$dir/home.tar.$ext.part"
+  else
+    tar -C "$HOME" "${exargs[@]}" "${tr[@]}" --checkpoint=5000 --checkpoint-action=ttyout='  %{w}T\r' -cf - "${list[@]}" \
+      | "${comp[@]}" > "$dir/home.tar.$ext"
+  fi
+  local rc=("${PIPESTATUS[@]}")
+  if [ "${rc[0]}" -gt 1 ] || [ "${rc[1]}" -ne 0 ]; then say ""; say "The backup failed (tar ${rc[0]}, compressor ${rc[1]}). See the messages above."; exit 1; fi
+  say ""; say "Files saved."
+
+  local wifi=false
+  if [ -d /etc/NetworkManager/system-connections ] && ask "Also save your Wi-Fi networks and their passwords? (asks for your password)"; then
+    if sudo tar -C /etc/NetworkManager/system-connections -cf - . > "$dir/wifi.tar"; then
+      chmod 600 "$dir/wifi.tar" 2>/dev/null; wifi=true; say "Wi-Fi networks saved. Keep this drive private: it holds your Wi-Fi passwords."
+    else rm -f "$dir/wifi.tar"; say "Skipped the Wi-Fi networks."; fi
+  fi
+
+  { command -v apt-mark >/dev/null && apt-mark showmanual; } > "$dir/apps-apt.txt" 2>/dev/null
+  { command -v snap >/dev/null && snap list 2>/dev/null | awk 'NR>1{print $1}'; } > "$dir/apps-snap.txt"
+  { command -v flatpak >/dev/null && flatpak list --app --columns=application 2>/dev/null; } > "$dir/apps-flatpak.txt"
+  { command -v code >/dev/null && code --list-extensions 2>/dev/null; } > "$dir/vscode-extensions.txt"
+
+  local os="Linux"; [ -r /etc/os-release ] && os=$(. /etc/os-release; echo "$PRETTY_NAME")
+  local size; size=$(du -sb "$dir" | cut -f1)
+  local items_json; items_json=$(printf '%s\n' "${list[@]}" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/' | paste -sd, -)
+  printf '{"grimmMove": %d, "host": "%s", "user": "%s", "os": "%s", "date": "%s", "everything": %s, "bytes": %s, "wifi": %s, "compression": "%s", "items": [%s]}\n' \
+    "$VERSION" "$(hostname)" "$USER" "$os" "$(date -Iseconds)" "$([ "${EVERYTHING:-0}" = 1 ] && echo true || echo false)" \
+    "$size" "$wifi" "$ext" "$items_json" > "$dir/manifest.json"
+  sync
+  say ""
+  say "Done: $(human "$size") in $dir"
+  say "On Grimm OS, open the Welcome screen (or Settings -> Move in) with this drive plugged in."
+}
+
+import_() {
+  local dir="${1:-}"
+  [ -f "$dir/manifest.json" ] || { say "Usage: grimm-move import DIR   (DIR = a grimm-move-... folder)"; exit 1; }
+  say "Grimm Move: bringing your things over from $(grep -o '"host": "[^"]*"' "$dir/manifest.json" | cut -d'"' -f4)"
+  local parts=("$dir"/home.tar.*)
+  [ -e "${parts[0]}" ] || { say "No home.tar file in $dir."; exit 1; }
+  local dec=(gzip -dc); case "${parts[0]}" in *zst*) dec=(zstd -dc -q);; esac
+  command -v "${dec[0]}" >/dev/null || { say "Needs ${dec[0]}: sudo apt install ${dec[0]}"; exit 1; }
+  say "Your files go into $HOME. If a file already exists here, the old copy is kept next to it as name.~1~."
+  ask "Bring your files over now?" || exit 1
+  cat "${parts[@]}" | "${dec[@]}" | tar -C "$HOME" --backup=numbered --exclude=.config/grimm --exclude=.config/openbox \
+      --checkpoint=5000 --checkpoint-action=ttyout='  %{r}T\r' -xf -
+  local rc=("${PIPESTATUS[@]}")
+  if [ "${rc[2]}" -gt 1 ]; then say ""; say "Some files could not be restored (see above)."; else say ""; say "Files are back."; fi
+
+  if [ -f "$dir/wifi.tar" ] && [ -d /etc/NetworkManager ] && ask "Restore your saved Wi-Fi networks? (asks for your password)"; then
+    sudo sh -c "tar -C /etc/NetworkManager/system-connections -xf '$dir/wifi.tar' && chown root:root /etc/NetworkManager/system-connections/* && chmod 600 /etc/NetworkManager/system-connections/* && nmcli connection reload" \
+      && say "Wi-Fi networks restored." || say "Could not restore the Wi-Fi networks."
+  fi
+
+  if [ -s "$dir/apps-apt.txt" ]; then
+    say ""; say "Looking for your old apps in Grimm OS's software sources..."
+    local want=() missing=()
+    while IFS= read -r p; do
+      p=${p%%:*}
+      case "$p" in lib*|linux-*|ubuntu-*|gir1.2-*|fonts-*|language-*|firmware*|python3-*|gnome-*|gstreamer*|xserver*|grub*|shim*|snapd|systemd*|ibus*|m17n*|*-dev) continue;; esac
+      dpkg -s "$p" >/dev/null 2>&1 && continue
+      if apt-cache show "$p" >/dev/null 2>&1; then want+=("$p"); else missing+=("$p"); fi
+    done < "$dir/apps-apt.txt"
+    if [ ${#want[@]} -gt 0 ]; then
+      say "Available here: ${want[*]}"
+      ask "Install these ${#want[@]} apps now? (asks for your password)" && sudo apt-get install -y "${want[@]}"
+    fi
+    [ ${#missing[@]} -gt 0 ] && say "" && say "Not in Debian (get them from their own websites, or Grimm Settings -> Get apps): ${missing[*]}"
+  fi
+  [ -s "$dir/apps-snap.txt" ] && say "" && say "You also used these snaps (Grimm OS uses Flatpak and web apps instead): $(grep -vE '^(bare|core[0-9]*|snapd|gtk-common-themes|gnome-[0-9-]+|mesa-[0-9]+|.*-integration|firmware-updater|desktop-security-center|prompting-client|hwctl|snap-store)$' "$dir/apps-snap.txt" | paste -sd' ')"
+  mkdir -p "$HOME/.config/grimm" && cp "$dir/manifest.json" "$HOME/.config/grimm/moved-in.json"
+  say ""; say "All done. Log out and back in so every app picks up its settings."
+}
+
+[ "${2:-}" = --everything ] || [ "${3:-}" = --everything ] && EVERYTHING=1
+case "${1:-}" in
+  plan) [ "${2:-}" = --everything ] && EVERYTHING=1; plan ;;
+  export) export_ "${2:-}" ;;
+  import) import_ "${2:-}" ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

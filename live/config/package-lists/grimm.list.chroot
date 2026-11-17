@@ -55,6 +55,9 @@ mesa-va-drivers
 # security updates install by themselves
 unattended-upgrades
 
+# Move in: unpacks grimm-move backups
+zstd
+
 # display + login
 xserver-xorg
 xserver-xorg-input-libinput

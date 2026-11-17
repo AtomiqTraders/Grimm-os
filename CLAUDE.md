@@ -27,6 +27,11 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
     - web apps: `.desktop` files named `grimm-web-*` in `~/.local/share/applications`, category `X-Grimm-Web`
     - launcher actions: `clip.copy` (Gtk clipboard), `run` (terminal), `web.search`; the sum parser is `evalMath` in common.js (no eval)
     - End task (`proc.end`) sends SIGTERM to the user's own processes only and refuses anything in `PROTECTED`
+    - themes: `SKINS` in grimm-shell.py and the `[data-skin]` blocks in common.css must list the same six; the accent override is `ACCENT_INK` in common.js
+    - wallpapers: `usr/share/grimm/walls/*.jpg` (public domain/CC0 only, credited in `walls/CREDITS`). `wall_src()` caches each one at the exact desktop size in `~/.cache/grimm` so repaints never rescale
+    - first login opens the `welcome` built-in until `~/.config/grimm/welcome-done` exists; the welcome screen reuses Settings pages through `settings(host)`
+    - Move in: `usr/bin/grimm-move` is plain bash (it runs on the old computer too); the shell only finds backups (`move.find`), mounts drives (`move.mount`) and opens `grimm-move import` in a terminal
+    - launch counts for the Frequent row live in `~/.config/grimm/usage.json`
     - a `grimmctl` unix socket
   - `usr/share/grimm/shell/` holds the UI pages:
     - `desktop.html`, `overlay.html` and `app.html` (`?app=notes|calc|monitor|settings`)
@@ -47,8 +52,9 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
 - The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
 - Run scripts with `bash script.sh`, because executable bits can get lost when files are copied.
 
-## Status (0.3)
+## Status (0.4)
 - Tested in an Xvfb plus Openbox session: shell, dock, launcher, dashboard, built-in apps, themes, boot splash, and the .deb install/remove scripts.
+- 0.4 (welcome, themes, wallpapers, Move in) was checked in Xvfb. Shell is about 244 MB PSS, idle about 0.7% CPU with a photo wallpaper.
 - 0.3 additions (launcher actions, web apps, Do Not Disturb, End task) were checked in Xvfb. Quarter snapping and Do Not Disturb with a real dunst are untested.
 - 0.2 additions were checked in Xvfb against real bluetoothctl, powerprofilesctl and apt. Night light, xss-lock, maim, tap-to-click, BFQ and the Firefox policies still need a real session.
 - Not tested yet:
@@ -57,4 +63,4 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
   - LightDM look
   - real NetworkManager and PipeWire
   - real hardware
-- Sanskar's laptop is a Dell Inspiron 15 3567 (Core i3, 2016).
+- Sanskar's laptop is a Dell Inspiron 15 3567 (Core i3, 2016). It currently runs Ubuntu 26.04 on a 119 GB SSD (`sdb`) and also has a 1 TB NTFS hard drive (`sda`). Install Grimm OS on the SSD only; the hard drive is a good place for the grimm-move backup.

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="dark">
+<html lang="en" data-skin="eclipse">
 <head>
 <meta charset="utf-8">
 <title>Grimm OS Desktop</title>
@@ -40,11 +40,16 @@ body{background:var(--bg);display:grid;grid-template:38px 1fr / 56px 1fr;grid-te
 .stat div{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums}
 .stat span{color:var(--muted)}
 .stat .meter{margin-top:6px}
-body.perf .spark,body.perf #wall{display:none}
-/* Performance Mode: a pre-rendered image instead of the live SVG wallpaper */
-body.perf #stage{background:#08070d url(wall-dark.jpg) center/cover no-repeat}
-:root[data-skin="cyber"] body.perf #stage{background-image:url(wall-cyber.jpg)}
-:root[data-skin="light"] body.perf #stage{background-image:url(wall-light.jpg)}
+body.perf .spark{display:none}
+/* Wallpaper: a photo (JPEG, painted once) or the SVG art. Performance Mode swaps the art for a pre-rendered JPEG. */
+#stage{background:var(--bg) center/cover no-repeat}
+#stage.photo #wall,#stage.photo #brand,body.perf #wall{display:none}
+body.perf #stage.art{background-image:url(wall-dark.jpg)}
+:root[data-skin="neon"] body.perf #stage.art{background-image:url(wall-cyber.jpg)}
+:root[data-skin="lake"] body.perf #stage.art,:root[data-skin="mist"] body.perf #stage.art{background-image:url(wall-light.jpg)}
+#hello{color:var(--muted);font-size:13px;margin-bottom:6px}
+#side{border-top:3px solid var(--accent)}
+.db.cur{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 </style>
 </head>
 <body>
@@ -94,6 +99,7 @@ body.perf #stage{background:#08070d url(wall-dark.jpg) center/cover no-repeat}
   </svg>
   <div id="brand"><b>GRIMM OS</b></div>
   <aside id="side" aria-label="Clock and system">
+    <div id="hello"></div>
     <div class="big" id="sideTime"></div>
     <div class="date" id="sideDate"></div>
     <blockquote><span id="quote"></span><cite>Grimm</cite></blockquote>
@@ -108,15 +114,21 @@ body.perf #stage{background:#08070d url(wall-dark.jpg) center/cover no-repeat}
 "use strict";
 /* ---------- wallpaper: city skyline is only built when Cyberpunk is first used ---------- */
 let cityBuilt = false;
-function wallFor(skin) {
-  if (skin === 'cyber' && !cityBuilt) {
+function wallFor(s) {
+  const w = s.wall || 'theme', st = $('#stage'), art = w === 'art' || (w === 'custom' && !s.wallUri);
+  st.classList.toggle('art', art); st.classList.toggle('photo', !art);
+  st.style.backgroundImage = art ? '' : 'url("' + (s.wallSrc || (w === 'custom' ? s.wallUri : '../walls/' + (w === 'theme' ? s.skinNow : w) + '.jpg')) + '")';
+  if (art) artFor(s.skinNow);
+}
+function artFor(skin) {
+  if (skin === 'neon' && !cityBuilt) {
     cityBuilt = true; const g = $('#city'); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const B = [[0,560,90],[90,480,70],[160,600,110],[270,420,80],[350,540,100],[450,360,60],[510,500,120],[630,440,70],[700,580,90],[790,330,70],[860,520,110],[970,400,80],[1050,560,100],[1150,460,70],[1220,340,90],[1310,540,110],[1420,470,80],[1500,580,100]];
     const add = (x, y, w, ht, fill, op) => { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', ht); r.style.fill = fill; if (op) r.setAttribute('opacity', op); g.append(r); };
     B.forEach(([x, y, w], i) => { add(x, y, w - 4, 900 - y, i % 2 ? 'var(--mtn)' : 'var(--ridge)');
       for (let n = 0; n < 4; n++) add(x + 8 + Math.floor(rnd() * (w - 28)), y + 16 + Math.floor(rnd() * 220), 8, 5, n % 2 ? 'var(--snow)' : 'var(--ring)', .8); });
   }
-  $('#city').toggleAttribute('hidden', skin !== 'cyber'); $('#mtn').style.display = skin === 'cyber' ? 'none' : '';
+  $('#city').toggleAttribute('hidden', skin !== 'neon'); $('#mtn').style.display = skin === 'neon' ? 'none' : '';
 }
 
 /* ---------- clock: one timer per minute ---------- */
@@ -125,12 +137,14 @@ function tick() {
   const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   $('#clock').textContent = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + '  ' + t;
   $('#sideTime').textContent = t;
+  const hr = d.getHours();
+  $('#hello').textContent = (hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (userName ? ', ' + userName : '');
   $('#sideDate').textContent = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 }
 
 /* ---------- system stats: 5 s, or 15 s in Performance Mode ---------- */
-const cpuH = [], ramH = []; let statT = 0, covered = false;
+const cpuH = [], ramH = []; let statT = 0, covered = false, userName = '';
 function drawStats(s) {
   const ramPct = s.mem.total ? (s.mem.used / s.mem.total * 100) : 0;
   $('#stCpu').textContent = Math.round(s.cpu) + '%';
@@ -183,7 +197,7 @@ function renderBat(bt) {
 }
 
 function look(s) {
-  applyLook(s); wallFor(s.skinNow);
+  applyLook(s); wallFor(s);
   $('#perfChip').hidden = !s.perfNow;
   $('#dndBtn').hidden = !s.dnd;
   $('#quote').textContent = '“' + (s.quote || 'Better things are coming.') + '”';
@@ -209,7 +223,7 @@ G.on('battery', renderBat);
 G.on('covered', c => { covered = !!c; if (!covered) poll(); else clearTimeout(statT); });
 
 G.call('hello').then(st => {
-  G.S = st.settings; look(st.settings);
+  G.S = st.settings; userName = (st.user || '').split(' ')[0]; look(st.settings);
   renderDock(st.dock); renderNet(st.net); renderVol(st.volume); renderBat(st.battery);
   $('#title').textContent = st.title || '';
   covered = !!st.covered;

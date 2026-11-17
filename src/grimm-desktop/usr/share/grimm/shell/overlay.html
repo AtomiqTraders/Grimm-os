@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="dark">
+<html lang="en" data-skin="eclipse">
 <head>
 <meta charset="utf-8">
 <title>Grimm OS Overlay</title>
@@ -22,6 +22,12 @@ body{border:1px solid var(--line);border-radius:0}
 .lapp:hover,.lapp:focus-within,.lapp.first{background:var(--panel2)}
 .lapp>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;text-align:left}
 .lapp>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.freq{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.freq button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:8px;font-size:11px;color:var(--muted);min-width:0}
+.freq button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.freq button:hover,.freq button:focus-visible{background:var(--panel2);color:var(--text)}
+.freq .ai{width:30px;height:30px}
+.lhead{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:2px 8px 6px}
 .lsub{display:block;font-size:11px;color:var(--muted)}
 .lapp .pinb{opacity:0}
 .lapp:hover .pinb,.lapp:focus-within .pinb,.pinb[aria-pressed="true"]{opacity:1}
@@ -61,7 +67,7 @@ body{border:1px solid var(--line);border-radius:0}
 <script src="common.js"></script>
 <script>
 "use strict";
-let ST = null, cat = 'all';
+let ST = null, cat = 'all', freq = [];
 const CATS = [['all','All Apps'],['grimm','Grimm'],['web','Web apps'],['dev','Development'],['internet','Internet'],['media','Multimedia'],['office','Office'],['games','Games'],['util','Utilities'],['system','System']];
 const hide = () => G.call('overlay', { panel: null });
 
@@ -102,7 +108,11 @@ function drawLauncher() {
   if (q && !acts.length && !list.length) acts.push({ ic: 'globe', label: 'Search the web: ' + raw, sub: 'DuckDuckGo', fn: () => G.call('web.search', { q: raw }) });
   const actEls = acts.map((r, i) => h('div', { class: 'lapp' + (i === 0 ? ' first' : '') },
     h('button', { onclick: () => { r.fn(); hide(); }, title: r.label }, icon(r.ic, 'ai'), h('span', null, r.label, r.sub ? h('small', { class: 'lsub', text: r.sub }) : null))));
-  $('#apps').replaceChildren(...actEls, ...list.map((a, i) => {
+  const byKey = Object.fromEntries(apps.map(a => [a.key, a]));
+  const fr = !q && cat === 'all' ? freq.map(k => byKey[k]).filter(Boolean) : [];
+  const frEl = fr.length >= 2 ? [h('div', { class: 'lhead', text: 'Frequent' }), h('div', { class: 'freq' }, fr.map(a =>
+    h('button', { title: a.name, onclick: () => launch(a.key) }, appImg(a), h('span', { text: a.name })))), h('div', { class: 'lhead', text: 'All apps' })] : [];
+  $('#apps').replaceChildren(...frEl, ...actEls, ...list.map((a, i) => {
     const pinned = pins.has(a.key);
     return h('div', { class: 'lapp' + (q && !acts.length && i === 0 ? ' first' : '') },
       h('button', { onclick: () => launch(a.key), title: a.name }, appImg(a), h('span', { text: a.name })),
@@ -241,7 +251,10 @@ function drawVol(v) {
 /* ---------- panel switching (the helper shows/hides this window) ---------- */
 function show(name) {
   $('#launcher').hidden = name !== 'launcher'; $('#dash').hidden = name !== 'dash';
-  if (name === 'launcher') { $('#q').value = ''; cat = 'all'; drawLauncher(); $('#apps').scrollTop = 0; $('#q').focus(); }
+  if (name === 'launcher') {
+    $('#q').value = ''; cat = 'all'; drawLauncher(); $('#apps').scrollTop = 0; $('#q').focus();
+    G.call('apps.frequent').then(f => { freq = f; if (!$('#q').value) drawLauncher(); }).catch(() => {});
+  }
   if (name === 'dash') {
     calOff = 0; drawCal(); G.call('todos.get').then(t => { todos = t; drawTodos(); }); G.call('vol.get').then(drawVol).catch(() => {});
     G.call('bright.get').then(drawBright).catch(() => {}); G.call('profile.get').then(drawProfile).catch(() => {}); drawNotifs();

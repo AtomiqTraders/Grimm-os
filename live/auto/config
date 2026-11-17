@@ -1,5 +1,5 @@
 #!/bin/sh
-# Grimm OS 0.3 live/installer ISO: Debian 13 "trixie" packages, Linux kernel, Grimm desktop.
+# Grimm OS 0.4 live/installer ISO: Debian 13 "trixie" packages, Linux kernel, Grimm desktop.
 set -e
 lb config noauto \
   --mode debian \
@@ -24,7 +24,7 @@ lb config noauto \
   --checksums sha256 \
   --iso-application "Grimm OS" \
   --iso-publisher "Grimm OS" \
-  --iso-volume "GRIMM_OS_0_3" \
-  --image-name grimm-os-0.3 \
+  --iso-volume "GRIMM_OS_0_4" \
+  --image-name grimm-os-0.4 \
   --bootappend-live "boot=live components quiet splash live-config.username=grimm live-config.user-fullname=Grimm live-config.hostname=grimm-os live-config.locales=en_US.UTF-8 live-config.keyboard-layouts=us live-config.timezone=Asia/Kolkata live-config.x-session-manager=/usr/bin/grimm-session" \
   "${@}"

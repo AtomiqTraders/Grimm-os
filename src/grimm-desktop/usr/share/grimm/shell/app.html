@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="dark">
+<html lang="en" data-skin="eclipse">
 <head>
 <meta charset="utf-8">
 <title>Grimm App</title>
@@ -40,15 +40,52 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .set nav button:hover{background:var(--line)}
 .set nav button[aria-current="true"]{background:var(--panel);color:var(--text)}
 .set main{overflow:auto;padding:20px 24px;min-width:0}
-.set main h1{font-size:20px;font-weight:600;margin:0 0 4px}
-.set main>p.note{margin-bottom:16px}
-.skins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.skin{border:2px solid var(--line);border-radius:10px;padding:6px;text-align:center;font-size:13px}
-.skin[aria-pressed="true"]{border-color:var(--accent)}
-.pv{display:block;height:64px;border-radius:6px;margin-bottom:6px}
-.pv-dark{background:radial-gradient(circle at 50% 42%,#040407 0 17%,#f3f1ff 18% 20%,transparent 21%),linear-gradient(#040409,#2b2a38)}
-.pv-cyber{background:radial-gradient(circle at 50% 42%,#12063a 0 17%,#ff9fd0 18% 20%,transparent 21%),linear-gradient(#080528,#451a74)}
-.pv-light{background:radial-gradient(circle at 50% 42%,#b4b8c8 0 17%,#fff 18% 20%,transparent 21%),linear-gradient(#c9cedb,#f5f6fa)}
+.set main h1,.wel main h1{font-size:20px;font-weight:600;margin:0 0 4px}
+.set main>p.note,.wel main>p.note{margin-bottom:16px}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tcard{border:2px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;background:var(--panel2)}
+.tcard[aria-pressed="true"]{border-color:var(--accent)}
+.tcard img{display:block;width:100%;height:76px;object-fit:cover}
+.tcard div{display:flex;align-items:center;gap:5px;padding:7px 9px;font-size:13px}
+.tcard div span:first-child{flex:1}
+.dot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 1px rgba(128,128,128,.45)}
+.accs{display:flex;gap:12px;flex-wrap:wrap;padding:4px 2px}
+.acc{width:28px;height:28px;border-radius:50%;outline:2px solid transparent;outline-offset:3px}
+.acc[aria-pressed="true"]{outline-color:var(--text)}
+.acc.own{background:conic-gradient(var(--accent) 0 50%,var(--panel2) 0)!important;box-shadow:inset 0 0 0 1px var(--line)}
+.wgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wcard{border:2px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px;color:var(--muted);background:var(--panel2);text-align:center}
+.wcard[aria-pressed="true"]{border-color:var(--accent);color:var(--text)}
+.wcard img,.wcard .art,.wcard .pick{display:block;width:100%;height:54px;object-fit:cover}
+.wcard .art{background:radial-gradient(circle at 50% 46%,var(--disc) 0 15%,var(--ring) 16% 18%,transparent 19%),linear-gradient(var(--sky1),var(--sky2))}
+.wcard .pick{display:grid;place-items:center;background:var(--panel)}
+.wcard span{display:block;padding:4px}
+pre.code{font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow:auto;margin:6px 0 10px;user-select:text}
+ol.how{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+/* welcome */
+.wel{display:grid;grid-template-columns:190px 1fr;height:100%}
+.wel aside{background:var(--panel2);border-right:1px solid var(--line);padding:22px 12px;display:flex;flex-direction:column;gap:2px}
+.wel aside .brand{font-weight:300;letter-spacing:.42em;font-size:12px;margin:0 8px 20px;color:var(--muted)}
+.step{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;color:var(--muted);font-size:13px;text-align:left}
+.step i{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:11px;flex:none}
+.step.on{color:var(--text);background:var(--panel)}
+.step.on i{border-color:var(--accent);color:var(--accent)}
+.step.done i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.wel>section{display:flex;flex-direction:column;min-width:0;min-height:0}
+.wel .wbody{flex:1;overflow:auto;padding:24px 28px}
+.wel .wbody main{padding:0}
+.wel footer{display:flex;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid var(--line)}
+.banner{height:150px;border-radius:14px;background:var(--bg) center/cover no-repeat;display:flex;align-items:flex-end;padding:16px 18px;color:#fff}
+.banner b{font-weight:300;letter-spacing:.5em;font-size:13px}
+.hero h1{font-size:26px;font-weight:600;margin:18px 0 4px}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.feat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;color:var(--muted)}
+.feat .ic{color:var(--accent);margin-bottom:6px}
+.feat b{display:block;color:var(--text);margin-bottom:2px}
+.kbd{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px;margin:0}
+.kbd dt{font:12px var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 8px;justify-self:start}
+.kbd dd{margin:0;align-self:center}
 .net{display:flex;flex-direction:column;gap:2px;margin-top:8px}
 .nrow{border:1px solid transparent;border-radius:8px}
 .nrow>button{display:flex;align-items:center;gap:10px;padding:8px 10px;width:100%;text-align:left;border-radius:8px}
@@ -181,32 +218,82 @@ function monitor() {
 }
 
 /* ---------- Settings ---------- */
-function settings() {
-  const S = { el: {} };
+/* Settings. With a host element it runs embedded (the Welcome screen shows its pages one at a time) and returns go(). */
+function settings(host) {
+  const embed = !!host;
   const sections = [['look', 'Appearance', 'g'], ['display', 'Display', 'sun'], ['perf', 'Power', 'leaf'], ['wifi', 'Wi-Fi', 'wifi'], ['bt', 'Bluetooth', 'bt'],
-    ['sound', 'Sound', 'vol'], ['dock', 'Dock', 'grid'], ['apps', 'Get apps', 'dl'], ['updates', 'Updates', 'refresh'], ['about', 'About', 'app']];
-  const nav = h('nav', { 'aria-label': 'Settings sections' }), main = h('main');
-  root.append(h('div', { class: 'set' }, nav, main));
-  let cur = G.q.get('section') || 'look';
+    ['sound', 'Sound', 'vol'], ['dock', 'Dock', 'grid'], ['apps', 'Get apps', 'dl'], ['move', 'Move in', 'box'], ['updates', 'Updates', 'refresh'], ['about', 'About', 'app']];
+  const nav = h('nav', { 'aria-label': 'Settings sections' }), main = embed ? host : h('main');
+  if (!embed) root.append(h('div', { class: 'set' }, nav, main));
+  let cur = embed ? null : G.q.get('section') || 'look';
   function go(id) { cur = id; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String(b.dataset.id === id))); main.replaceChildren(); main.scrollTop = 0; PAGES[id](); }
-  sections.forEach(([id, name, ic]) => nav.append(h('button', { 'data-id': id, onclick: () => go(id) }, icon(ic), name)));
+  if (!embed) sections.forEach(([id, name, ic]) => nav.append(h('button', { 'data-id': id, onclick: () => go(id) }, icon(ic), name)));
   const head = (t, d) => main.append(h('h1', { text: t }), h('p', { class: 'note', text: d }));
   const set = (k, v) => G.call('settings.set', { k, v });
   let syncs = [];
   G.on('settings', () => syncs.forEach(f => f()));
-  G.on('section', id => go(id));
+  if (!embed) G.on('section', id => go(id));
 
   const PAGES = {
     look() {
       syncs = [];
-      head('Appearance', 'Theme for the desktop, launcher and Grimm apps.');
-      const cards = [['dark', 'Dark'], ['cyber', 'Cyberpunk'], ['light', 'Light']].map(([id, n]) => h('button', { class: 'skin', 'data-id': id, onclick: () => set('skin', id) }, h('span', { class: 'pv pv-' + id }), n));
-      const auto = swRow('Auto theme', 'Light from 07:00 to 18:00, your theme the rest of the day', () => G.S.auto, v => set('auto', v));
+      head('Appearance', 'Pick a theme, then make it yours with an accent colour and a wallpaper.');
+      const SW = { eclipse: ['#08070d', '#1b1826', '#8f6ff7'], aurora: ['#060b0d', '#122023', '#3ddc97'], ember: ['#0c0907', '#1f1711', '#ff9d3d'],
+        neon: ['#070818', '#181b47', '#ff4fa3'], lake: ['#e9edf3', '#ffffff', '#2f6fde'], mist: ['#efeae8', '#fffdfc', '#c2456b'] };
+      const cards = THEMES.map(([id, n]) => h('button', { class: 'tcard', 'data-id': id, onclick: () => set('skin', id) },
+        h('img', { src: '../walls/' + id + '-thumb.jpg', alt: '' }), h('div', null, h('span', { text: n }), SW[id].map(c => h('i', { class: 'dot', style: 'background:' + c })))));
+      const accs = Object.keys(ACCENT_INK);
+      const accBtns = [h('button', { class: 'acc own', 'data-v': '', title: "The theme's own colour", 'aria-label': "Theme's own accent", onclick: () => set('accent', '') })]
+        .concat(accs.map(c => h('button', { class: 'acc', 'data-v': c, style: 'background:' + c, 'aria-label': 'Accent ' + c, onclick: () => set('accent', c) })));
+      const walls = [['theme', 'Matches theme'], ...THEMES, ['art', 'Grimm art'], ['custom', 'Your picture']];
+      const wmsg = h('p', { class: 'note' });
+      const wcards = walls.map(([id, n]) => {
+        const pv = id === 'art' ? h('i', { class: 'art' }) : id === 'custom' ? h('i', { class: 'pick' }, icon('dl')) : h('img', { alt: '' });
+        const b = h('button', { class: 'wcard', 'data-id': id, onclick: () => {
+          if (id === 'custom' && (!G.S.wallUri || G.S.wall === 'custom')) { wmsg.textContent = 'Choose a picture…'; G.call('wall.pick').then(() => { wmsg.textContent = ''; }).catch(e => { wmsg.textContent = e.message === 'cancelled' ? '' : e.message; }); return; }
+          set('wall', id);
+        } }, pv, h('span', { text: n })); b.pv = pv; return b; });
+      const auto = swRow('Auto theme', 'Lake by day (07:00 to 18:00), your dark theme at night', () => G.S.auto, v => set('auto', v));
       const quote = h('input', { id: 'quote', class: 'field', style: 'flex:1', maxlength: '80', 'aria-label': 'Desktop quote' }); quote.value = G.S.quote || '';
       const qform = h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); set('quote', quote.value.trim() || 'Better things are coming.'); } }, quote, h('button', { class: 'btn', type: 'submit', text: 'Save' }));
-      main.append(h('h2', { text: 'Theme' }), h('div', { class: 'skins' }, cards), h('div', null, auto), h('h2', { text: 'Desktop quote' }), qform);
-      const sync = () => { cards.forEach(c => c.setAttribute('aria-pressed', String(G.S.skin === c.dataset.id))); auto.sync(); };
+      main.append(h('h2', { text: 'Theme' }), h('div', { class: 'tgrid' }, cards), h('div', null, auto),
+        h('h2', { text: 'Accent colour' }), h('div', { class: 'accs' }, accBtns),
+        h('h2', { text: 'Wallpaper' }), h('div', { class: 'wgrid' }, wcards), wmsg,
+        h('p', { class: 'note', style: 'margin-top:6px', text: 'Photos by NASA and others, all public domain or CC0. Click Your picture again to change it.' }),
+        h('h2', { text: 'Desktop quote' }), qform);
+      const sync = () => {
+        cards.forEach(c => c.setAttribute('aria-pressed', String(G.S.skin === c.dataset.id)));
+        accBtns.forEach(b => b.setAttribute('aria-pressed', String((G.S.accent || '') === b.dataset.v)));
+        wcards.forEach(c => { c.setAttribute('aria-pressed', String((G.S.wall || 'theme') === c.dataset.id));
+          if (c.dataset.id === 'theme') c.pv.src = '../walls/' + G.S.skinNow + '-thumb.jpg';
+          else if (c.pv.tagName === 'IMG') c.pv.src = '../walls/' + c.dataset.id + '-thumb.jpg';
+          else if (c.dataset.id === 'custom' && G.S.wallUri) c.pv.replaceWith(c.pv = h('img', { alt: '', src: G.S.wallUri })); });
+        auto.sync();
+      };
       syncs.push(sync); sync();
+    },
+    move() {
+      syncs = [];
+      head('Move in', 'Bring your files, Wi-Fi networks, browsers and app list over from your old computer.');
+      const box = h('div'), msg = h('p', { class: 'note' }), tool = h('div', { class: 'btnrow' });
+      main.append(box, msg, h('h2', { text: 'How it works' }), h('ol', { class: 'how' },
+        h('li', null, 'On the old computer, run grimm-move with a USB drive or second disk plugged in. It works on Ubuntu, Mint, Debian and most Linux systems:',
+          h('pre', { class: 'code', text: 'bash grimm-move plan\nbash grimm-move export /media/YOU/YOUR-DRIVE' })),
+        h('li', { text: 'Plug that drive into this computer and press Look again.' }),
+        h('li', { text: 'Press Bring it over. Your files come back first, then Grimm OS offers your Wi-Fi networks and apps.' })), tool);
+      const act = (label, p) => { msg.textContent = label; return p.then(r => { msg.textContent = ''; return r; }).catch(e => { msg.textContent = e.message; }); };
+      function draw(r) {
+        const rows = r.backups.map(b => h('div', { class: 'dev' }, icon('box'), h('span', null, b.host + (b.os ? ' · ' + b.os : ''),
+          h('small', { class: 'note', style: 'display:block', text: [b.date, fmtBytes(b.bytes / 1024), (b.drive === 'your home folder' ? 'in ' : 'on ') + b.drive, b.wifi ? 'Wi-Fi saved' : ''].filter(Boolean).join(' · ') })),
+          h('button', { class: 'btn', text: 'Bring it over', onclick: () => act('Opening a terminal…', G.call('move.import', { dir: b.dir })) })));
+        box.replaceChildren(...(r.movedFrom ? [h('p', { class: 'okc', style: 'margin-bottom:8px' }, icon('check'), 'Moved in from ' + r.movedFrom.host + ' on ' + r.movedFrom.date + '.')] : []),
+          ...(rows.length ? rows : [h('p', { class: 'note', text: 'No backups found on your drives yet.' })]),
+          h('div', { class: 'btnrow' }, h('button', { class: 'btn ghost', onclick: refresh }, icon('refresh'), 'Look again'),
+            h('button', { class: 'btn ghost', onclick: () => act('Opening your other drives…', G.call('move.mount')).then(refresh) }, icon('box'), 'Look on other drives')));
+        tool.replaceChildren(...r.drives.slice(0, 2).map(d => h('button', { class: 'btn ghost', onclick: () => act('Copying…', G.call('move.tool', { drive: d })).then(p => { if (p) msg.textContent = 'Saved as ' + p + '. Run it on the old computer.'; }) }, icon('dl'), 'Put grimm-move on ' + d)));
+      }
+      function refresh() { return G.call('move.find').then(draw).catch(e => { msg.textContent = e.message; }); }
+      refresh();
     },
     display() {
       syncs = [];
@@ -417,11 +504,56 @@ function settings() {
       });
     },
   };
-  go(cur);
+  if (!embed) go(cur);
+  return go;
+}
+
+/* ---------- Welcome (first login) ---------- */
+function welcome(st) {
+  const STEPS = [['hello', 'Hello'], ['look', 'Make it yours'], ['wifi', 'Get online'], ['move', 'Move in'], ['apps', 'Web apps'], ['done', 'Ready']];
+  const rail = h('aside', null, h('div', { class: 'brand', text: 'GRIMM OS' }));
+  const body = h('div', { class: 'wbody' }), emb = h('main');
+  const back = h('button', { class: 'btn ghost', text: 'Back' }), next = h('button', { class: 'btn' }), skip = h('button', { class: 'btn ghost', text: 'Skip setup' });
+  root.append(h('div', { class: 'wel' }, rail, h('section', null, body, h('footer', null, skip, h('span', { class: 'sp' }), back, next))));
+  const go = settings(emb);
+  const name = (st.user || '').split(' ')[0];
+  const finish = () => G.call('welcome.done');
+  const stepEls = STEPS.map(([id, label], i) => { const b = h('button', { class: 'step', onclick: () => show(i) }, h('i', { text: i + 1 }), label); rail.append(b); return b; });
+  let at = 0;
+  function show(i) {
+    at = i; const id = STEPS[i][0];
+    stepEls.forEach((b, j) => { b.classList.toggle('on', j === i); b.classList.toggle('done', j < i); b.firstChild.textContent = j < i ? '✓' : j + 1; });
+    back.hidden = i === 0; skip.hidden = i === STEPS.length - 1;
+    next.textContent = i === 0 ? 'Set it up' : i === STEPS.length - 1 ? 'Start using Grimm OS' : 'Next';
+    body.scrollTop = 0;
+    if (id === 'hello') {
+      body.replaceChildren(h('div', { class: 'hero' },
+        h('div', { class: 'banner', style: 'background-image:url(../walls/' + G.S.skinNow + '.jpg)' }, h('b', { text: 'GRIMM OS' })),
+        h('h1', { text: 'Welcome' + (name ? ', ' + name : '') + '.' }),
+        h('p', { class: 'note', style: 'font-size:14px', text: 'A few quick steps and this computer is set up the way you like it. Everything here can be changed later in Grimm Settings.' }),
+        h('div', { class: 'feats' },
+          h('div', { class: 'feat' }, icon('bolt'), h('b', { text: 'Fast' }), 'Built for 4 GB laptops. The desktop idles at under 1% CPU.'),
+          h('div', { class: 'feat' }, icon('moon'), h('b', { text: 'Calm' }), 'Nothing runs that you did not ask for. No ads, no nagging.'),
+          h('div', { class: 'feat' }, icon('spark'), h('b', { text: 'Yours' }), 'Six themes, any accent, your files from your old computer.'))));
+    } else if (id === 'done') {
+      const K = [['Super + Space', 'Launcher: apps, settings, sums, > commands'], ['Super + D', 'Dashboard: Wi-Fi, sound, brightness, power'], ['Super + N', 'Do Not Disturb'],
+        ['Super + ← / →', 'Snap a window to half the screen'], ['Super + 1 2 3 4', 'Snap to a quarter'], ['Print', 'Screenshot (Shift + Print for an area)'], ['Ctrl + Shift + Esc', 'System Monitor']];
+      body.replaceChildren(h('div', { class: 'hero' }, h('h1', { text: 'You are all set.' }),
+        h('p', { class: 'note', style: 'font-size:14px;margin-bottom:16px', text: 'A few keys worth knowing:' }),
+        h('dl', { class: 'kbd' }, K.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])),
+        G.S.live ? h('div', { class: 'btnrow', style: 'margin-top:20px' }, h('button', { class: 'btn', onclick: () => G.call('apps.launch', { key: 'grimm-installer.desktop' }) }, icon('dl'), 'Install Grimm OS on this computer'),
+          h('p', { class: 'note', text: 'You are trying Grimm OS from a USB stick. Nothing is saved until you install it.' })) : null));
+    } else { body.replaceChildren(emb); go(id); }
+  }
+  next.onclick = () => at === STEPS.length - 1 ? finish() : show(at + 1);
+  back.onclick = () => show(Math.max(0, at - 1));
+  skip.onclick = finish;
+  show(0);
 }
 
 G.call('hello').then(st => {
   G.S = st.settings; applyLook(st.settings);
+  if (APP === 'welcome') { welcome(st); return; }
   ({ notes, calc, monitor, settings })[APP]();
 });
 </script>

@@ -1,5 +1,6 @@
 /* Grimm OS shell: shared tokens and components.
    Opaque panels only: no blur, no backdrop filters, no always-running animation. */
+/* Themes. Eclipse is the default; each theme also names the SVG-art colours (--sky1 … --cloud). */
 :root{
   color-scheme:dark;
   --bg:#08070d; --panel:#13111b; --panel2:#1b1826; --line:#2c2840;
@@ -10,19 +11,39 @@
   --ui:Inter,"Noto Sans","DejaVu Sans",system-ui,sans-serif;
   --mono:"DejaVu Sans Mono","Noto Sans Mono",ui-monospace,monospace;
 }
-:root[data-skin="cyber"]{
+:root[data-skin="aurora"]{
+  --bg:#060b0d; --panel:#0c1517; --panel2:#122023; --line:#1f3438;
+  --text:#e4f2ef; --muted:#84a39f; --accent:#3ddc97; --accent-ink:#04140c;
+  --sky1:#03080b; --sky2:#0f3a35; --ridge:#0d1f22; --mtn:#061012; --snow:#bff5df;
+  --ring:#7fffc4; --disc:#020809; --cloud:#1d4a44;
+}
+:root[data-skin="ember"]{
+  --bg:#0c0907; --panel:#16100c; --panel2:#1f1711; --line:#36281d;
+  --text:#f4ece4; --muted:#ab988a; --accent:#ff9d3d; --accent-ink:#1a0c00;
+  --sky1:#0a0604; --sky2:#3d2414; --ridge:#22160e; --mtn:#100a06; --snow:#ffd9a8;
+  --ring:#ffc27a; --disc:#080504; --cloud:#4d3020;
+}
+:root[data-skin="neon"]{
   --bg:#070818; --panel:#0f1130; --panel2:#181b47; --line:#30347a;
   --text:#e8f0ff; --muted:#939cd2; --accent:#ff4fa3; --accent-ink:#22000f;
   --sky1:#080528; --sky2:#451a74; --ridge:#151a52; --mtn:#090b26; --snow:#29e0ff;
   --ring:#ff9fd0; --disc:#12063a; --cloud:#3a2a7a;
 }
-:root[data-skin="light"]{
+:root[data-skin="lake"]{
   color-scheme:light;
-  --bg:#e7e8ef; --panel:#ffffff; --panel2:#f0f0f6; --line:#d3d3e0;
-  --text:#1b1a26; --muted:#5f5d74; --accent:#6748dc; --accent-ink:#ffffff;
+  --bg:#e9edf3; --panel:#ffffff; --panel2:#f2f5f9; --line:#d5dde8;
+  --text:#142030; --muted:#566377; --accent:#2f6fde; --accent-ink:#ffffff;
   --good:#16935b; --warn:#a86a00; --bad:#c8304a;
-  --sky1:#c9cedb; --sky2:#f5f6fa; --ridge:#a3a7b8; --mtn:#474a59; --snow:#ffffff;
-  --ring:#ffffff; --disc:#b4b8c8; --cloud:#ffffff;
+  --sky1:#c4d3e6; --sky2:#f4f7fb; --ridge:#9fb0c6; --mtn:#41506a; --snow:#ffffff;
+  --ring:#ffffff; --disc:#aebdd1; --cloud:#ffffff;
+}
+:root[data-skin="mist"]{
+  color-scheme:light;
+  --bg:#efeae8; --panel:#fffdfc; --panel2:#f7f2f0; --line:#e2d8d4;
+  --text:#2a1f1d; --muted:#76655f; --accent:#c2456b; --accent-ink:#ffffff;
+  --good:#16935b; --warn:#a86a00; --bad:#c8304a;
+  --sky1:#d9cfd3; --sky2:#f8f4f3; --ridge:#b6a6aa; --mtn:#5c4a4f; --snow:#ffffff;
+  --ring:#ffffff; --disc:#c9b8bd; --cloud:#ffffff;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -48,7 +69,7 @@ button{background:none;border:0;padding:0;cursor:default}
 .ibtn .ic{width:16px;height:16px}
 .field{height:30px;min-width:0;padding:0 8px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
 .field:focus{border-color:var(--accent);outline:0}
-.chip{font-size:12px;padding:2px 8px;border:1px solid var(--accent);border-radius:99px;color:var(--accent);white-space:nowrap}
+.chip{background:none;font-size:12px;padding:2px 8px;border:1px solid var(--accent);border-radius:99px;color:var(--accent);white-space:nowrap}
 .card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
 .card h3{margin:0 0 10px;font-size:13px;font-weight:600}
 
@@ -86,3 +107,6 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
 body.perf *,body.calm *{transition:none!important;animation:none!important}
 body.perf *{box-shadow:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Accent-tinted surfaces (no blur, no shadows: just colour) */
+.tint{background:color-mix(in srgb,var(--accent) 16%,var(--panel2))}

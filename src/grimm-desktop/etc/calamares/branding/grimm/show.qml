@@ -16,7 +16,7 @@ Presentation {
     Slide {
         Rectangle { anchors.fill: parent; color: "#08070d" }
         Text { anchors.centerIn: parent; width: parent.width * 0.8; color: "#ebe9f3"; font.pixelSize: 18; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-               text: "Built for old laptops: Performance Mode turns itself on with 4 GB of RAM or two CPU threads." }
+               text: "After the first restart, the Welcome screen brings your files, Wi-Fi and apps over from your old computer." }
     }
     Slide {
         Rectangle { anchors.fill: parent; color: "#08070d" }
