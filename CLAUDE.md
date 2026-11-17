@@ -10,7 +10,7 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
 ## How it fits together
 - `src/grimm-desktop/` is the tree for the `grimm-desktop` .deb. Its paths mirror where the files install on the system.
   - `usr/lib/grimm/grimm-shell.py` is the shell host, written in Python with GTK3 and WebKitGTK 4.1. It runs these WebKit views, all sharing one web process:
-    - the desktop window (bar, dock, widgets)
+    - the desktop window: a full-screen wallpaper with three floating islands on top (apps + launcher button, clock, status) and the widget
     - the overlay window (launcher and dashboard)
     - the built-in app windows
   - The host also bridges the views to the system:
@@ -40,7 +40,8 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
     - shared `common.css` and `common.js`
     - The JS calls the host with `G.call(cmd, args)` and receives pushes through `G.on(event, fn)`.
   - Session flow: `grimm-session` → Openbox (`usr/share/grimm/openbox/rc.xml`) → `grimm-start` → `grimm-shell-loop`. The loop restarts the shell after a crash; exit code 75 means reload.
-  - Openbox `<margins>` keep app windows off the 38 px bar and 56 px dock. Change them together with the CSS.
+  - Openbox `<margins>` keep app windows below the islands (top 54 px = 8 + 38 + 8, nothing on the sides). Change them together with `BAR_H` in grimm-shell.py and the CSS in desktop.html.
+  - Design identity: floating islands, not a top bar plus side dock, so Grimm does not look like Ubuntu. Overlay windows stay square because rounded windows would need a compositor.
 - `live/` is the live-build config for the ISO: the package list, a chroot hook, and auto scripts.
 - `build.sh` runs `make-deb.sh` and then live-build inside a `debian:trixie` Docker container. `container-build.sh` ends with a self-check (live user setup, installer tools, GRUB pool, grimm-desktop) and fails the build if anything is missing.
 - Recommends are off in the ISO, so anything a component only *recommends* must be listed explicitly. That is how `user-setup` (live login) and the GRUB pool (`grimm.list.binary`) were missed in the first ISO.

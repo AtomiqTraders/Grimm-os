@@ -5,33 +5,44 @@
 <title>Grimm OS Desktop</title>
 <link rel="stylesheet" href="common.css">
 <style>
-/* The desktop layer: top bar + dock sit in screen margins that Openbox keeps free for app windows. */
-body{background:var(--bg);display:grid;grid-template:38px 1fr / 56px 1fr;grid-template-areas:"bar bar" "dock stage";user-select:none}
-#bar{grid-area:bar;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
-.bb{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap}
+/* The desktop layer: one full-screen wallpaper with three floating islands on top.
+   Openbox keeps the top 54 px (8 + 38 + 8) free for them; change rc.xml <margins> and BAR_H together. */
+body{background:var(--bg);user-select:none}
+#stage{position:absolute;inset:0;overflow:hidden}
+#top{position:absolute;top:8px;left:8px;right:8px;height:38px;display:flex;align-items:center;z-index:2;pointer-events:none}
+#top>*{pointer-events:auto}
+.isl{height:38px;display:flex;align-items:center;gap:2px;padding:0 5px;border-radius:13px;min-width:0;
+  background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
+body.perf .isl{background:var(--panel)}
+#islApps{max-width:calc(50% - 120px)}
+#islRight{margin-left:auto}
+#clockBtn{position:absolute;left:50%;transform:translateX(-50%);padding:0 16px;gap:9px;font-variant-numeric:tabular-nums}
+#clockBtn:hover{background:color-mix(in srgb,var(--panel2) 95%,transparent)}
+#clockT{font-weight:700;font-size:15px}
+#clockD{color:var(--muted);font-size:13px}
+.bb{display:flex;align-items:center;gap:7px;height:30px;padding:0 8px;border-radius:9px;white-space:nowrap}
 .bb:hover{background:var(--panel2)}
-.bb .ic{width:18px;height:18px}
-#menuBtn .ic{color:var(--accent);stroke-width:2.4}
-#title{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;padding-left:6px}
+.bb .ic{width:17px;height:17px}
+#menuBtn{padding:0 7px}
+#menuBtn .ic{width:21px;height:21px;color:var(--accent);stroke-width:2.6}
+.vsep{width:1px;height:18px;background:var(--line);margin:0 4px;flex:none}
+#dockApps{display:flex;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0}
+#dockApps::-webkit-scrollbar{display:none}
+.db{position:relative;width:34px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
+.db:hover{background:var(--panel2)}
+.db .ai{width:22px;height:22px}
+.db.on::after{content:"";position:absolute;bottom:1px;left:50%;width:4px;height:3px;margin-left:-2px;border-radius:2px;background:var(--muted)}
+.db.cur{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.db.cur::after{background:var(--accent);width:12px;margin-left:-6px}
+.dsep{width:1px;height:18px;background:var(--line);margin:0 3px;flex:none}
+#side{position:absolute;right:16px;top:62px;width:224px;padding:16px;border:1px solid var(--line);border-radius:14px}
 #clock{font-variant-numeric:tabular-nums}
 #bat{font-variant-numeric:tabular-nums;font-size:13px}
 #bat.low{color:var(--bad)}
-#dock{grid-area:dock;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;background:var(--panel);border-right:1px solid var(--line);min-height:0}
-#dockApps{display:flex;flex-direction:column;align-items:center;gap:6px;overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:none}
-#dockApps::-webkit-scrollbar{display:none}
-.db{position:relative;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none;transition:background-color .12s}
-.db:hover{background:var(--panel2)}
-.db .ai,.db .ic{width:26px;height:26px}
-.db .ic{width:22px;height:22px}
-.db.on::before{content:"";position:absolute;left:-7px;top:16px;width:3px;height:8px;border-radius:2px;background:var(--muted)}
-.db.cur{background:var(--panel2)}
-.db.cur::before{background:var(--accent);height:14px;top:13px}
-#stage{grid-area:stage;position:relative;overflow:hidden;min-width:0;min-height:0}
 #wall{position:absolute;inset:0;width:100%;height:100%;display:block}
 #brand{position:absolute;left:0;right:0;top:60%;text-align:center;pointer-events:none}
 #brand b{display:block;font-weight:300;font-size:clamp(18px,2.4vw,30px);letter-spacing:.55em;padding-left:.55em}
 #brand span{display:block;margin-top:8px;font-size:10px;letter-spacing:.4em;color:var(--muted)}
-#side{position:absolute;right:20px;top:20px;width:220px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 #side .big{font-size:36px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
 #side .date{color:var(--muted);margin-top:6px}
 #side blockquote{margin:14px 0 4px;padding:12px 0;border-block:1px solid var(--line);font-style:italic}
@@ -51,30 +62,26 @@ body.perf #stage.art{background-image:url(wall-dark.jpg)}
 #side{border-top:3px solid var(--accent);background:color-mix(in srgb,var(--panel) 84%,transparent);border-color:color-mix(in srgb,var(--line) 70%,transparent)}
 #side .big{font-size:46px;font-weight:200;letter-spacing:-.02em}
 body.perf #side{background:var(--panel)}
-.dsep{width:26px;height:1px;background:var(--line);margin:3px 0;flex:none}
-.db.on::before{left:-8px}
-.db.cur{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 </style>
 </head>
 <body>
-<header id="bar">
-  <button id="menuBtn" class="bb" aria-label="Open app launcher"><svg class="ic" aria-hidden="true"><use href="#i-g"/></svg><b>Grimm OS</b></button>
-  <span id="title"></span>
-  <span class="sp"></span>
-  <button id="perfChip" class="chip" hidden title="Turn Performance Mode off">Performance Mode</button>
-  <button id="dndBtn" class="bb" hidden title="Do Not Disturb is on. Click to turn it off." aria-label="Turn off Do Not Disturb"><svg class="ic" aria-hidden="true"><use href="#i-belloff"/></svg></button>
-  <button id="netBtn" class="bb" aria-label="Network"></button>
-  <button id="volBtn" class="bb" aria-label="Volume"></button>
-  <span id="bat" class="bb" hidden></span>
-  <button id="clockBtn" class="bb" aria-label="Calendar and quick settings"><time id="clock"></time></button>
-</header>
-
-<nav id="dock" aria-label="Dock">
-  <div id="dockApps"></div>
-  <span class="sp"></span>
-  <button id="gridBtn" class="db" aria-label="All apps" title="All apps"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></button>
-  <button id="powerBtn" class="db" aria-label="Power" title="Power"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg></button>
-</nav>
+<div id="top">
+  <nav id="islApps" class="isl" aria-label="Apps">
+    <button id="menuBtn" class="bb" aria-label="All apps" title="All apps (Super + Space)"><svg class="ic" aria-hidden="true"><use href="#i-g"/></svg></button>
+    <i class="vsep" aria-hidden="true"></i>
+    <div id="dockApps"></div>
+  </nav>
+  <button id="clockBtn" class="isl" aria-label="Calendar and quick settings" title="Quick settings (Super + D)"><b id="clockT"></b><span id="clockD"></span></button>
+  <div id="islRight" class="isl">
+    <button id="perfChip" class="chip" hidden title="Turn Performance Mode off">Performance Mode</button>
+    <button id="dndBtn" class="bb" hidden title="Do Not Disturb is on. Click to turn it off." aria-label="Turn off Do Not Disturb"><svg class="ic" aria-hidden="true"><use href="#i-belloff"/></svg></button>
+    <button id="netBtn" class="bb" aria-label="Network"></button>
+    <button id="volBtn" class="bb" aria-label="Volume"></button>
+    <span id="bat" class="bb" hidden></span>
+    <button id="powerBtn" class="bb" aria-label="Power" title="Power"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg></button>
+  </div>
+  <span id="title" hidden></span>
+</div>
 
 <main id="stage">
   <svg id="wall" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -139,7 +146,8 @@ function artFor(skin) {
 function tick() {
   const d = new Date();
   const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  $('#clock').textContent = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + '  ' + t;
+  $('#clockT').textContent = t;
+  $('#clockD').textContent = d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
   $('#sideTime').textContent = t;
   const hr = d.getHours();
   $('#hello').textContent = (hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (userName ? ', ' + userName : '');
@@ -212,7 +220,6 @@ function look(s) {
 
 const panel = name => G.call('overlay', { panel: name });
 $('#menuBtn').onclick = () => panel('launcher');
-$('#gridBtn').onclick = () => panel('launcher');
 $('#clockBtn').onclick = () => panel('dash');
 $('#netBtn').onclick = () => panel('dash');
 $('#volBtn').onclick = () => panel('dash');

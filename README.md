@@ -11,7 +11,7 @@ Built for 4 GB RAM, dual-core, integrated graphics.
 - **Boot splash**: Grimm logo with pulsing dots, plus a password prompt for encrypted disks.
 - **Login screen**: LightDM with the Grimm wallpaper and avatar.
 - **Welcome screen** on first login: theme, Wi-Fi, moving in from your old computer, web apps, and the keys worth knowing.
-- **Desktop**: top bar (active app, Wi-Fi, volume, battery, clock), dock, and a widget with a greeting, clock, CPU, RAM and disk.
+- **Desktop**: three floating islands over the wallpaper: your apps with the Grimm button on the left, the clock in the middle (opens quick settings), and Wi-Fi, sound, battery and power on the right. There's no side dock, so apps get the full width of the screen. A widget shows a greeting, clock, CPU, RAM and disk.
 - **Themes**: Eclipse, Aurora, Ember, Neon (dark) and Lake, Mist (light). Each has its own photo wallpaper. Any of 7 accent colours goes on top, and the wallpaper can be any of the photos, the original Grimm art, or your own picture. Auto theme switches to Lake by day.
 - **Wallpapers**: NASA photos (a 2017 total solar eclipse, an aurora, city lights from Mumbai to Goa, New York at night) and two CC0 mountain lakes. All are public domain or CC0; see `usr/share/grimm/walls/CREDITS`. Each is cached at the exact screen size, so a photo costs no more CPU than the plain art.
 - **Move in** (`grimm-move`): carries your files, projects, SSH/GPG keys, browser profiles, Wi-Fi networks and app list from any Linux computer. See "Moving in from your old computer" below.

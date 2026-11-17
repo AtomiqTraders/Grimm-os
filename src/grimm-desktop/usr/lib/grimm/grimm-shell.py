@@ -48,7 +48,7 @@ SOCK = os.path.join(RUNTIME, 'grimm-shell.sock')
 LIVE = os.path.isdir('/run/live/medium')
 DEBUG = bool(os.environ.get('GRIMM_DEBUG'))
 EXIT_RELOAD = 75
-BAR_H, DOCK_W, GAP = 38, 56, 8
+BAR_H, DOCK_W, GAP = 54, 0, 8  # floating islands: 8 + 38 + 8 px at the top, no side dock (matches rc.xml <margins>)
 
 DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'xfce4-terminal.desktop', 'org.xfce.mousepad.desktop',
                   'grimm:settings']
@@ -341,7 +341,7 @@ class Shell:
             return ''
         try:
             r = self.monitor_rect()
-            tw, th = max(1, r.width - DOCK_W), max(1, r.height - BAR_H)
+            tw, th = max(1, r.width), max(1, r.height)  # the wallpaper fills the whole screen behind the islands
         except Exception:
             return GLib.filename_to_uri(src, None)
         cache_dir = os.path.join(GLib.get_user_cache_dir(), 'grimm')
@@ -803,10 +803,10 @@ class Shell:
 
     def overlay_rect(self, panel):
         r = self.monitor_rect()
-        top = r.y + BAR_H + GAP
+        top = r.y + BAR_H  # just below the islands
         if panel == 'launcher':
             w, h = 560, min(540, r.height - BAR_H - 2 * GAP)
-            return r.x + DOCK_W + GAP, top, w, h
+            return r.x + GAP, top, w, h
         w, h = 360, min(760, r.height - BAR_H - 2 * GAP)
         return r.x + r.width - w - GAP, top, w, h
 
