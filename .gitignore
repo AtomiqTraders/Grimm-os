@@ -19,3 +19,9 @@ live/config/hooks/normal/
 live/config/hooks/live/0010-disable-kexec-tools.hook.chroot
 live/config/hooks/live/0050-disable-sysvinit-tmpfs.hook.chroot
 live/config/package-lists/live.list.chroot
+live/*.files
+live/*.contents
+live/*.packages
+live/chroot.packages.*
+live/binary.modified_timestamps
+live/build.log
