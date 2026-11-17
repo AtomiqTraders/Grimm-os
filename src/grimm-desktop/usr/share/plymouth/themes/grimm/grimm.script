@@ -1,45 +1,45 @@
-# Grimm OS boot splash: logo, name and three pulsing dots. No full-screen redraws.
-Window.SetBackgroundTopColor(0.031, 0.027, 0.051);
-Window.SetBackgroundBottomColor(0.031, 0.027, 0.051);
+# Grimm OS boot splash: the eclipse. The corona brightens as the boot progresses, with a gentle pulse.
+# Small sprites only, no full-screen redraws.
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
 
 cx = Window.GetX() + Window.GetWidth() / 2;
 cy = Window.GetY() + Window.GetHeight() / 2;
 
-logo.image = Image("logo.png");
-logo.sprite = Sprite(logo.image);
-logo.sprite.SetPosition(cx - logo.image.GetWidth() / 2, cy - logo.image.GetHeight() / 2 - 40, 1);
+ecl.image = Image("eclipse.png");
+ecl.sprite = Sprite(ecl.image);
+ecl.sprite.SetPosition(cx - ecl.image.GetWidth() / 2, cy - ecl.image.GetHeight() / 2 - 30, 1);
+ecl.sprite.SetOpacity(0.35);
 
-name.image = Image.Text("G R I M M   O S", 0.92, 0.91, 0.95, 1, "Sans 13");
+name.image = Image.Text("G R I M M     O S", 0.92, 0.91, 0.95, 1, "Sans 12");
 name.sprite = Sprite(name.image);
-name.sprite.SetPosition(cx - name.image.GetWidth() / 2, cy + logo.image.GetHeight() / 2 - 10, 1);
+name.sprite.SetPosition(cx - name.image.GetWidth() / 2, cy + ecl.image.GetHeight() / 2 - 4, 1);
+name.sprite.SetOpacity(0.85);
 
-dot_image = Image("dot.png");
-for (i = 0; i < 3; i++) {
-  dots[i] = Sprite(dot_image);
-  dots[i].SetPosition(cx - 26 + i * 22, cy + logo.image.GetHeight() / 2 + 34, 1);
-  dots[i].SetOpacity(0.25);
+progress = 0;
+fun progress_callback(duration, fraction) {
+  global.progress = fraction;
 }
+Plymouth.SetBootProgressFunction(progress_callback);
 
 frame = 0;
 fun refresh_callback() {
   frame++;
-  for (i = 0; i < 3; i++) {
-    a = Math.Sin(frame / 12 - i * 0.9);
-    if (a < 0) a = 0;
-    dots[i].SetOpacity(0.25 + 0.75 * a);
-  }
+  pulse = (Math.Sin(frame / 20) + 1) / 2;          # 0..1, slow
+  base = 0.35 + 0.55 * progress;                    # brighter as the boot goes on
+  ecl.sprite.SetOpacity(base + 0.1 * pulse);
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
 # Disk password prompt (encrypted installs)
 fun display_password_callback(prompt, bullets) {
   global.prompt_sprite = Sprite(Image.Text(prompt, 0.92, 0.91, 0.95, 1, "Sans 11"));
-  global.prompt_sprite.SetPosition(cx - global.prompt_sprite.GetImage().GetWidth() / 2, cy + 130, 2);
+  global.prompt_sprite.SetPosition(cx - global.prompt_sprite.GetImage().GetWidth() / 2, cy + 150, 2);
   stars = "";
   for (i = 0; i < bullets; i++) stars = stars + "*";
   if (bullets == 0) stars = " ";
   global.bullet_sprite = Sprite(Image.Text(stars, 0.56, 0.44, 0.97, 1, "Sans 14"));
-  global.bullet_sprite.SetPosition(cx - global.bullet_sprite.GetImage().GetWidth() / 2, cy + 156, 2);
+  global.bullet_sprite.SetPosition(cx - global.bullet_sprite.GetImage().GetWidth() / 2, cy + 176, 2);
 }
 fun display_normal_callback() {
   global.prompt_sprite = NULL;
