@@ -2,6 +2,8 @@
 # Runs inside the debian:trixie container started by build.sh.
 set -euo pipefail
 cd /live
+# hand everything back to the person who started the build, even if it fails
+trap '[ -n "${HOST_UID:-}" ] && chown -R "$HOST_UID:${HOST_GID:-$HOST_UID}" /live' EXIT
 chmod 755 auto/* config/hooks/live/* 2>/dev/null || true  # file modes can get lost when copying
 sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources
 apt-get update -qq

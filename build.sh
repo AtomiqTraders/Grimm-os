@@ -14,8 +14,8 @@ ver=$(awk '/^Version:/{print $2}' src/grimm-desktop/DEBIAN/control)
 cp "dist/grimm-desktop_${ver}_all.deb" live/config/packages.chroot/  # only this version, not older builds
 
 echo "Building the ISO. This takes 20-60 minutes."
-sudo "$ENGINE" run --rm --privileged -v "$PWD/live":/live debian:trixie bash /live/container-build.sh
-sudo chown -R "$(id -u):$(id -g)" live
+# The container hands the files back to you when it finishes, so there is no second password prompt to time out.
+sudo "$ENGINE" run --rm --privileged -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -v "$PWD/live":/live debian:trixie bash /live/container-build.sh
 iso=$(ls live/*.iso 2>/dev/null | head -1 || true)
 if [ -z "$iso" ]; then echo "No ISO was produced. See live/build.log"; exit 1; fi
 mv "$iso" dist/
