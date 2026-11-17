@@ -7,3 +7,15 @@ live/*.iso
 live/*.log
 live/config/packages.chroot/
 __pycache__/
+# written by live-build's `lb config` on every build
+live/.lock
+live/config/binary
+live/config/bootstrap
+live/config/chroot
+live/config/common
+live/config/source
+live/config/bootloaders/
+live/config/hooks/normal/
+live/config/hooks/live/0010-disable-kexec-tools.hook.chroot
+live/config/hooks/live/0050-disable-sysvinit-tmpfs.hook.chroot
+live/config/package-lists/live.list.chroot
