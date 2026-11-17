@@ -33,6 +33,7 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
     - Move in: `usr/bin/grimm-move` is plain bash (it runs on the old computer too); the shell only finds backups (`move.find`), mounts drives (`move.mount`) and opens `grimm-move import` in a terminal
     - launch counts for the Frequent row live in `~/.config/grimm/usage.json`
     - window borders and notifications follow the theme: `apply_theme_files()` recolours the shipped Eclipse `themerc` and `dunstrc` into `~/.local/share/themes/Grimm` and `~/.config/grimm/dunstrc` (colours in `SKIN_COLORS`, which must match common.css), then runs `openbox --reconfigure` / `dunstctl reload`
+    - apps follow the theme: `apply_app_theme()` fills `usr/share/grimm/gtk/{gtk-3.0.css,gtk-4.0.css,terminalrc}` (`@@token@@` placeholders) into `~/.config/gtk-3.0/gtk.css`, `gtk-4.0/gtk.css`, `xfce4/terminal/terminalrc`, and writes `gtk-3.0/settings.ini` (dark or light Adwaita, Papirus icons). It only replaces files whose first line says "Grimm OS:", so a user's own files are kept
     - dashboard = header + quick-settings tiles (Wi-Fi, Bluetooth, Night light, Do Not Disturb, Power mode, Performance) + sliders; launcher shows a grid when not searching
     - a `grimmctl` unix socket
   - `usr/share/grimm/shell/` holds the UI pages:

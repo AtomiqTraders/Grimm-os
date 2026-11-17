@@ -1,7 +1,8 @@
-# Grimm OS window theme (Openbox). Flat colours only: no gradients to render.
+# Grimm OS window theme (Openbox). Flat colours only. The title bar is the same colour as the app below it,
+# so window and app read as one surface; a thin accent border marks the active window.
 border.width: 1
 padding.width: 8
-padding.height: 6
+padding.height: 9
 window.handle.width: 0
 window.client.padding.width: 0
 window.client.padding.height: 0
@@ -12,7 +13,7 @@ window.inactive.client.color: #13111b
 window.active.title.separator.color: #2c2840
 window.inactive.title.separator.color: #2c2840
 window.active.title.bg: flat solid
-window.active.title.bg.color: #1b1826
+window.active.title.bg.color: #13111b
 window.inactive.title.bg: flat solid
 window.inactive.title.bg.color: #13111b
 window.active.label.bg: parentrelative
@@ -21,7 +22,7 @@ window.inactive.label.bg: parentrelative
 window.inactive.label.text.color: #928da8
 window.label.text.justify: left
 window.active.button.unpressed.bg: flat solid
-window.active.button.unpressed.bg.color: #1b1826
+window.active.button.unpressed.bg.color: #13111b
 window.active.button.unpressed.image.color: #ebe9f3
 window.active.button.hover.bg: flat solid
 window.active.button.hover.bg.color: #2c2840
@@ -30,10 +31,10 @@ window.active.button.pressed.bg: flat solid
 window.active.button.pressed.bg.color: #8f6ff7
 window.active.button.pressed.image.color: #ffffff
 window.active.button.disabled.bg: flat solid
-window.active.button.disabled.bg.color: #1b1826
+window.active.button.disabled.bg.color: #13111b
 window.active.button.disabled.image.color: #4a4560
 window.active.button.toggled.bg: flat solid
-window.active.button.toggled.bg.color: #1b1826
+window.active.button.toggled.bg.color: #13111b
 window.active.button.toggled.image.color: #8f6ff7
 window.inactive.button.unpressed.bg: flat solid
 window.inactive.button.unpressed.bg.color: #13111b

@@ -1,0 +1,15 @@
+/* Grimm OS: written by the Grimm shell to match your theme (@@skin@@). It is replaced when you change the theme.
+   To keep your own file instead, delete this first line. */
+@define-color accent_bg_color @@accent@@;
+@define-color accent_color @@accent@@;
+@define-color accent_fg_color @@ink@@;
+@define-color window_bg_color @@panel@@;
+@define-color window_fg_color @@text@@;
+@define-color view_bg_color @@bg@@;
+@define-color view_fg_color @@text@@;
+@define-color headerbar_bg_color @@panel@@;
+@define-color headerbar_fg_color @@text@@;
+@define-color sidebar_bg_color @@panel2@@;
+@define-color card_bg_color @@panel2@@;
+@define-color popover_bg_color @@panel2@@;
+@define-color dialog_bg_color @@panel@@;

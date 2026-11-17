@@ -1,0 +1,20 @@
+# Grimm OS: written by the Grimm shell to match your theme (@@skin@@). It is replaced when you change the theme.
+# To keep your own settings instead, delete this first line.
+[Configuration]
+ColorForeground=@@text@@
+ColorBackground=@@bg@@
+ColorCursor=@@accent@@
+ColorCursorUseDefault=FALSE
+ColorSelection=@@accent@@
+ColorSelectionUseDefault=FALSE
+ColorBoldUseDefault=TRUE
+ColorPalette=@@palette@@
+FontName=DejaVu Sans Mono 11
+MiscMenubarDefault=FALSE
+MiscToolbarDefault=FALSE
+MiscBordersDefault=TRUE
+MiscCursorShape=TERMINAL_CURSOR_SHAPE_IBEAM
+MiscCursorBlinks=FALSE
+ScrollingBar=TERMINAL_SCROLLBAR_NONE
+ScrollingLines=5000
+MiscDefaultGeometry=96x28

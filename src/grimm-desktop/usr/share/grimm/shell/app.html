@@ -264,7 +264,7 @@ function settings(host) {
   const PAGES = {
     look() {
       syncs = [];
-      head('Appearance', 'Pick a theme, then make it yours with an accent colour and a wallpaper.');
+      head('Appearance', 'Pick a theme, then make it yours with an accent colour and a wallpaper. Apps, window borders, notifications and the terminal follow it too (an app that is already open picks it up next time you open it).');
       const SW = { eclipse: ['#08070d', '#1b1826', '#8f6ff7'], aurora: ['#060b0d', '#122023', '#3ddc97'], ember: ['#0c0907', '#1f1711', '#ff9d3d'],
         neon: ['#070818', '#181b47', '#ff4fa3'], lake: ['#e9edf3', '#ffffff', '#2f6fde'], mist: ['#efeae8', '#fffdfc', '#c2456b'] };
       const cards = THEMES.map(([id, n]) => h('button', { class: 'tcard', 'data-id': id, onclick: () => set('skin', id) },

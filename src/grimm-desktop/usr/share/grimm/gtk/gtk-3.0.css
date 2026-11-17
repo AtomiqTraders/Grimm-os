@@ -1,0 +1,49 @@
+/* Grimm OS: written by the Grimm shell to match your theme (@@skin@@). It is replaced when you change the theme.
+   To keep your own file instead, delete this first line. */
+/* Adwaita underneath; these rules recolour the parts you see in every app. Colours: Grimm theme tokens. */
+@define-color theme_bg_color @@panel@@;
+@define-color theme_base_color @@bg@@;
+@define-color theme_fg_color @@text@@;
+@define-color theme_text_color @@text@@;
+@define-color theme_selected_bg_color @@accent@@;
+@define-color theme_selected_fg_color @@ink@@;
+@define-color borders @@line@@;
+
+window, .background, dialog, messagedialog .dialog-action-box { background-color: @@panel@@; color: @@text@@; }
+.view, iconview, treeview.view, textview text, list, list row, .content-view { background-color: @@bg@@; color: @@text@@; }
+.sidebar, placessidebar, placessidebar list, placessidebar row, stacksidebar list, .navigation-sidebar { background-color: @@panel2@@; color: @@text@@; }
+placessidebar row:hover, .sidebar row:hover { background-color: @@line@@; }
+menubar, .menubar { background-color: @@panel@@; background-image: none; box-shadow: none; border-bottom: 1px solid @@line@@; padding: 2px 4px; }
+menubar > menuitem { color: @@text@@; border-radius: 6px; padding: 4px 10px; }
+menubar > menuitem:hover { background-color: @@line@@; box-shadow: none; color: @@text@@; }
+menu, .menu, .context-menu, popover, popover.background { background-color: @@panel2@@; border: 1px solid @@line@@; color: @@text@@; }
+menu menuitem { padding: 6px 12px; }
+menu menuitem:hover, .menu menuitem:hover { background-color: @@accent@@; color: @@ink@@; }
+toolbar, .toolbar, headerbar, .titlebar, actionbar { background-image: none; background-color: @@panel@@; border-color: @@line@@; box-shadow: none; }
+*:selected, .view:selected, iconview:selected, treeview.view:selected, row:selected, flowboxchild:selected,
+textview text selection, entry selection, label selection { background-color: @@accent@@; color: @@ink@@; }
+button { background-image: none; background-color: @@panel2@@; border: 1px solid @@line@@; color: @@text@@; box-shadow: none; text-shadow: none; border-radius: 8px; }
+button:hover { background-color: @@line@@; }
+button:active, button:checked { background-color: mix(@@accent@@, @@panel2@@, 0.7); border-color: @@accent@@; }
+button.flat { background-color: transparent; border-color: transparent; }
+button.flat:hover { background-color: @@line@@; }
+button.suggested-action, button.default { background-color: @@accent@@; border-color: @@accent@@; color: @@ink@@; }
+button.destructive-action { background-color: @@bad@@; border-color: @@bad@@; color: #ffffff; }
+entry, spinbutton:not(.vertical), combobox button.combo { background-image: none; background-color: @@bg@@; border: 1px solid @@line@@; color: @@text@@; border-radius: 8px; box-shadow: none; }
+entry:focus, spinbutton:focus { border-color: @@accent@@; box-shadow: 0 0 0 1px @@accent@@; }
+switch { background-color: @@line@@; border-color: @@line@@; border-radius: 14px; }
+switch:checked { background-color: @@accent@@; border-color: @@accent@@; }
+switch slider { background-image: none; background-color: @@text@@; border-color: transparent; border-radius: 12px; box-shadow: none; }
+check:checked, radio:checked, check:indeterminate { background-image: none; background-color: @@accent@@; border-color: @@accent@@; color: @@ink@@; }
+scale highlight, progressbar progress, levelbar block.filled { background-image: none; background-color: @@accent@@; border-color: @@accent@@; }
+scale trough, progressbar trough, levelbar trough { background-color: @@line@@; border-color: @@line@@; }
+scale slider { background-image: none; background-color: @@text@@; border-color: @@line@@; }
+notebook > header { background-color: @@panel@@; border-color: @@line@@; }
+notebook > header tab { color: @@muted@@; }
+notebook > header tab:checked { color: @@text@@; box-shadow: inset 0 -3px @@accent@@; }
+scrollbar, scrollbar trough { background-color: transparent; border: 0; }
+scrollbar slider { background-color: alpha(@@text@@, 0.22); border-radius: 8px; min-width: 6px; min-height: 6px; border: 2px solid transparent; }
+scrollbar slider:hover { background-color: alpha(@@accent@@, 0.8); }
+separator { background-color: @@line@@; }
+tooltip, tooltip.background { background-color: @@panel2@@; border: 1px solid @@line@@; color: @@text@@; }
+*:link, link { color: @@accent@@; }

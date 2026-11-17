@@ -451,6 +451,53 @@ class Shell:
                 self.spawn(after)
             elif dst.endswith('dunstrc') and have('dunstctl'):
                 self.spawn(['dunstctl', 'reload', dst])
+        self.apply_app_theme(skin, panel, panel2, line, text, muted, accent, ink, light)
+
+    def apply_app_theme(self, skin, panel, panel2, line, text, muted, accent, ink, light):
+        """Apps follow the theme too: GTK 3 and GTK 4 colours, the GTK settings (dark or light, icons) and the
+        terminal's colours. Files the user edited themselves (no Grimm first line) are left alone.
+        Apps pick it up when they next open; the terminal updates at once."""
+        bg = SKINS[skin][0]
+        bad = '#c8304a' if light else '#ff5d73'
+        tok = {'skin': skin, 'bg': bg, 'panel': panel, 'panel2': panel2, 'line': line, 'text': text, 'muted': muted,
+               'accent': accent, 'ink': ink, 'bad': bad}
+        tok['palette'] = ';'.join(
+            ['#2a2a35', '#c8304a', '#16935b', '#a86a00', '#2f6fde', accent, '#0f8a80', '#d5dde8',
+             '#566377', '#e04a63', '#1fb072', '#c78400', '#4c8dff', accent, '#16a89c', '#ffffff'] if light else
+            [panel2, '#ff5d73', '#3ddc97', '#f2b84b', '#4c8dff', accent, '#2ec4b6', '#d8d5e3',
+             '#4a4560', '#ff8597', '#6ff0b6', '#ffd27a', '#7aaaff', accent, '#5fe0d4', '#ffffff'])
+        fill = lambda t: re.sub(r'@@(\w+)@@', lambda m: tok.get(m.group(1), m.group(0)), t)
+        tmpl = os.path.normpath(os.path.join(SHELL_DIR, '..', 'gtk'))
+        conf = GLib.get_user_config_dir()
+        settings_ini = ('# Grimm OS: written by the Grimm shell to match your theme (%s). It is replaced when you change the theme.\n'
+                        '# To keep your own settings instead, delete this first line.\n[Settings]\ngtk-theme-name=Adwaita\n'
+                        'gtk-application-prefer-dark-theme=%d\ngtk-icon-theme-name=%s\ngtk-font-name=Inter 10\n'
+                        'gtk-enable-animations=0\ngtk-overlay-scrolling=0\n') % (skin, 0 if light else 1, 'Papirus-Light' if light else 'Papirus-Dark')
+        jobs = [(os.path.join(conf, 'gtk-3.0', 'gtk.css'), 'gtk-3.0.css', None),
+                (os.path.join(conf, 'gtk-4.0', 'gtk.css'), 'gtk-4.0.css', None),
+                (os.path.join(conf, 'xfce4', 'terminal', 'terminalrc'), 'terminalrc', None),
+                (os.path.join(conf, 'gtk-3.0', 'settings.ini'), None, settings_ini)]
+        for dst, name, content in jobs:
+            try:
+                if content is None:
+                    with open(os.path.join(tmpl, name), encoding='utf-8') as f:
+                        content = fill(f.read())
+                old = None
+                try:
+                    with open(dst, encoding='utf-8') as f:
+                        old = f.read()
+                except OSError:
+                    pass
+                if old == content:
+                    continue
+                if old is not None and not old.lstrip('/*# ').startswith('Grimm OS:'):
+                    continue  # the user's own file
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                with open(dst + '.tmp', 'w', encoding='utf-8') as f:
+                    f.write(content)
+                os.replace(dst + '.tmp', dst)
+            except OSError as e:
+                log('app theme', dst, e)
 
     # ---------- small helpers
     def spawn(self, argv):
