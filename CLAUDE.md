@@ -63,4 +63,4 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
   - LightDM look
   - real NetworkManager and PipeWire
   - real hardware
-- Sanskar's laptop is a Dell Inspiron 15 3567 (Core i3, 2016). It currently runs Ubuntu 26.04 on a 119 GB SSD (`sdb`) and also has a 1 TB NTFS hard drive (`sda`). Install Grimm OS on the SSD only; the hard drive is a good place for the grimm-move backup.
+- Sanskar's laptop is a Dell Inspiron 15 3567 (Core i3, 2016). It currently runs Ubuntu 26.04 on a 119 GB SSD (`sdb`). The 1 TB NTFS hard drive (`sda`) is failing: it gives I/O errors and link resets on read, so never use it for backups. Install Grimm OS on the SSD only. Sanskar has one USB stick (57 GB), so the move-in plan uses Ventoy: the ISO, the grimm-move backup and their files all share that stick.
