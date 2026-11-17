@@ -1,0 +1,10 @@
+/etc/xdg/gtk-3.0/settings.ini
+/etc/default/grub.d/grimm.cfg
+/etc/calamares/branding/grimm/logo.png
+/etc/calamares/branding/grimm/branding.desc
+/etc/calamares/branding/grimm/show.qml
+/etc/calamares/branding/grimm/welcome.png
+/etc/X11/xorg.conf.d/30-grimm-touchpad.conf
+/etc/firefox-esr/policies/policies.json
+/etc/apt/apt.conf.d/52grimm-periodic
+/etc/skel/.config/mpv/mpv.conf

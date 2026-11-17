@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en" data-skin="dark">
+<head>
+<meta charset="utf-8">
+<title>Grimm App</title>
+<link rel="stylesheet" href="common.css">
+<style>
+/* Built-in Grimm apps. Each one runs in its own window and is only loaded when opened. */
+#root{height:100%;overflow:auto}
+.pad{padding:16px}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px;font-weight:600}
+h2:first-child{margin-top:0}
+/* notes */
+.notes{display:flex;flex-direction:column;height:100%}
+.notes textarea{flex:1;resize:none;border:0;outline:0;background:none;padding:14px;font:13px/1.6 var(--mono)}
+.notes footer{padding:6px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+/* calculator */
+.calc{display:flex;flex-direction:column;height:100%;padding:10px;gap:8px}
+.cout{min-height:60px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;text-align:right;font:24px var(--mono);overflow-wrap:anywhere;display:flex;align-items:flex-end;justify-content:flex-end}
+.keys{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.keys button{border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:17px;min-height:40px}
+.keys button:hover{background:var(--line)}
+.keys .op{color:var(--accent)}
+.keys .eq{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+/* monitor */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile span{color:var(--muted);font-size:12px}
+.tile b{display:block;font-size:20px;font-weight:600;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.tile small{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.tile .spark{height:28px;margin-top:6px}
+table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+.procs th{text-align:left;color:var(--muted);font-weight:400;padding:4px 6px;border-bottom:1px solid var(--line)}
+.procs td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.procs td:not(:first-child),.procs th:not(:first-child){text-align:right}
+/* settings */
+.set{display:grid;grid-template-columns:180px 1fr;height:100%}
+.set nav{background:var(--panel2);border-right:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.set nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;text-align:left;color:var(--muted)}
+.set nav button:hover{background:var(--line)}
+.set nav button[aria-current="true"]{background:var(--panel);color:var(--text)}
+.set main{overflow:auto;padding:20px 24px;min-width:0}
+.set main h1{font-size:20px;font-weight:600;margin:0 0 4px}
+.set main>p.note{margin-bottom:16px}
+.skins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.skin{border:2px solid var(--line);border-radius:10px;padding:6px;text-align:center;font-size:13px}
+.skin[aria-pressed="true"]{border-color:var(--accent)}
+.pv{display:block;height:64px;border-radius:6px;margin-bottom:6px}
+.pv-dark{background:radial-gradient(circle at 50% 42%,#040407 0 17%,#f3f1ff 18% 20%,transparent 21%),linear-gradient(#040409,#2b2a38)}
+.pv-cyber{background:radial-gradient(circle at 50% 42%,#12063a 0 17%,#ff9fd0 18% 20%,transparent 21%),linear-gradient(#080528,#451a74)}
+.pv-light{background:radial-gradient(circle at 50% 42%,#b4b8c8 0 17%,#fff 18% 20%,transparent 21%),linear-gradient(#c9cedb,#f5f6fa)}
+.net{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.nrow{border:1px solid transparent;border-radius:8px}
+.nrow>button{display:flex;align-items:center;gap:10px;padding:8px 10px;width:100%;text-align:left;border-radius:8px}
+.nrow>button:hover{background:var(--panel2)}
+.nrow>button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow.open{border-color:var(--line);background:var(--panel2)}
+.nrow form{display:flex;gap:6px;padding:0 10px 10px}
+.nrow form .field{flex:1}
+.lk{width:14px;height:14px;color:var(--muted)}
+.pinrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.pinrow:first-child{border-top:0}
+.pinrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.getrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.getrow:first-child{border-top:0}
+.getrow div{flex:1;min-width:0}
+.getrow small{display:block;color:var(--muted);font-size:12px}
+.okc{color:var(--good);display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.okc .ic{width:16px;height:16px}
+.dev{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.dev:first-child{border-top:0}
+.dev>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev .btn{height:26px;font-size:13px}
+.upl{columns:2;font:12px/1.6 var(--mono);color:var(--muted);margin:8px 0 0;padding:0;list-style:none}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="common.js"></script>
+<script>
+"use strict";
+const APP = G.q.get('app') || 'settings';
+const root = $('#root');
+
+/* ---------- Notes ---------- */
+function notes() {
+  const ta = h('textarea', { id: 'notes-text', 'aria-label': 'Note text', placeholder: 'Write here. Saved automatically.', spellcheck: 'false' });
+  const foot = h('footer', { text: 'Loading…' });
+  let t = 0, dirty = false;
+  const save = () => { clearTimeout(t); if (!dirty) return; dirty = false; G.call('notes.set', { text: ta.value }).then(() => { foot.textContent = 'Saved · ' + ta.value.length + ' characters'; }); };
+  ta.addEventListener('input', () => { dirty = true; foot.textContent = 'Editing…'; clearTimeout(t); t = setTimeout(save, 600); });
+  addEventListener('beforeunload', save); document.addEventListener('visibilitychange', save);
+  root.append(h('div', { class: 'notes' }, ta, foot));
+  G.call('notes.get').then(v => { ta.value = v; foot.textContent = v.length + ' characters'; ta.focus(); });
+}
+
+/* ---------- Calculator ---------- */
+function calcEval(s) {
+  const t = s.match(/\d+\.?\d*|\.\d+|[+\-×÷]/g); if (!t) return '';
+  if ('+-×÷'.includes(t[0])) { if (t[0] === '-') t.unshift('0'); else t.shift(); }
+  while (t.length && '+-×÷'.includes(t[t.length - 1])) t.pop();
+  if (!t.length) return '';
+  const a = [parseFloat(t[0])];
+  for (let i = 1; i < t.length; i += 2) {
+    const op = t[i], n = parseFloat(t[i + 1]);
+    if (op === '×') a[a.length - 1] *= n;
+    else if (op === '÷') { if (n === 0) return 'Cannot divide by 0'; a[a.length - 1] /= n; }
+    else a.push(op === '-' ? -n : n);
+  }
+  return String(parseFloat(a.reduce((x, y) => x + y, 0).toPrecision(12)));
+}
+function calc() {
+  let ex = ''; const out = h('div', { class: 'cout', 'aria-live': 'polite', text: '0' });
+  const show = () => { out.textContent = ex || '0'; };
+  const press = k => {
+    if (k === 'C') ex = ''; else if (k === '⌫') ex = ex.slice(0, -1);
+    else if (k === '=') { const r = calcEval(ex); if (r === '') return; out.textContent = r; ex = /^-?[\d.]+$/.test(r) ? r : ''; return; }
+    else if ('+-×÷'.includes(k)) { if (!ex && k !== '-') return; if (/[+\-×÷]$/.test(ex)) ex = ex.slice(0, -1); ex += k; }
+    else if (k === '.') { if (/\.\d*$/.test(ex)) return; ex += /\d$/.test(ex) ? '.' : '0.'; }
+    else ex += k;
+    show();
+  };
+  const names = { '⌫': 'Backspace', '÷': 'Divide', '×': 'Multiply', '-': 'Minus', '+': 'Plus', '=': 'Equals', 'C': 'Clear' };
+  const keys = h('div', { class: 'keys' }, ['C','⌫','÷','×','7','8','9','-','4','5','6','+','1','2','3','=','0','.'].map(k =>
+    h('button', { class: k === '=' ? 'eq' : '+-×÷C⌫'.includes(k) ? 'op' : '', style: k === '0' ? 'grid-column:span 2' : k === '=' ? 'grid-row:span 2' : null,
+      'aria-label': names[k] || k, text: k, onclick: () => press(k) })));
+  root.append(h('div', { class: 'calc' }, out, keys));
+  document.addEventListener('keydown', e => {
+    const m = { '*': '×', '/': '÷', 'Enter': '=', 'Backspace': '⌫', 'Escape': 'C', 'c': 'C', 'Delete': 'C' };
+    const k = m[e.key] || e.key;
+    if (/^[\d.+\-×÷=C⌫]$/.test(k)) { press(k); e.preventDefault(); }
+  });
+}
+
+function batHealthText(b) {
+  return b.pct + '% of its original capacity' + (b.cycles ? ' · ' + b.cycles + ' charge cycles' : '');
+}
+
+/* ---------- System Monitor ---------- */
+function monitor() {
+  const T = {}; const tile = (id, label) => { const b = h('b'), s = h('small'), m = h('i'); T[id] = { b, s, m };
+    return h('div', { class: 'tile' }, h('span', { text: label }), b, h('div', { class: 'meter' }, m), s); };
+  const spC = document.createElementNS(NS, 'polyline'), spR = document.createElementNS(NS, 'polyline');
+  const spark = p => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'spark'); s.setAttribute('viewBox', '0 0 100 22'); s.setAttribute('preserveAspectRatio', 'none'); s.append(p); return s; };
+  const tC = tile('cpu', 'CPU'), tR = tile('ram', 'Memory'); tC.append(spark(spC)); tR.append(spark(spR));
+  const body = h('tbody'), shell = h('b'), up = h('b'), cores = h('b'), batT = h('dt', { text: 'Battery health', hidden: true }), bat = h('dd', { hidden: true });
+  root.append(h('div', { class: 'pad' },
+    h('div', { class: 'tiles' }, tC, tR, tile('swap', 'Swap'), tile('disk', 'Disk (/)')),
+    h('h2', { text: 'Overview' }),
+    h('dl', { class: 'kv' }, h('dt', { text: 'Grimm shell memory (PSS)' }), h('dd', null, shell), h('dt', { text: 'Uptime' }), h('dd', null, up), h('dt', { text: 'CPU threads' }), h('dd', null, cores), batT, bat),
+    h('h2', { text: 'Using the most memory' }),
+    h('table', { class: 'procs' }, h('thead', null, h('tr', null, h('th', { text: 'Program' }), h('th', { text: 'Processes' }), h('th', { text: 'Memory' }))), body),
+    h('p', { class: 'note', style: 'margin-top:8px', text: 'Memory is resident memory per program, added up across its processes. Shared libraries count once per process, so totals run a little high.' })));
+  const hc = [], hr = []; let t = 0;
+  const set = (id, pct, big, small) => { T[id].b.textContent = big; T[id].s.textContent = small; setMeter(T[id].m, pct); };
+  function draw(s) {
+    const rp = s.mem.total ? s.mem.used / s.mem.total * 100 : 0;
+    set('cpu', s.cpu, Math.round(s.cpu) + '%', s.load ? 'Load ' + s.load.join(' ') : '');
+    set('ram', rp, Math.round(rp) + '%', fmtBytes(s.mem.used) + ' of ' + fmtBytes(s.mem.total));
+    const sp = s.swap.total ? s.swap.used / s.swap.total * 100 : 0;
+    set('swap', sp, s.swap.total ? Math.round(sp) + '%' : 'Off', s.swap.total ? fmtBytes(s.swap.used) + ' of ' + fmtBytes(s.swap.total) : 'No swap');
+    set('disk', s.disk.pct, Math.round(s.disk.pct) + '%', fmtBytes(s.disk.used) + ' of ' + fmtBytes(s.disk.total));
+    hc.push(s.cpu); hr.push(rp); if (hc.length > 40) { hc.shift(); hr.shift(); }
+    spC.setAttribute('points', sparkPoints(hc, 100)); spR.setAttribute('points', sparkPoints(hr, 100));
+    shell.textContent = fmtBytes(s.shellKb); up.textContent = fmtUptime(s.uptime); cores.textContent = s.cores;
+    batT.hidden = bat.hidden = !s.batHealth; if (s.batHealth) bat.textContent = batHealthText(s.batHealth);
+    body.replaceChildren(...s.procs.map(p => h('tr', null, h('td', { text: p.name }), h('td', { text: p.n }), h('td', { text: fmtBytes(p.kb) }))));
+  }
+  function poll() { clearTimeout(t); if (document.hidden) return; G.call('stats', { procs: true }).then(draw).finally(() => { t = setTimeout(poll, 2000); }); }
+  document.addEventListener('visibilitychange', poll);
+  poll();
+}
+
+/* ---------- Settings ---------- */
+function settings() {
+  const S = { el: {} };
+  const sections = [['look', 'Appearance', 'g'], ['display', 'Display', 'sun'], ['perf', 'Power', 'leaf'], ['wifi', 'Wi-Fi', 'wifi'], ['bt', 'Bluetooth', 'bt'],
+    ['sound', 'Sound', 'vol'], ['dock', 'Dock', 'grid'], ['apps', 'Get apps', 'dl'], ['updates', 'Updates', 'refresh'], ['about', 'About', 'app']];
+  const nav = h('nav', { 'aria-label': 'Settings sections' }), main = h('main');
+  root.append(h('div', { class: 'set' }, nav, main));
+  let cur = G.q.get('section') || 'look';
+  function go(id) { cur = id; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String(b.dataset.id === id))); main.replaceChildren(); main.scrollTop = 0; PAGES[id](); }
+  sections.forEach(([id, name, ic]) => nav.append(h('button', { 'data-id': id, onclick: () => go(id) }, icon(ic), name)));
+  const head = (t, d) => main.append(h('h1', { text: t }), h('p', { class: 'note', text: d }));
+  const set = (k, v) => G.call('settings.set', { k, v });
+  let syncs = [];
+  G.on('settings', () => syncs.forEach(f => f()));
+  G.on('section', id => go(id));
+
+  const PAGES = {
+    look() {
+      syncs = [];
+      head('Appearance', 'Theme for the desktop, launcher and Grimm apps.');
+      const cards = [['dark', 'Dark'], ['cyber', 'Cyberpunk'], ['light', 'Light']].map(([id, n]) => h('button', { class: 'skin', 'data-id': id, onclick: () => set('skin', id) }, h('span', { class: 'pv pv-' + id }), n));
+      const auto = swRow('Auto theme', 'Light from 07:00 to 18:00, your theme the rest of the day', () => G.S.auto, v => set('auto', v));
+      const quote = h('input', { id: 'quote', class: 'field', style: 'flex:1', maxlength: '80', 'aria-label': 'Desktop quote' }); quote.value = G.S.quote || '';
+      const qform = h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); set('quote', quote.value.trim() || 'Better things are coming.'); } }, quote, h('button', { class: 'btn', type: 'submit', text: 'Save' }));
+      main.append(h('h2', { text: 'Theme' }), h('div', { class: 'skins' }, cards), h('div', null, auto), h('h2', { text: 'Desktop quote' }), qform);
+      const sync = () => { cards.forEach(c => c.setAttribute('aria-pressed', String(G.S.skin === c.dataset.id))); auto.sync(); };
+      syncs.push(sync); sync();
+    },
+    display() {
+      syncs = [];
+      head('Display', 'Screen brightness and night light.');
+      const night = segRow('Night light', 'Warmer colours are easier on the eyes at night. Evening = 19:00 to 07:00.',
+        [['off', 'Off'], ['auto', 'Evening'], ['on', 'Always']], () => G.S.night, v => set('night', v));
+      const r = h('input', { type: 'range', min: '5', max: '100', id: 'set-bri', 'aria-label': 'Brightness' });
+      const val = h('b', { style: 'width:48px;text-align:right;font-variant-numeric:tabular-nums' });
+      const send = throttled(v => G.call('bright.set', { pct: v }));
+      r.addEventListener('input', () => { val.textContent = r.value + '%'; send(+r.value); });
+      const briRow = h('div', { class: 'row' }, h('div', null, 'Brightness', r), val);
+      main.append(h('div', null, briRow, night));
+      const draw = b => { if (!b || !b.available) { briRow.replaceChildren(h('div', null, 'Brightness', h('small', { text: 'This screen has no brightness control (normal for desktop monitors).' }))); return; }
+        if (document.activeElement !== r) r.value = b.pct; val.textContent = b.pct + '%'; };
+      G.on('bright', b => { if (cur === 'display') draw(b); });
+      G.call('bright.get').then(draw).catch(() => draw(null));
+      syncs.push(() => night.sync());
+    },
+    perf() {
+      syncs = [];
+      head('Power', 'Battery, power mode and Performance Mode. Grimm OS turns Performance Mode on by itself with 4 GB of RAM or two CPU threads.');
+      const prof = h('div'), bat = h('div');
+      const r = [swRow('Performance Mode', 'No transitions, shadows, wallpaper art or sparklines. Stats update every 15 seconds.', () => G.S.perfNow, v => set('perf', v)),
+        swRow('Reduce motion', 'Keep the look, drop the transitions', () => G.S.calm, v => set('calm', v))];
+      main.append(prof, h('div', null, r), h('p', { class: 'note', text: G.S.lowSpec ? 'This machine counts as low-spec.' : 'This machine does not count as low-spec.' }), bat);
+      syncs.push(() => r.forEach(x => x.sync()));
+      const NAMES = { 'power-saver': 'Saver', balanced: 'Balanced', performance: 'Fast' };
+      const drawProf = p => {
+        if (!p || !p.available) { prof.replaceChildren(); return; }
+        const row = segRow('Power mode', 'Saver: longest battery, slower. Fast: full speed, more heat and fan.', p.options.map(o => [o, NAMES[o] || o]),
+          () => p.current, v => G.call('profile.set', { name: v }).then(() => G.call('profile.get')).then(drawProf).catch(() => {}));
+        prof.replaceChildren(row);
+      };
+      G.call('profile.get').then(drawProf).catch(() => {});
+      G.call('about').then(a => { if (a.batHealth) bat.append(h('h2', { text: 'Battery' }), h('dl', { class: 'kv' }, h('dt', { text: 'Health' }), h('dd', { text: batHealthText(a.batHealth) })),
+        h('p', { class: 'note', style: 'margin-top:6px', text: a.batHealth.pct < 60 ? 'This battery is worn out. A replacement would give you much more time unplugged.' : 'Grimm OS warns you at 15% and 5%, and puts the laptop to sleep at 3%.' })); });
+    },
+    bt() {
+      syncs = [];
+      head('Bluetooth', 'Headphones, speakers, mice and keyboards.');
+      const status = h('p', { class: 'note' }), msg = h('p', { class: 'note' }), mine = h('div'), near = h('div');
+      const radio = h('button', { class: 'sw', role: 'switch', 'aria-label': 'Bluetooth' });
+      const scanB = h('button', { class: 'btn ghost' }, icon('refresh'), 'Find devices');
+      main.append(h('div', { class: 'row' }, h('div', null, 'Bluetooth', status), scanB, radio), msg,
+        h('h2', { text: 'Your devices' }), mine, h('h2', { text: 'Nearby' }), near);
+      let st = null;
+      const fail = e => { msg.textContent = e.message; };
+      const act = (label, cmd, args) => { msg.textContent = label + '…'; return G.call(cmd, args).then(() => { msg.textContent = ''; refresh(); }).catch(fail); };
+      function refresh() {
+        return G.call('bt.status').then(s => {
+          st = s;
+          if (!s.available) { status.textContent = 'No Bluetooth adapter found.'; radio.disabled = scanB.disabled = true; mine.replaceChildren(); return; }
+          radio.setAttribute('aria-checked', String(s.powered)); scanB.disabled = !s.powered;
+          status.textContent = s.powered ? (s.devices.some(d => d.connected) ? 'Connected to ' + s.devices.filter(d => d.connected).map(d => d.name).join(', ') : 'On') : 'Off';
+          mine.replaceChildren(...(s.devices.length ? s.devices.map(d => h('div', { class: 'dev' }, icon('bt'), h('span', { text: d.name }),
+            d.connected ? h('button', { class: 'btn ghost', text: 'Disconnect', onclick: () => act('Disconnecting', 'bt.disconnect', { mac: d.mac }) })
+              : h('button', { class: 'btn', text: 'Connect', disabled: !s.powered, onclick: () => act('Connecting to ' + d.name, 'bt.connect', { mac: d.mac, paired: true }) }),
+            h('button', { class: 'ibtn', 'aria-label': 'Forget ' + d.name, title: 'Forget', onclick: () => act('Forgetting', 'bt.forget', { mac: d.mac }) }, icon('x'))))
+            : [h('p', { class: 'note', text: 'No devices yet. Put your device in pairing mode, then press Find devices.' })]));
+        }).catch(fail);
+      }
+      radio.onclick = () => { radio.disabled = true; G.call('bt.power', { on: !(st && st.powered) }).then(refresh).catch(fail).finally(() => { radio.disabled = false; }); };
+      scanB.onclick = () => {
+        scanB.disabled = true; msg.textContent = 'Looking for devices for 8 seconds…';
+        G.call('bt.scan').then(list => {
+          msg.textContent = list.length ? '' : 'Nothing found. Is the device in pairing mode?';
+          near.replaceChildren(...list.map(d => h('div', { class: 'dev' }, icon('bt'), h('span', { text: d.name }),
+            h('button', { class: 'btn', text: 'Pair', onclick: () => act('Pairing with ' + d.name, 'bt.connect', { mac: d.mac }).then(() => near.replaceChildren()) }))));
+        }).catch(fail).finally(() => { scanB.disabled = !(st && st.powered); });
+      };
+      refresh();
+    },
+    updates() {
+      syncs = [];
+      head('Updates', 'Security updates install by themselves every day. Everything else waits here for you.');
+      const box = h('div'); main.append(box);
+      if (G.S.live) { box.append(h('p', { class: 'note', text: 'You are running the live system. Install Grimm OS to get updates.' })); return; }
+      const draw = u => {
+        if (!u.available) { box.replaceChildren(h('p', { class: 'note', text: 'Could not read the update list.' })); return; }
+        box.replaceChildren(h('div', { class: 'row' }, h('div', null, u.count ? u.count + ' update' + (u.count === 1 ? '' : 's') + ' available' : 'Grimm OS is up to date',
+          h('small', { text: u.count ? 'Installs in a terminal window. You will be asked for your password.' : 'The list refreshes once a day.' })),
+          u.count ? h('button', { class: 'btn', onclick: () => G.call('updates.install').catch(e => box.append(h('p', { class: 'err', text: e.message }))) }, icon('dl'), 'Install') : h('span', { class: 'okc' }, icon('check'), 'Up to date')),
+          u.names.length ? h('ul', { class: 'upl' }, u.names.map(n => h('li', { text: n }))) : null,
+          u.count > u.names.length ? h('p', { class: 'note', text: '…and ' + (u.count - u.names.length) + ' more.' }) : null);
+      };
+      box.append(h('p', { class: 'note', text: 'Checking…' }));
+      G.on('updates', u => { if (cur === 'updates') draw(u); });
+      G.call('updates.get').then(draw).catch(e => box.replaceChildren(h('p', { class: 'err', text: e.message })));
+    },
+    wifi() {
+      syncs = [];
+      head('Wi-Fi', 'Phone USB tethering shows up as a wired connection and connects by itself.');
+      const status = h('p', { class: 'note' }), list = h('div', { class: 'net' }), msg = h('p', { class: 'note' });
+      const radio = h('button', { class: 'sw', role: 'switch', 'aria-label': 'Wi-Fi' });
+      const scanB = h('button', { class: 'btn ghost' }, icon('refresh'), 'Scan');
+      main.append(h('div', { class: 'row' }, h('div', null, 'Wi-Fi', status), scanB, radio), msg, list);
+      let net = null, open = null;
+      function drawStatus(n) {
+        net = n; if (!n || !n.available) { status.textContent = 'NetworkManager is not running.'; radio.disabled = scanB.disabled = true; return; }
+        radio.setAttribute('aria-checked', String(!!n.wifiOn));
+        status.textContent = n.state === 'wifi' ? 'Connected to ' + n.name : n.state === 'wired' ? 'Wired: ' + n.name : n.wifiOn ? 'Not connected' : 'Off';
+      }
+      function scan() {
+        if (!net || !net.wifiOn) { list.replaceChildren(); return; }
+        msg.textContent = 'Looking for networks…'; scanB.disabled = true;
+        G.call('net.scan').then(nets => {
+          msg.textContent = nets.length ? '' : 'No networks found.';
+          list.replaceChildren(...nets.map(n => {
+            const row = h('div', { class: 'nrow' + (open === n.ssid ? ' open' : '') });
+            const btn = h('button', null, wifiIcon(n.signal >= 70 ? 3 : n.signal >= 40 ? 2 : 1), h('span', { text: n.ssid }),
+              n.secure ? icon('lock', 'lk') : null, n.inUse ? h('span', { class: 'chip', style: 'flex:none', text: 'Connected' }) : null);
+            row.append(btn);
+            btn.onclick = () => {
+              if (n.inUse) { msg.textContent = 'Disconnecting…'; G.call('net.disconnect', { name: net.name }).then(() => { msg.textContent = 'Disconnected.'; }).catch(e => { msg.textContent = e.message; }); return; }
+              if (n.secure && !n.known) { open = open === n.ssid ? null : n.ssid; scan(); return; }
+              connect(n.ssid, '');
+            };
+            if (open === n.ssid && !n.inUse) {
+              const pw = h('input', { id: 'wifi-pw', class: 'field', type: 'password', placeholder: 'Password', 'aria-label': 'Password for ' + n.ssid, autocomplete: 'off' });
+              row.append(h('form', { onsubmit: e => { e.preventDefault(); connect(n.ssid, pw.value); } }, pw, h('button', { class: 'btn', type: 'submit', text: 'Connect' })));
+              setTimeout(() => pw.focus(), 0);
+            }
+            return row;
+          }));
+        }).catch(e => { msg.textContent = e.message; }).finally(() => { scanB.disabled = false; });
+      }
+      function connect(ssid, password) {
+        msg.textContent = 'Connecting to ' + ssid + '…';
+        G.call('net.connect', { ssid, password }).then(() => { msg.textContent = 'Connected to ' + ssid + '.'; open = null; scan(); })
+          .catch(e => { msg.textContent = 'Could not connect: ' + e.message; });
+      }
+      radio.onclick = () => { radio.disabled = true; G.call('net.radio', { on: !(net && net.wifiOn) }).finally(() => { radio.disabled = false; }); };
+      scanB.onclick = scan;
+      G.on('net', n => { if (cur === 'wifi') drawStatus(n); });
+      G.call('net.status').then(n => { drawStatus(n); scan(); });
+    },
+    sound() {
+      syncs = [];
+      head('Sound', 'Output volume for the default speaker or headphones.');
+      const r = h('input', { type: 'range', min: '0', max: '100', id: 'set-vol', 'aria-label': 'Volume' });
+      const val = h('b', { style: 'width:48px;text-align:right;font-variant-numeric:tabular-nums' });
+      const mute = h('button', { class: 'btn ghost', onclick: () => G.call('vol.mute') });
+      const draw = v => { if (!v || !v.available) { main.append(h('p', { class: 'err', text: 'No sound server found.' })); return; }
+        if (document.activeElement !== r) r.value = Math.round(v.level * 100); val.textContent = v.muted ? 'Muted' : Math.round(v.level * 100) + '%'; mute.textContent = v.muted ? 'Unmute' : 'Mute'; };
+      r.addEventListener('input', () => { val.textContent = r.value + '%'; G.call('vol.set', { v: r.value / 100 }); });
+      main.append(h('div', { class: 'row' }, h('div', null, r), val, mute));
+      G.on('volume', v => { if (cur === 'sound') draw(v); });
+      G.call('vol.get').then(draw);
+    },
+    dock() {
+      head('Dock', 'Pin more apps from the launcher: hover an app and press the pin.');
+      const box = h('div');
+      main.append(box);
+      const draw = () => G.call('apps.all').then(apps => {
+        const by = Object.fromEntries(apps.map(a => [a.key, a]));
+        const pins = G.S.pinned.filter(k => by[k]);
+        box.replaceChildren(...(pins.length ? pins.map((k, i) => h('div', { class: 'pinrow' }, appImg(by[k]), h('span', { text: by[k].name }),
+          h('button', { class: 'ibtn', 'aria-label': 'Move ' + by[k].name + ' up', disabled: i === 0, onclick: () => G.call('pin.move', { key: k, dir: -1 }) }, icon('up')),
+          h('button', { class: 'ibtn', 'aria-label': 'Move ' + by[k].name + ' down', disabled: i === pins.length - 1, onclick: () => G.call('pin.move', { key: k, dir: 1 }) }, icon('down')),
+          h('button', { class: 'ibtn', 'aria-label': 'Unpin ' + by[k].name, onclick: () => G.call('pin', { key: k, on: false }) }, icon('x'))))
+          : [h('p', { class: 'note', text: 'Nothing pinned.' })]));
+      });
+      syncs = [draw]; draw();
+    },
+    apps() {
+      head('Get apps', 'Installs from the official sources in a terminal window. You will be asked for your password.');
+      const box = h('div'); main.append(box);
+      const APPS = [['discord', 'Discord', 'Official .deb from discord.com', ['discord.desktop']],
+        ['vscode', 'VS Code', 'Microsoft apt repository, updates with apt', ['code.desktop']],
+        ['spotify', 'Spotify', 'Flathub (Flatpak)', ['com.spotify.Client.desktop', 'spotify.desktop']]];
+      const draw = () => G.call('apps.all').then(apps => {
+        const have = new Set(apps.map(a => a.key));
+        box.replaceChildren(...APPS.map(([id, name, src, keys]) => h('div', { class: 'getrow' }, h('div', null, name, h('small', { text: src })),
+          keys.some(k => have.has(k)) ? h('span', { class: 'okc' }, icon('check'), 'Installed')
+            : h('button', { class: 'btn', onclick: () => G.call('apps.install', { name: id }) }, icon('dl'), 'Install'))));
+        box.append(h('p', { class: 'note', style: 'margin-top:10px', text: 'Low on memory? Discord (web) and Spotify (web) are already in the launcher. They open as browser tabs and use far less RAM than the desktop apps.' }));
+        if (G.S.live) box.append(h('p', { class: 'note', style: 'margin-top:10px', text: 'You are running the live system: anything installed now is gone after a restart. Install Grimm OS first.' }));
+      });
+      syncs = []; draw(); G.on('apps', () => { if (cur === 'apps') draw(); });
+    },
+    about() {
+      syncs = [];
+      head('About', '');
+      G.call('about').then(a => {
+        main.append(h('dl', { class: 'kv' }, ...[['System', a.os], ['Version', a.version], ['Kernel', a.kernel], ['Processor', a.cpu], ['CPU threads', a.cores],
+          ['Memory', fmtBytes(a.memKb)], ['Disk (/)', fmtBytes(a.diskKb)], ['Computer name', a.host], ['Session', a.live ? 'Live (not installed)' : 'Installed']].concat(a.batHealth ? [['Battery health', batHealthText(a.batHealth)]] : [])
+          .flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: String(v) })])),
+          h('h2', { text: 'Shell' }), h('button', { class: 'btn ghost', text: 'Restart the Grimm shell', onclick: () => G.call('shell.reload') }),
+          h('p', { class: 'note', style: 'margin-top:6px', text: 'Reloads the desktop, launcher and dock. Your open apps keep running.' }));
+      });
+    },
+  };
+  go(cur);
+}
+
+G.call('hello').then(st => {
+  G.S = st.settings; applyLook(st.settings);
+  ({ notes, calc, monitor, settings })[APP]();
+});
+</script>
+</body>
+</html>

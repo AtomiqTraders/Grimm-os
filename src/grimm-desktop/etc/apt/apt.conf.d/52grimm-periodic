@@ -1,0 +1,4 @@
+// Grimm OS: refresh package lists daily and install security updates by themselves.
+// Other updates are offered in Grimm Settings → Updates.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";

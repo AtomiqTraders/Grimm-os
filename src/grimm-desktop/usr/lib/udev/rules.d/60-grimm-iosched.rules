@@ -1,0 +1,3 @@
+# Grimm OS: spinning hard drives use the BFQ scheduler, which keeps the desktop responsive
+# while something else (apt, a browser cache) is reading or writing a lot. SSDs keep the default.
+ACTION=="add|change", KERNEL=="sd[a-z]|sd[a-z][a-z]", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"

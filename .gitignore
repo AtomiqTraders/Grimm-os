@@ -1,0 +1,9 @@
+dist/
+live/.build/
+live/chroot/
+live/binary/
+live/cache/
+live/*.iso
+live/*.log
+live/config/packages.chroot/
+__pycache__/

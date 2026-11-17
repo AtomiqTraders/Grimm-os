@@ -1,0 +1,33 @@
+#!/bin/bash
+# Installs apps that Debian does not ship, from their official sources.
+# Usage: grimm-get-app discord|vscode|spotify
+set -uo pipefail
+if [ "$(id -u)" -ne 0 ]; then exec sudo "$0" "$@"; fi
+finish() { echo; read -rp "Press Enter to close this window. " _ || true; }
+trap finish EXIT
+set -e
+export DEBIAN_FRONTEND=noninteractive
+case "${1:-}" in
+  discord)
+    echo "Downloading Discord from discord.com..."
+    tmp=$(mktemp -d)
+    wget -O "$tmp/discord.deb" "https://discord.com/api/download?platform=linux&format=deb"
+    apt-get install -y "$tmp/discord.deb"
+    rm -rf "$tmp" ;;
+  vscode)
+    echo "Adding Microsoft's VS Code repository..."
+    install -d -m 0755 /etc/apt/keyrings
+    wget -qO- https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor --yes -o /etc/apt/keyrings/packages.microsoft.gpg
+    echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/packages.microsoft.gpg] https://packages.microsoft.com/repos/code stable main" > /etc/apt/sources.list.d/vscode.list
+    apt-get update
+    apt-get install -y code ;;
+  spotify)
+    echo "Installing Spotify from Flathub..."
+    apt-get install -y flatpak
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    flatpak install -y --noninteractive flathub com.spotify.Client ;;
+  *)
+    echo "Usage: grimm-get-app discord|vscode|spotify"; exit 1 ;;
+esac
+echo
+echo "Done. It is in the launcher now."

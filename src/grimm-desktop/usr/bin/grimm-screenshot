@@ -1,0 +1,19 @@
+#!/bin/sh
+# Grimm OS screenshots: saves to Pictures/Screenshots and copies the image to the clipboard.
+# Usage: grimm-screenshot [full|area|window]
+mode=${1:-full}
+pics=$(xdg-user-dir PICTURES 2>/dev/null)
+[ -n "$pics" ] && [ "$pics" != "$HOME" ] || pics="$HOME/Pictures"
+dir="$pics/Screenshots"
+mkdir -p "$dir"
+file="$dir/Screenshot $(date '+%Y-%m-%d %H-%M-%S').png"
+case "$mode" in
+  area) maim -u -s -b 2 -c 0.56,0.44,0.97 "$file" || exit 0 ;;  # Esc cancels
+  window)
+    win=$(xprop -root _NET_ACTIVE_WINDOW | awk '{print $NF}')
+    maim -u -i "$win" "$file" || exit 1 ;;
+  *) maim -u "$file" || exit 1 ;;
+esac
+command -v xclip >/dev/null && xclip -selection clipboard -t image/png -i "$file"
+notify-send -a Screenshot -u low -i "$file" "Screenshot saved" "Copied to the clipboard. In Pictures/Screenshots." 2>/dev/null
+exit 0

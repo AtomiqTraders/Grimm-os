@@ -1,0 +1,1492 @@
+#!/usr/bin/python3
+"""Grimm OS shell host.
+
+Runs the Grimm desktop (top bar, dock, widgets), the launcher/dashboard overlay and the
+built-in Grimm apps as WebKitGTK views that share one web process, and gives them access
+to the system: app launching, window list, CPU/RAM/disk, Wi-Fi, volume, battery and power.
+
+Idle cost is kept low: no polling loops except a 60 s battery/theme/night-light check
+(plus an `apt list` every 6 hours). Window and network changes are event driven
+(X11 property events, `nmcli monitor`).
+"""
+import json
+import os
+import pwd
+import re
+import signal
+import socket
+import subprocess
+import sys
+import time
+import traceback
+
+if not os.environ.get('GRIMM_GPU'):
+    # Keep the GPU stack (Mesa/LLVM, ~30 MB) out of the shell entirely: CPU painting only.
+    os.environ.setdefault('WEBKIT_DISABLE_DMABUF_RENDERER', '1')
+    os.environ.setdefault('WEBKIT_DISABLE_COMPOSITING_MODE', '1')
+    os.environ.setdefault('GDK_GL', 'disable')
+
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+gi.require_version('GdkX11', '3.0')
+gi.require_version('WebKit2', '4.1')
+from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk, WebKit2  # noqa: E402
+
+try:
+    from Xlib import X, display as xdisplay
+    from Xlib.protocol import event as xevent
+except ImportError:  # the shell still runs, without a window list
+    X = None
+
+VERSION = '0.1.0'
+SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
+CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
+RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
+SOCK = os.path.join(RUNTIME, 'grimm-shell.sock')
+LIVE = os.path.isdir('/run/live/medium')
+DEBUG = bool(os.environ.get('GRIMM_DEBUG'))
+EXIT_RELOAD = 75
+BAR_H, DOCK_W, GAP = 38, 56, 8
+
+DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'grimm-tradingview.desktop', 'discord.desktop',
+                  'com.spotify.Client.desktop', 'spotify.desktop', 'code.desktop', 'xfce4-terminal.desktop']
+BUILTINS = {  # name: (title, theme icon, default size)
+    'notes': ('Notes', 'accessories-text-editor', (540, 400)),
+    'calc': ('Calculator', 'accessories-calculator', (300, 440)),
+    'monitor': ('System Monitor', 'utilities-system-monitor', (500, 560)),
+    'settings': ('Grimm Settings', 'preferences-system', (780, 540)),
+}
+CAT_MAP = [('trade', {'X-Grimm-Trading', 'Finance'}), ('dev', {'Development'}),
+           ('media', {'AudioVideo', 'Audio', 'Video', 'Graphics'}), ('internet', {'Network'}),
+           ('office', {'Office'}), ('games', {'Game'}), ('system', {'System', 'Settings'}),
+           ('util', {'Utility', 'Accessories'})]
+HIDE_IDS = {'install-debian.desktop', 'calamares.desktop', 'debian-xterm.desktop', 'debian-uxterm.desktop',
+            'openbox.desktop', 'lxpolkit.desktop', 'pcmanfm-desktop-pref.desktop'}
+SETTING_KEYS = {'skin': str, 'auto': bool, 'perf': bool, 'calm': bool, 'quote': str, 'night': str}
+SETTING_CHOICES = {'skin': ('dark', 'cyber', 'light'), 'night': ('off', 'on', 'auto')}
+NIGHT_K = 4200  # night light colour temperature
+BAT_ALERTS = ((3, 'critical', 'Battery at {}%', 'Grimm OS will sleep in 30 seconds unless you plug in.'),
+              (5, 'critical', 'Battery at {}%', 'Plug in now.'),
+              (15, 'normal', 'Battery low: {}%', 'Plug in soon.'))
+MAC_RE = re.compile(r'^[0-9A-F]{2}(:[0-9A-F]{2}){5}$')
+ASYNC = object()
+
+
+def log(*a):
+    print('[grimm]', *a, file=sys.stderr, flush=True)
+
+
+def load_json(name, default):
+    try:
+        with open(os.path.join(CONF_DIR, name), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(name, data):
+    os.makedirs(CONF_DIR, exist_ok=True)
+    path = os.path.join(CONF_DIR, name)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def meminfo():
+    out = {}
+    with open('/proc/meminfo') as f:
+        for line in f:
+            k, v = line.split(':', 1)
+            out[k] = int(v.split()[0])
+    return out
+
+
+def nm_split(line):
+    """Split one line of `nmcli -t` output (':' separated, '\\:' escaped)."""
+    out, cur, esc = [], '', False
+    for ch in line:
+        if esc:
+            cur += ch
+            esc = False
+        elif ch == '\\':
+            esc = True
+        elif ch == ':':
+            out.append(cur)
+            cur = ''
+        else:
+            cur += ch
+    out.append(cur)
+    return out
+
+
+def have(cmd):
+    return GLib.find_program_in_path(cmd) is not None
+
+
+# ---------------------------------------------------------------- X11 windows
+class Windows:
+    """Tracks normal app windows through EWMH properties. Event driven, no polling."""
+
+    NAMES = ['_NET_CLIENT_LIST', '_NET_CLIENT_LIST_STACKING', '_NET_ACTIVE_WINDOW', '_NET_WM_NAME', 'WM_NAME',
+             'UTF8_STRING', '_NET_WM_STATE', '_NET_WM_STATE_HIDDEN', '_NET_WM_STATE_SKIP_TASKBAR',
+             '_NET_WM_WINDOW_TYPE', '_NET_WM_WINDOW_TYPE_NORMAL', '_NET_CLOSE_WINDOW', 'WM_CHANGE_STATE',
+             '_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ', '_NET_WM_STATE_FULLSCREEN']
+
+    def __init__(self, on_change):
+        self.on_change = on_change
+        self.list, self.active, self.watched, self.timer = [], 0, set(), 0
+        self.d = xdisplay.Display()
+        self.d.set_error_handler(lambda *a: None)  # windows vanish all the time; ignore BadWindow
+        self.root = self.d.screen().root
+        self.a = {n: self.d.intern_atom(n) for n in self.NAMES}
+        self.interesting = {self.a[n] for n in ('_NET_CLIENT_LIST', '_NET_CLIENT_LIST_STACKING', '_NET_ACTIVE_WINDOW',
+                                                '_NET_WM_NAME', 'WM_NAME', '_NET_WM_STATE')}
+        self.root.change_attributes(event_mask=X.PropertyChangeMask)
+        self.d.flush()
+        GLib.io_add_watch(self.d.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN, self._io)
+        self.refresh()
+
+    def _prop(self, w, name, typ=None):
+        try:
+            p = w.get_full_property(self.a[name], typ if typ is not None else X.AnyPropertyType)
+        except Exception:
+            return None
+        return p.value if p else None
+
+    def _io(self, *_):
+        self._drain()
+        return True
+
+    def _drain(self):
+        changed = False
+        try:
+            while self.d.pending_events():
+                e = self.d.next_event()
+                if e.type == X.PropertyNotify and e.atom in self.interesting:
+                    changed = True
+        except Exception:
+            changed = True
+        if changed and not self.timer:
+            self.timer = GLib.timeout_add(60, self._fire)
+
+    def _fire(self):
+        self.timer = 0
+        self.refresh()
+        self.on_change()
+        self._drain()
+        return False
+
+    def refresh(self):
+        ids = self._prop(self.root, '_NET_CLIENT_LIST_STACKING')
+        if ids is None:
+            ids = self._prop(self.root, '_NET_CLIENT_LIST') or []
+        act = self._prop(self.root, '_NET_ACTIVE_WINDOW')
+        self.active = int(act[0]) if act is not None and len(act) else 0
+        out = []
+        for xid in ids:
+            xid = int(xid)
+            w = self.d.create_resource_object('window', xid)
+            if xid not in self.watched:
+                try:
+                    w.change_attributes(event_mask=X.PropertyChangeMask)
+                except Exception:
+                    pass
+                self.watched.add(xid)
+            types = list(self._prop(w, '_NET_WM_WINDOW_TYPE') or [])
+            if types and self.a['_NET_WM_WINDOW_TYPE_NORMAL'] not in types:
+                continue
+            state = list(self._prop(w, '_NET_WM_STATE') or [])
+            if self.a['_NET_WM_STATE_SKIP_TASKBAR'] in state:
+                continue
+            try:
+                cls = w.get_wm_class() or ('', '')
+            except Exception:
+                cls = ('', '')
+            if cls[0].startswith('grimm-desktop') or cls[0].startswith('grimm-overlay'):
+                continue
+            title = self._prop(w, '_NET_WM_NAME', self.a['UTF8_STRING']) or self._prop(w, 'WM_NAME') or b''
+            if isinstance(title, bytes):
+                title = title.decode('utf-8', 'replace')
+            big = self.a['_NET_WM_STATE_FULLSCREEN'] in state or (
+                self.a['_NET_WM_STATE_MAXIMIZED_VERT'] in state and self.a['_NET_WM_STATE_MAXIMIZED_HORZ'] in state)
+            out.append({'xid': xid, 'title': str(title), 'inst': (cls[0] or '').lower(), 'cls': (cls[1] or '').lower(),
+                        'hidden': self.a['_NET_WM_STATE_HIDDEN'] in state, 'big': big})
+        self.watched &= {int(i) for i in ids}
+        self.list = out
+
+    def _send(self, xid, atom, data):
+        w = self.d.create_resource_object('window', xid)
+        ev = xevent.ClientMessage(window=w, client_type=self.a[atom], data=(32, (list(data) + [0] * 5)[:5]))
+        self.root.send_event(ev, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+        self.d.flush()
+
+    def activate(self, xid):
+        self._send(xid, '_NET_ACTIVE_WINDOW', [2, X.CurrentTime, 0])  # 2 = from a pager: skips focus-stealing checks
+
+    def minimize(self, xid):
+        self._send(xid, 'WM_CHANGE_STATE', [3])  # IconicState
+
+    def close(self, xid):
+        self._send(xid, '_NET_CLOSE_WINDOW', [X.CurrentTime, 2])
+
+
+# ---------------------------------------------------------------- the shell
+class Shell:
+    def __init__(self):
+        self.exit_code = 0
+        self.views, self.ready, self.bwins = {}, set(), {}
+        self.apps, self.app_index = {}, {}
+        self.cpu_prev = None
+        self.net = {'available': False}
+        self.volume = {'available': False}
+        self.battery = self.read_battery()
+        self.bat_warned, self.bat_sleep = 100, 0
+        self.bright = {'available': False}
+        self.updates, self.updates_told, self.mins = {'available': False, 'count': 0, 'names': []}, False, 0
+        self.night_on, self.covered = False, False
+        self.ov_panel, self.ov_hidden_at, self.ov_last = None, 0.0, None
+        self.apps_timer = self.net_timer = 0
+        self.mem_total = meminfo().get('MemTotal', 0)
+        self.low_spec = self.mem_total <= int(4.5 * 1048576) or (os.cpu_count() or 4) <= 2
+        self.s = self.load_settings()
+        self.theme = Gtk.IconTheme.get_default()
+
+        self.start_socket()
+        self.scan_apps()
+        self.watch_app_dirs()
+        self.wins = None
+        if X is not None and os.environ.get('DISPLAY'):
+            try:
+                self.wins = Windows(self.on_windows)
+            except Exception as e:
+                log('window tracking unavailable:', e)
+        self.build_desktop()
+        self.build_overlay()
+        self.start_net_monitor()
+        self.read_volume()
+        self.read_bright()
+        self.apply_night()
+        GLib.timeout_add_seconds(60, self.minute)
+
+    # ---------- settings
+    def load_settings(self):
+        s = load_json('settings.json', {})
+        d = {'skin': 'dark', 'auto': False, 'perf': None, 'calm': False, 'quote': 'Better things are coming.',
+             'night': 'off', 'pinned': list(DEFAULT_PINNED)}
+        d.update({k: v for k, v in s.items() if k in d})
+        for k, ok in SETTING_CHOICES.items():
+            if d[k] not in ok:
+                d[k] = ok[0]
+        return d
+
+    def skin_now(self):
+        if self.s['auto']:
+            hour = time.localtime().tm_hour
+            return 'light' if 7 <= hour < 18 else self.s['skin'] if self.s['skin'] != 'light' else 'dark'
+        return self.s['skin']
+
+    def settings_state(self):
+        perf = self.s['perf'] if self.s['perf'] is not None else self.low_spec
+        return dict(self.s, skinNow=self.skin_now(), perfNow=perf, nightNow=self.night_now(), lowSpec=self.low_spec, live=LIVE)
+
+    def save_settings(self):
+        save_json('settings.json', self.s)
+        self.broadcast('settings', self.settings_state())
+
+    def minute(self):
+        self.mins += 1
+        changed = self.apply_night()
+        if self.s['auto']:
+            now = self.skin_now()
+            if now != getattr(self, '_last_skin', None):
+                self._last_skin = now
+                changed = True
+        if changed:
+            self.broadcast('settings', self.settings_state())
+        bat = self.read_battery()
+        if bat != self.battery:
+            self.battery = bat
+            self.broadcast('battery', bat)
+        self.battery_alerts(bat)
+        if self.mins % 360 == 5:  # 5 minutes after login, then every 6 hours
+            self.check_updates()
+        return True
+
+    # ---------- night light (redshift one-shot: sets the colour ramp and exits, no daemon)
+    def night_now(self):
+        n = self.s['night']
+        if n == 'auto':
+            hour = time.localtime().tm_hour
+            return hour >= 19 or hour < 7
+        return n == 'on'
+
+    def apply_night(self, force=False):
+        """Returns True when the night light changed."""
+        want = self.night_now()
+        if want == self.night_on and not force:
+            return False
+        self.night_on = want
+        if have('redshift'):
+            self.spawn(['redshift', '-m', 'randr', '-P', '-O', str(NIGHT_K)] if want else ['redshift', '-m', 'randr', '-x'])
+        return True
+
+    # ---------- small helpers
+    def spawn(self, argv):
+        """Start a program and forget it (GLib reaps it, no zombies)."""
+        try:
+            Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
+        except GLib.Error as e:
+            log('could not start', argv[0], e.message)
+
+    def notify(self, summary, body='', urgency='normal', icon='', app='Grimm OS', hints=()):
+        if not have('notify-send'):
+            return
+        argv = ['notify-send', '-a', app, '-u', urgency]
+        if icon:
+            argv += ['-i', icon]
+        for hint in hints:
+            argv += ['-h', hint]
+        self.spawn(argv + [summary, body])
+
+    def osd(self, title, pct, icon):
+        """Volume/brightness popup: one dunst bubble that replaces itself, kept out of the history."""
+        self.notify(title, '%d%%' % pct, 'low', icon, 'Grimm OSD',
+                    ('string:x-dunst-stack-tag:grimm-osd', 'int:value:%d' % pct))
+
+    def terminal(self, cmd):
+        subprocess.Popen(['x-terminal-emulator', '-e', cmd], start_new_session=True)
+
+    # ---------- battery alerts
+    def battery_alerts(self, bat):
+        lvl = bat.get('level')
+        if lvl is None or bat.get('charging'):
+            self.bat_warned = 100
+            if self.bat_sleep:
+                GLib.source_remove(self.bat_sleep)
+                self.bat_sleep = 0
+            return
+        for limit, urgency, title, body in BAT_ALERTS:
+            if lvl <= limit:
+                if limit < self.bat_warned:
+                    self.bat_warned = limit
+                    self.notify(title.format(lvl), body, urgency, 'battery-caution')
+                    if limit == BAT_ALERTS[0][0] and not self.bat_sleep:
+                        self.bat_sleep = GLib.timeout_add_seconds(30, self._battery_sleep)
+                break
+
+    def _battery_sleep(self):
+        self.bat_sleep = 0
+        bat = self.read_battery()
+        if bat.get('level') is not None and not bat.get('charging') and bat['level'] <= BAT_ALERTS[0][0]:
+            self.spawn(['systemctl', 'suspend'])
+        return False
+
+    # ---------- apps
+    def app_dirs(self):
+        dirs = [os.path.join(d, 'applications') for d in reversed(GLib.get_system_data_dirs())]
+        dirs += ['/var/lib/flatpak/exports/share/applications',
+                 os.path.expanduser('~/.local/share/flatpak/exports/share/applications'),
+                 os.path.join(GLib.get_user_data_dir(), 'applications')]
+        seen, out = set(), []
+        for d in dirs:  # lowest priority first, so later directories override
+            if d not in seen:
+                seen.add(d)
+                out.append(d)
+        return out
+
+    def icon_uri(self, gicon=None, name=None, size=48):
+        try:
+            if gicon is None and name:
+                gicon = Gio.ThemedIcon.new(name)
+            if isinstance(gicon, Gio.FileIcon):
+                return gicon.get_file().get_uri()
+            if gicon is not None:
+                info = self.theme.lookup_by_gicon(gicon, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                if info and info.get_filename():
+                    return GLib.filename_to_uri(info.get_filename(), None)
+        except Exception:
+            pass
+        return ''
+
+    def scan_apps(self):
+        found = {}
+        for d in self.app_dirs():
+            try:
+                names = os.listdir(d)
+            except OSError:
+                continue
+            for f in names:
+                if f.endswith('.desktop'):
+                    try:
+                        info = Gio.DesktopAppInfo.new_from_filename(os.path.join(d, f))
+                    except Exception:
+                        info = None
+                    if info is not None:
+                        found[f] = info
+        apps, index = {}, {}
+        for key, info in found.items():
+            if key in HIDE_IDS or (key == 'grimm-installer.desktop' and not LIVE):
+                continue
+            if key != 'grimm-installer.desktop' and not info.should_show():
+                continue
+            cats = set((info.get_categories() or '').split(';'))
+            mine = [c for c, need in CAT_MAP if cats & need] or ['util']
+            kw = ' '.join([info.get_generic_name() or '', ' '.join(info.get_keywords() or []), info.get_description() or ''])
+            a = {'key': key, 'name': info.get_name() or key[:-8], 'icon': self.icon_uri(info.get_icon()),
+                 'cats': mine, 'kw': kw.lower()[:300], 'info': info}
+            apps[key] = a
+            stem = key[:-8].lower()
+            names = {stem, stem.split('.')[-1], (info.get_startup_wm_class() or '').lower(),
+                     os.path.basename(info.get_executable() or '').lower()}
+            for n in names:
+                if n and n not in index:
+                    index[n] = key
+        for name, (title, ico, _) in BUILTINS.items():
+            key = 'grimm:' + name
+            apps[key] = {'key': key, 'name': title, 'icon': self.icon_uri(name=ico), 'cats': ['grimm'], 'kw': name, 'info': None}
+            index['grimm-' + name] = key
+        self.apps, self.app_index = apps, index
+
+    def apps_public(self):
+        return sorted(({k: v for k, v in a.items() if k != 'info'} for a in self.apps.values()), key=lambda a: a['name'].lower())
+
+    def watch_app_dirs(self):
+        self.monitors = []
+        for d in self.app_dirs():
+            try:
+                os.makedirs(d, exist_ok=True) if d.startswith(os.path.expanduser('~')) else None
+                m = Gio.File.new_for_path(d).monitor_directory(Gio.FileMonitorFlags.NONE, None)
+                m.connect('changed', self.on_apps_changed)
+                self.monitors.append(m)
+            except Exception:
+                pass
+
+    def on_apps_changed(self, *_):
+        if self.apps_timer:
+            GLib.source_remove(self.apps_timer)
+        self.apps_timer = GLib.timeout_add(1500, self._rescan)
+
+    def _rescan(self):
+        self.apps_timer = 0
+        self.scan_apps()
+        self.broadcast('apps', self.apps_public())
+        self.broadcast('dock', self.dock_model())
+        return False
+
+    def launch(self, key):
+        if key.startswith('grimm:'):
+            self.open_builtin(key[6:])
+            return
+        a = self.apps.get(key)
+        if not a:
+            raise ValueError('That app is not installed.')
+        ctx = Gdk.Display.get_default().get_app_launch_context()
+        a['info'].launch([], ctx)
+
+    # ---------- windows + dock
+    def key_for(self, w):
+        for n in (w['inst'], w['cls']):
+            if n in self.app_index:
+                return self.app_index[n]
+        return 'win:' + (w['cls'] or w['inst'] or str(w['xid']))
+
+    def win_list(self):
+        return self.wins.list if self.wins else []
+
+    def dock_model(self):
+        groups, order = {}, []
+        for w in self.win_list():
+            k = self.key_for(w)
+            if k not in groups:
+                groups[k] = []
+                order.append(k)
+            groups[k].append(w)
+        active = self.wins.active if self.wins else 0
+        items, seen = [], set()
+
+        def item(k, pinned):
+            ws = groups.get(k, [])
+            a = self.apps.get(k)
+            if a:
+                name, ico = a['name'], a['icon']
+            else:
+                name = ws[-1]['title'] if ws else k[4:]
+                ico = self.icon_uri(name=k[4:])
+            return {'key': k, 'name': name, 'icon': ico, 'running': len(ws), 'pinned': pinned,
+                    'active': any(w['xid'] == active and not w['hidden'] for w in ws)}
+        pins = list(self.s['pinned'])
+        if LIVE and 'grimm-installer.desktop' in self.apps:
+            pins.insert(0, 'grimm-installer.desktop')  # live session: installer first
+        for k in pins:
+            if k in self.apps and k not in seen:
+                items.append(item(k, True))
+                seen.add(k)
+        for k in order:
+            if k not in seen:
+                items.append(item(k, False))
+                seen.add(k)
+        return items
+
+    def active_title(self):
+        if not self.wins:
+            return ''
+        for w in self.win_list():
+            if w['xid'] == self.wins.active:
+                return w['title']
+        return ''
+
+    def on_windows(self):
+        self.broadcast('dock', self.dock_model())
+        self.broadcast('title', self.active_title())
+        covered = any(w['big'] and not w['hidden'] for w in self.win_list())
+        if covered != self.covered:  # a maximized window hides the desktop: its widget stops polling
+            self.covered = covered
+            self.broadcast('covered', covered)
+
+    def dock_click(self, key):
+        ws = [w for w in self.win_list() if self.key_for(w) == key]
+        if not ws:
+            self.launch(key)
+            return
+        act = next((w for w in ws if w['xid'] == self.wins.active and not w['hidden']), None)
+        if act and len(ws) == 1:
+            self.wins.minimize(act['xid'])
+        elif act:
+            self.wins.activate(next(w for w in ws if w is not act)['xid'])  # cycle to the least recent one
+        else:
+            self.wins.activate(ws[-1]['xid'])
+
+    # ---------- views
+    def monitor_rect(self):
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        return mon.get_geometry()
+
+    def bg_rgba(self):
+        c = Gdk.RGBA()
+        c.parse({'light': '#e7e8ef', 'cyber': '#070818'}.get(self.skin_now(), '#08070d'))
+        return c
+
+    def page_uri(self, page, **q):
+        q = {k: v for k, v in q.items() if v}
+        return GLib.filename_to_uri(os.path.join(SHELL_DIR, page), None) + '?' + '&'.join(
+            '%s=%s' % (k, GLib.uri_escape_string(str(v), None, True)) for k, v in q.items())
+
+    def setup_view(self, view, win_id):
+        view.set_background_color(self.bg_rgba())
+        view.connect('decide-policy', self.on_policy)
+        if not DEBUG:
+            view.connect('context-menu', lambda *a: True)
+        self.views[win_id] = view
+        view.connect('load-changed', lambda v, ev: ev == WebKit2.LoadEvent.STARTED and self.ready.discard(win_id))
+
+    def on_policy(self, view, decision, kind):
+        if kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
+            uri = decision.get_navigation_action().get_request().get_uri()
+            if not uri.startswith('file://'):
+                decision.ignore()
+                Gio.AppInfo.launch_default_for_uri(uri, None)
+                return True
+        elif kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
+            decision.ignore()
+            return True
+        return False
+
+    def build_desktop(self):
+        ucm = WebKit2.UserContentManager()
+        ucm.register_script_message_handler('grimm')
+        ucm.connect('script-message-received::grimm', self.on_message)
+        # One small web process for every Grimm page, with the smallest caches WebKit has.
+        ctx_props = {}
+        try:
+            mps = WebKit2.MemoryPressureSettings.new()
+            mps.set_memory_limit(160)  # MB; WebKit starts dropping caches well before this
+            mps.set_conservative_threshold(0.3)
+            mps.set_strict_threshold(0.5)
+            ctx_props['memory_pressure_settings'] = mps
+        except (AttributeError, TypeError):
+            pass
+        ctx = WebKit2.WebContext(**ctx_props)
+        ctx.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
+        view = WebKit2.WebView(web_context=ctx, user_content_manager=ucm)
+        st = view.get_settings()
+        st.set_allow_file_access_from_file_urls(True)
+        st.set_enable_webgl(False)
+        st.set_enable_webaudio(False)
+        st.set_enable_page_cache(False)
+        st.set_enable_developer_extras(DEBUG)
+        # GPU compositing costs memory and is flaky on old integrated graphics; the shell
+        # is mostly static, so CPU painting is the better default. GRIMM_GPU=1 turns it on.
+        try:
+            st.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS if os.environ.get('GRIMM_GPU')
+                                                else WebKit2.HardwareAccelerationPolicy.NEVER)
+        except Exception:
+            pass
+        self.setup_view(view, 'desktop')
+        self.desk_view = view
+        win = Gtk.Window(title='Grimm Desktop')
+        win.set_wmclass('grimm-desktop', 'Grimm')
+        win.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+        win.set_decorated(False)
+        win.set_skip_taskbar_hint(True)
+        win.set_skip_pager_hint(True)
+        win.add(view)
+        self.desk = win
+        self.place_desktop()
+        Gdk.Screen.get_default().connect('monitors-changed', lambda *a: (self.place_desktop(), self.apply_night(True)))
+        win.connect('delete-event', lambda *a: True)
+        view.load_uri(self.page_uri('desktop.html', win='desktop'))
+        win.show_all()
+
+    def place_desktop(self):
+        r = self.monitor_rect()
+        self.desk.move(r.x, r.y)
+        self.desk.set_default_size(r.width, r.height)
+        self.desk.resize(r.width, r.height)
+
+    def related_view(self, win_id):
+        view = WebKit2.WebView.new_with_related_view(self.desk_view)  # same web process, same message handler
+        self.setup_view(view, win_id)
+        return view
+
+    def build_overlay(self):
+        win = Gtk.Window(title='Grimm')
+        win.set_wmclass('grimm-overlay', 'Grimm')
+        win.set_decorated(False)
+        win.set_keep_above(True)
+        win.set_skip_taskbar_hint(True)
+        win.set_skip_pager_hint(True)
+        win.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        win.connect('focus-out-event', self.on_overlay_blur)
+        win.connect('delete-event', lambda *a: self.hide_overlay() or True)
+        self.ov_view = self.related_view('overlay')
+        win.add(self.ov_view)
+        self.ov = win
+        self.ov_view.load_uri(self.page_uri('overlay.html', win='overlay', panel='launcher'))
+        self.ov_view.show()
+
+    def overlay_rect(self, panel):
+        r = self.monitor_rect()
+        top = r.y + BAR_H + GAP
+        if panel == 'launcher':
+            w, h = 400, min(480, r.height - BAR_H - 2 * GAP)
+            return r.x + DOCK_W + GAP, top, w, h
+        w, h = 330, min(760, r.height - BAR_H - 2 * GAP)
+        return r.x + r.width - w - GAP, top, w, h
+
+    def toggle_overlay(self, panel):
+        if panel is None:
+            self.hide_overlay()
+            return
+        if self.ov.get_visible() and self.ov_panel == panel:
+            self.hide_overlay()
+            return
+        if not self.ov.get_visible() and panel == self.ov_last and time.monotonic() - self.ov_hidden_at < 0.35:
+            return  # this click is what just closed it
+        self.show_overlay(panel)
+
+    def show_overlay(self, panel):
+        x, y, w, h = self.overlay_rect(panel)
+        self.ov_panel = self.ov_last = panel
+        self.ov.resize(w, h)
+        self.ov.move(x, y)
+        self.emit('overlay', 'panel', panel)
+        self.ov.show()
+        self.ov.move(x, y)
+        self.ov.present()
+        gw = self.ov.get_window()
+        if self.wins and isinstance(gw, GdkX11.X11Window):
+            self.wins.activate(gw.get_xid())
+
+    def hide_overlay(self):
+        if self.ov.get_visible():
+            self.ov_hidden_at = time.monotonic()
+            self.ov.hide()
+        self.ov_panel = None
+
+    def on_overlay_blur(self, *_):
+        if self.ov_panel:
+            GLib.idle_add(self.hide_overlay)
+        return False
+
+    def open_builtin(self, name, section=None):
+        if name not in BUILTINS:
+            raise ValueError('No such app')
+        if name in self.bwins:
+            self.bwins[name].present()
+            if section:
+                self.emit(name, 'section', section)
+            return
+        title, ico, (w, h) = BUILTINS[name]
+        win = Gtk.Window(title=title)
+        win.set_wmclass('grimm-' + name, 'Grimm')
+        win.set_icon_name(ico)
+        r = self.monitor_rect()
+        win.set_default_size(min(w, r.width - DOCK_W - 2 * GAP), min(h, r.height - BAR_H - 2 * GAP))
+        win.set_position(Gtk.WindowPosition.CENTER)
+        view = self.related_view(name)
+        win.add(view)
+        view.load_uri(self.page_uri('app.html', app=name, win=name, section=section))
+        win.connect('destroy', lambda *a: self._builtin_closed(name))
+        self.bwins[name] = win
+        win.show_all()
+
+    def _builtin_closed(self, name):
+        self.bwins.pop(name, None)
+        self.views.pop(name, None)
+        self.ready.discard(name)
+
+    # ---------- JS bridge
+    def js(self, win_id, code):
+        view = self.views.get(win_id)
+        if view is None:
+            return
+        try:
+            view.evaluate_javascript(code, -1, None, None, None, None, None)
+        except (AttributeError, TypeError):
+            view.run_javascript(code, None, None, None)
+
+    def emit(self, win_id, name, data):
+        if win_id in self.ready:
+            self.js(win_id, '__grimm.event(%s,%s)' % (json.dumps(name), json.dumps(data)))
+
+    def broadcast(self, name, data):
+        code = '__grimm.event(%s,%s)' % (json.dumps(name), json.dumps(data))
+        for w in list(self.ready):
+            self.js(w, code)
+
+    def reply(self, win_id, mid, ok, data=None):
+        self.js(win_id, '__grimm.reply(%s,%s,%s)' % (json.dumps(mid), json.dumps(bool(ok)), json.dumps(data)))
+
+    def on_message(self, _ucm, res):
+        try:
+            v = res.get_js_value() if hasattr(res, 'get_js_value') else res
+            msg = json.loads(v.to_string())
+        except Exception as e:
+            log('bad message:', e)
+            return
+        win_id, mid, cmd, args = msg.get('win'), msg.get('id'), msg.get('cmd', ''), msg.get('args') or {}
+        fn = getattr(self, 'cmd_' + cmd.replace('.', '_'), None)
+
+        def done(ok, data=None):
+            self.reply(win_id, mid, ok, data)
+        if fn is None:
+            done(False, 'Unknown command: ' + cmd)
+            return
+        try:
+            r = fn(args, done, win_id)
+            if r is not ASYNC:
+                done(True, r)
+        except Exception as e:
+            if DEBUG:
+                traceback.print_exc()
+            done(False, str(e))
+
+    # ---------- commands from the pages
+    def cmd_hello(self, a, done, win):
+        self.ready.add(win)
+        return {'settings': self.settings_state(), 'apps': self.apps_public(), 'dock': self.dock_model(),
+                'title': self.active_title(), 'net': self.net, 'volume': self.volume, 'battery': self.battery,
+                'bright': self.bright, 'covered': self.covered, 'updates': self.updates,
+                'user': self.user_name(), 'version': VERSION}
+
+    def cmd_settings_set(self, a, done, win):
+        k, v = a.get('k'), a.get('v')
+        if k not in SETTING_KEYS or not isinstance(v, SETTING_KEYS[k]):
+            raise ValueError('Bad setting')
+        if k in SETTING_CHOICES and v not in SETTING_CHOICES[k]:
+            raise ValueError('Bad value for ' + k)
+        self.s[k] = v[:80] if isinstance(v, str) else v
+        if k == 'skin':
+            for view in self.views.values():
+                view.set_background_color(self.bg_rgba())
+        if k == 'night':
+            self.apply_night()
+        self.save_settings()
+
+    def cmd_apps_all(self, a, done, win):
+        return self.apps_public()
+
+    def cmd_apps_launch(self, a, done, win):
+        self.launch(a.get('key', ''))
+
+    def cmd_dock_click(self, a, done, win):
+        self.dock_click(a.get('key', ''))
+
+    def cmd_pin(self, a, done, win):
+        k, on = a.get('key', ''), bool(a.get('on'))
+        p = [x for x in self.s['pinned'] if x != k]
+        if on and k in self.apps:
+            p.append(k)
+        self.s['pinned'] = p
+        self.save_settings()
+        self.broadcast('dock', self.dock_model())
+
+    def cmd_pin_move(self, a, done, win):
+        visible = [k for k in self.s['pinned'] if k in self.apps]
+        k, d = a.get('key'), int(a.get('dir', 0))
+        if k in visible:
+            i = visible.index(k)
+            j = max(0, min(len(visible) - 1, i + d))
+            visible[i], visible[j] = visible[j], visible[i]
+            hidden = [x for x in self.s['pinned'] if x not in self.apps]
+            self.s['pinned'] = visible + hidden  # keep pins for apps that are not installed yet
+            self.save_settings()
+            self.broadcast('dock', self.dock_model())
+
+    def cmd_overlay(self, a, done, win):
+        GLib.idle_add(lambda: self.toggle_overlay(a.get('panel')) and False)
+
+    def cmd_builtin_open(self, a, done, win):
+        self.open_builtin(a.get('name', ''), a.get('section'))
+
+    def cmd_stats(self, a, done, win):
+        return self.stats(bool(a.get('procs')))
+
+    def cmd_about(self, a, done, win):
+        return self.about()
+
+    def cmd_notes_get(self, a, done, win):
+        try:
+            with open(os.path.join(CONF_DIR, 'notes.txt'), encoding='utf-8') as f:
+                return f.read()
+        except OSError:
+            return ''
+
+    def cmd_notes_set(self, a, done, win):
+        os.makedirs(CONF_DIR, exist_ok=True)
+        tmp = os.path.join(CONF_DIR, 'notes.txt.tmp')
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(str(a.get('text', ''))[:1000000])
+        os.replace(tmp, os.path.join(CONF_DIR, 'notes.txt'))
+
+    def cmd_todos_get(self, a, done, win):
+        return load_json('todos.json', [{'t': 'Finish Grimm OS v2', 'd': False}, {'t': 'Backtest EURUSD', 'd': False},
+                                        {'t': 'Workout', 'd': False}])
+
+    def cmd_todos_set(self, a, done, win):
+        items = [{'t': str(i.get('t', ''))[:200], 'd': bool(i.get('d'))} for i in (a.get('items') or [])[:200]]
+        save_json('todos.json', items)
+
+    def cmd_apps_install(self, a, done, win):
+        name = a.get('name')
+        if name not in ('discord', 'vscode', 'spotify'):
+            raise ValueError('Unknown app')
+        self.terminal('/usr/lib/grimm/grimm-get-app ' + name)
+
+    def cmd_power(self, a, done, win):
+        act = a.get('action')
+        cmds = {'lock': ['dm-tool', 'lock'], 'logout': ['openbox', '--exit'], 'suspend': ['systemctl', 'suspend'],
+                'reboot': ['systemctl', 'reboot'], 'shutdown': ['systemctl', 'poweroff']}
+        if act not in cmds:
+            raise ValueError('Unknown action')
+        subprocess.Popen(cmds[act], start_new_session=True)
+
+    def cmd_shell_reload(self, a, done, win):
+        GLib.timeout_add(100, lambda: self.quit(EXIT_RELOAD))
+
+    # ---------- network (NetworkManager through nmcli)
+    def run(self, argv, cb):
+        """Run a command without blocking the UI; cb(exit_code, output)."""
+        try:
+            lau = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)
+            lau.setenv('LC_ALL', 'C', True)
+            p = lau.spawnv(argv)
+        except GLib.Error as e:
+            cb(127, e.message)
+            return
+
+        def fin(proc, res):
+            try:
+                _, out, _ = proc.communicate_utf8_finish(res)
+            except GLib.Error as e:
+                out = e.message
+            cb(proc.get_exit_status() if proc.get_if_exited() else 1, out or '')
+        p.communicate_utf8_async(None, None, fin)
+
+    def start_net_monitor(self):
+        if not have('nmcli'):
+            return
+        self.refresh_net()
+        try:
+            self.nm_proc = Gio.Subprocess.new(['nmcli', 'monitor'], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+            self.nm_stream = Gio.DataInputStream.new(self.nm_proc.get_stdout_pipe())
+            self.nm_stream.read_line_async(GLib.PRIORITY_LOW, None, self._nm_line)
+        except GLib.Error as e:
+            log('nmcli monitor failed:', e.message)
+
+    def _nm_line(self, stream, res):
+        try:
+            line, _ = stream.read_line_finish_utf8(res)
+        except GLib.Error:
+            line = None
+        if line is None:
+            return  # nmcli exited
+        if not self.net_timer:
+            self.net_timer = GLib.timeout_add(700, self._net_tick)
+        stream.read_line_async(GLib.PRIORITY_LOW, None, self._nm_line)
+
+    def _net_tick(self):
+        self.net_timer = 0
+        self.refresh_net()
+        return False
+
+    def refresh_net(self, then=None):
+        def got_radio(code, out):
+            wifi_on = out.strip().startswith('enabled')
+            self.run(['nmcli', '-t', '-f', 'TYPE,STATE,CONNECTION', 'device'], lambda c, o: got_dev(wifi_on, c, o))
+
+        def got_dev(wifi_on, code, out):
+            state, name = 'none', ''
+            for line in out.splitlines():
+                f = nm_split(line)
+                if len(f) < 3 or not f[1].startswith('connected'):
+                    continue
+                if f[0] == 'wifi':
+                    state, name = 'wifi', f[2]
+                    break
+                if f[0] in ('ethernet', 'gsm', 'bt') and state == 'none':
+                    state, name = 'wired', f[2]
+            if state == 'wifi':
+                self.run(['nmcli', '-t', '-f', 'IN-USE,SIGNAL', 'device', 'wifi', 'list', '--rescan', 'no'],
+                         lambda c, o: finish(wifi_on, state, name, next((int(nm_split(l)[1] or 0) for l in o.splitlines() if l.startswith('*')), 0)))
+            else:
+                finish(wifi_on, state, name, 0)
+
+        def finish(wifi_on, state, name, signal_):
+            net = {'available': True, 'wifiOn': wifi_on, 'state': state, 'name': name, 'signal': signal_}
+            if net != self.net:
+                self.net = net
+                self.broadcast('net', net)
+            if then:
+                then(net)
+        self.run(['nmcli', 'radio', 'wifi'], got_radio)
+
+    def cmd_net_status(self, a, done, win):
+        if not have('nmcli'):
+            return {'available': False}
+        self.refresh_net(lambda n: done(True, n))
+        return ASYNC
+
+    def cmd_net_scan(self, a, done, win):
+        def got(code, out):
+            if code != 0:
+                done(False, out.strip() or 'Scan failed')
+                return
+            best = {}
+            for line in out.splitlines():
+                f = nm_split(line)
+                if len(f) < 4 or not f[1]:
+                    continue
+                n = {'ssid': f[1], 'signal': int(f[2] or 0), 'secure': bool(f[3] and f[3] != '--'), 'inUse': f[0] == '*'}
+                o = best.get(n['ssid'])
+                if not o or n['inUse'] or (n['signal'] > o['signal'] and not o['inUse']):
+                    best[n['ssid']] = n
+
+            def got_known(code2, out2):
+                known = {nm_split(l)[0] for l in out2.splitlines() if l.endswith(':802-11-wireless')}
+                nets = sorted(best.values(), key=lambda n: (not n['inUse'], -n['signal']))
+                for n in nets:
+                    n['known'] = n['ssid'] in known
+                done(True, nets[:40])
+            self.run(['nmcli', '-t', '-f', 'NAME,TYPE', 'connection', 'show'], got_known)
+        self.run(['nmcli', '-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY', 'device', 'wifi', 'list', '--rescan', 'auto'], got)
+        return ASYNC
+
+    def cmd_net_connect(self, a, done, win):
+        ssid, pw = str(a.get('ssid', '')), str(a.get('password', ''))
+        argv = ['nmcli', 'device', 'wifi', 'connect', ssid] + (['password', pw] if pw else [])
+        self.run(argv, lambda c, o: (done(True) if c == 0 else done(False, (o.strip().splitlines() or ['Failed'])[-1].replace('Error: ', '')), self.refresh_net()))
+        return ASYNC
+
+    def cmd_net_disconnect(self, a, done, win):
+        self.run(['nmcli', 'connection', 'down', 'id', str(a.get('name', ''))], lambda c, o: (done(c == 0, o.strip()), self.refresh_net()))
+        return ASYNC
+
+    def cmd_net_radio(self, a, done, win):
+        self.run(['nmcli', 'radio', 'wifi', 'on' if a.get('on') else 'off'], lambda c, o: (done(c == 0, o.strip()), self.refresh_net()))
+        return ASYNC
+
+    # ---------- screen brightness (brightnessctl, which goes through logind: no root needed)
+    def read_bright(self, then=None):
+        if not have('brightnessctl'):
+            return
+
+        def got(code, out):
+            b = {'available': False}
+            for line in out.splitlines():
+                f = line.split(',')  # name,class,value,percent,max
+                if len(f) >= 5 and f[1] == 'backlight':
+                    try:
+                        b = {'available': True, 'pct': int(f[3].rstrip('%'))}
+                    except ValueError:
+                        pass
+                    break
+            if b != self.bright:
+                self.bright = b
+                self.broadcast('bright', b)
+            if then:
+                then(b)
+        self.run(['brightnessctl', '-m', '-c', 'backlight', 'info'], got)
+
+    def set_bright(self, pct, then=None, osd=False):
+        pct = max(5, min(100, int(pct)))  # never all the way to a black screen
+
+        def fin(code, out):
+            self.read_bright(lambda b: (osd and b.get('available') and self.osd('Brightness', b['pct'], 'display-brightness'),
+                                        then and then(b)))
+        self.run(['brightnessctl', '-q', '-c', 'backlight', 'set', '%d%%' % pct], fin)
+
+    def step_bright(self, delta):
+        self.read_bright(lambda b: b.get('available') and self.set_bright(b['pct'] + delta, osd=True))
+
+    def cmd_bright_get(self, a, done, win):
+        if not have('brightnessctl'):
+            return {'available': False}
+        self.read_bright(lambda b: done(True, b))
+        return ASYNC
+
+    def cmd_bright_set(self, a, done, win):
+        self.set_bright(float(a.get('pct', 50)), lambda b: done(True, b))
+        return ASYNC
+
+    # ---------- power profiles (power-profiles-daemon)
+    def cmd_profile_get(self, a, done, win):
+        if not have('powerprofilesctl'):
+            return {'available': False}
+
+        def got(code, out):
+            opts, cur = [], ''
+            for line in out.splitlines():
+                m = re.match(r'^(\*?)\s*([a-z-]+):\s*$', line)
+                if m:
+                    opts.append(m.group(2))
+                    if m.group(1):
+                        cur = m.group(2)
+            order = ['power-saver', 'balanced', 'performance']
+            opts.sort(key=lambda o: order.index(o) if o in order else 9)
+            done(True, {'available': code == 0 and bool(opts), 'current': cur, 'options': opts})
+        self.run(['powerprofilesctl', 'list'], got)
+        return ASYNC
+
+    def cmd_profile_set(self, a, done, win):
+        name = a.get('name')
+        if name not in ('power-saver', 'balanced', 'performance'):
+            raise ValueError('Unknown power mode')
+        self.run(['powerprofilesctl', 'set', name], lambda c, o: done(c == 0, o.strip() or None))
+        return ASYNC
+
+    # ---------- Bluetooth (bluetoothctl)
+    def bt_devices(self, which, then):
+        def got(code, out):
+            devs = {}
+            for line in out.splitlines():
+                f = line.strip().split(' ', 2)
+                if len(f) >= 2 and f[0] == 'Device' and MAC_RE.match(f[1]):
+                    name = f[2] if len(f) > 2 else f[1]
+                    devs[f[1]] = name
+            then(devs)
+        self.run(['bluetoothctl', 'devices'] + ([which] if which else []), got)
+
+    def cmd_bt_status(self, a, done, win):
+        if not have('bluetoothctl'):
+            return {'available': False}
+
+        def got_show(code, out):
+            if 'Controller' not in out:
+                done(True, {'available': False})
+                return
+            powered = bool(re.search(r'Powered:\s*yes', out))
+            self.bt_devices('Paired', lambda paired: self.bt_devices('Connected', lambda conn: done(True, {
+                'available': True, 'powered': powered,
+                'devices': sorted(({'mac': m, 'name': n, 'connected': m in conn} for m, n in paired.items()),
+                                  key=lambda d: (not d['connected'], d['name'].lower()))})))
+        self.run(['bluetoothctl', 'show'], got_show)
+        return ASYNC
+
+    def cmd_bt_power(self, a, done, win):
+        def fin(code, out):
+            ok = 'succeeded' in out or code == 0
+            if not ok and a.get('on') and 'Blocked' in out and have('rfkill'):  # the Fn key or Wi-Fi switch turned it off
+                self.run(['rfkill', 'unblock', 'bluetooth'], lambda c, o: self.run(['bluetoothctl', 'power', 'on'], lambda c2, o2: done(
+                    'succeeded' in o2 or c2 == 0, None if c2 == 0 else 'Bluetooth is switched off in hardware (check the Fn key).')))
+                return
+            done(ok, None if ok else (out.strip().splitlines() or ['Failed'])[-1])
+        self.run(['bluetoothctl', 'power', 'on' if a.get('on') else 'off'], fin)
+        return ASYNC
+
+    def cmd_bt_scan(self, a, done, win):
+        def fin(code, out):
+            self.bt_devices('Paired', lambda paired: self.bt_devices('', lambda every: done(True, sorted(
+                ({'mac': m, 'name': n} for m, n in every.items()
+                 if m not in paired and n.replace('-', ':').upper() != m),  # skip devices with no name
+                key=lambda d: d['name'].lower()))))
+        self.run(['bluetoothctl', '--timeout', '8', 'scan', 'on'], fin)
+        return ASYNC
+
+    def bt_mac(self, a):
+        mac = str(a.get('mac', '')).upper()
+        if not MAC_RE.match(mac):
+            raise ValueError('Bad device address')
+        return mac
+
+    def bt_steps(self, steps, done):
+        """Run bluetoothctl commands one after another; stop at the first that fails."""
+        if not steps:
+            done(True)
+            return
+
+        def fin(code, out):
+            if code != 0 and 'already' not in out.lower():
+                lines = [l for l in out.strip().splitlines() if l.strip()]
+                done(False, (lines or ['Failed'])[-1].replace('Failed to ', 'Could not '))
+                return
+            self.bt_steps(steps[1:], done)
+        self.run(['bluetoothctl', '--timeout', '25'] + steps[0], fin)
+
+    def cmd_bt_connect(self, a, done, win):
+        mac = self.bt_mac(a)
+        steps = [['connect', mac]] if a.get('paired') else [['pair', mac], ['trust', mac], ['connect', mac]]
+        self.bt_steps(steps, lambda ok, err=None: done(ok, err))
+        return ASYNC
+
+    def cmd_bt_disconnect(self, a, done, win):
+        self.bt_steps([['disconnect', self.bt_mac(a)]], lambda ok, err=None: done(ok, err))
+        return ASYNC
+
+    def cmd_bt_forget(self, a, done, win):
+        self.bt_steps([['remove', self.bt_mac(a)]], lambda ok, err=None: done(ok, err))
+        return ASYNC
+
+    # ---------- updates (lists are refreshed daily by apt's own timer; this only reads them)
+    def check_updates(self, then=None):
+        if LIVE or not have('apt'):
+            if then:
+                then(self.updates)
+            return
+
+        def got(code, out):
+            names = list(dict.fromkeys(l.split('/', 1)[0] for l in out.splitlines() if '[upgradable from' in l))  # amd64 + i386 = once
+            self.updates = {'available': True, 'count': len(names), 'names': names[:60]}
+            self.broadcast('updates', self.updates)
+            if names and not self.updates_told:
+                self.updates_told = True
+                self.notify('%d update%s available' % (len(names), '' if len(names) == 1 else 's'),
+                            'Open Grimm Settings → Updates to install them.', 'low', 'software-update-available')
+            if then:
+                then(self.updates)
+        self.run(['apt', 'list', '--upgradable'], got)
+
+    def cmd_updates_get(self, a, done, win):
+        self.check_updates(lambda u: done(True, u))
+        return ASYNC
+
+    def cmd_updates_install(self, a, done, win):
+        if LIVE:
+            raise ValueError('Install Grimm OS first: the live system cannot keep updates.')
+        self.terminal('/usr/lib/grimm/grimm-update')
+
+    # ---------- notification history (dunst)
+    def cmd_notifs_get(self, a, done, win):
+        if not have('dunstctl'):
+            return []
+
+        def got(code, out):
+            try:
+                rows = json.loads(out)['data'][0]
+            except (ValueError, KeyError, IndexError, TypeError):
+                done(True, [])
+                return
+            now = time.clock_gettime(time.CLOCK_BOOTTIME) * 1e6  # dunst stamps with the boot clock, in µs
+            val = lambda r, k: (r.get(k) or {}).get('data', '')
+            items = []
+            for r in rows:
+                if val(r, 'appname') == 'Grimm OSD':
+                    continue
+                items.append({'app': val(r, 'appname'), 'summary': re.sub(r'<[^>]+>', '', str(val(r, 'summary'))),
+                              'body': re.sub(r'<[^>]+>', '', str(val(r, 'body')))[:200],
+                              'ago': max(0, int((now - (val(r, 'timestamp') or now)) / 1e6))})
+                if len(items) >= 8:
+                    break
+            done(True, items)
+        self.run(['dunstctl', 'history'], got)
+        return ASYNC
+
+    def cmd_notifs_clear(self, a, done, win):
+        self.run(['dunstctl', 'history-clear'], lambda c, o: done(c == 0, o.strip() or None))
+        return ASYNC
+
+    # ---------- sound (PipeWire through wpctl)
+    def read_volume(self):
+        v = {'available': False}
+        if have('wpctl'):
+            try:
+                out = subprocess.run(['wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@'], capture_output=True, text=True, timeout=2).stdout
+                if out.startswith('Volume:'):
+                    v = {'available': True, 'level': float(out.split()[1]), 'muted': '[MUTED]' in out}
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
+        if v != self.volume:
+            self.volume = v
+            self.broadcast('volume', v)
+        return v
+
+    def set_volume(self, *args):
+        if have('wpctl'):
+            subprocess.run(['wpctl'] + list(args), timeout=2)
+        return self.read_volume()
+
+    def cmd_vol_get(self, a, done, win):
+        return self.read_volume()
+
+    def cmd_vol_set(self, a, done, win):
+        v = max(0.0, min(1.0, float(a.get('v', 0))))
+        return self.set_volume('set-volume', '-l', '1.0', '@DEFAULT_AUDIO_SINK@', '%.2f' % v)
+
+    def cmd_vol_mute(self, a, done, win):
+        return self.set_volume('set-mute', '@DEFAULT_AUDIO_SINK@', 'toggle')
+
+    # ---------- system info
+    def read_battery(self):
+        base = '/sys/class/power_supply'
+        try:
+            for n in sorted(os.listdir(base)):
+                p = os.path.join(base, n)
+                try:
+                    with open(os.path.join(p, 'type')) as f:
+                        if f.read().strip() != 'Battery':
+                            continue
+                    with open(os.path.join(p, 'capacity')) as f:
+                        level = int(f.read().strip())
+                    with open(os.path.join(p, 'status')) as f:
+                        status = f.read().strip()
+                    return {'level': level, 'charging': status in ('Charging', 'Full')}
+                except (OSError, ValueError):
+                    continue
+        except OSError:
+            pass
+        return {'level': None}
+
+    @staticmethod
+    def battery_health():
+        """How much charge the battery holds now, compared with when it was new."""
+        base = '/sys/class/power_supply'
+
+        def num(p, *names):
+            for n in names:
+                try:
+                    with open(os.path.join(p, n)) as f:
+                        return int(f.read().strip())
+                except (OSError, ValueError):
+                    continue
+            return None
+        try:
+            for n in sorted(os.listdir(base)):
+                p = os.path.join(base, n)
+                try:
+                    with open(os.path.join(p, 'type')) as f:
+                        if f.read().strip() != 'Battery':
+                            continue
+                except OSError:
+                    continue
+                full, design = num(p, 'energy_full', 'charge_full'), num(p, 'energy_full_design', 'charge_full_design')
+                if full and design:
+                    return {'pct': min(100, round(full * 100 / design)), 'cycles': num(p, 'cycle_count') or None}
+        except OSError:
+            pass
+        return None
+
+    def cpu_percent(self):
+        with open('/proc/stat') as f:
+            v = [int(x) for x in f.readline().split()[1:9]]
+        idle, total = v[3] + v[4], sum(v)
+        prev, self.cpu_prev = self.cpu_prev, (idle, total)
+        if not prev or total == prev[1]:
+            return 0.0
+        return round(100.0 * (1 - (idle - prev[0]) / (total - prev[1])), 1)
+
+    def stats(self, procs=False):
+        m = meminfo()
+        st = os.statvfs('/')
+        dt, df = st.f_blocks * st.f_frsize // 1024, st.f_bfree * st.f_frsize // 1024
+        with open('/proc/uptime') as f:
+            up = float(f.read().split()[0])
+        out = {'cpu': self.cpu_percent(), 'cores': os.cpu_count(),
+               'mem': {'total': m.get('MemTotal', 0), 'used': m.get('MemTotal', 0) - m.get('MemAvailable', 0)},
+               'swap': {'total': m.get('SwapTotal', 0), 'used': m.get('SwapTotal', 0) - m.get('SwapFree', 0)},
+               'disk': {'total': dt, 'used': dt - df, 'pct': (dt - df) * 100.0 / dt if dt else 0},
+               'uptime': up, 'load': ['%.2f' % x for x in os.getloadavg()]}
+        if procs:
+            out['procs'], out['shellKb'] = self.top_procs()
+            out['batHealth'] = self.battery_health()
+        return out
+
+    def top_procs(self, n=8):
+        groups, parent, rss = {}, {}, {}
+        for pid in os.listdir('/proc'):
+            if not pid.isdigit():
+                continue
+            name, kb, ppid = None, 0, 0
+            try:
+                with open('/proc/%s/status' % pid) as f:
+                    for line in f:
+                        if line.startswith('Name:'):
+                            name = line.split(None, 1)[1].strip()
+                        elif line.startswith('PPid:'):
+                            ppid = int(line.split()[1])
+                        elif line.startswith('VmRSS:'):
+                            kb = int(line.split()[1])
+            except (OSError, ValueError, IndexError):
+                continue
+            parent[int(pid)], rss[int(pid)] = ppid, kb
+            if kb and name:
+                g = groups.setdefault(name, [0, 0])
+                g[0] += kb
+                g[1] += 1
+        me, shell = os.getpid(), 0
+        for pid, kb in rss.items():  # this process plus its WebKit children
+            p, hops = pid, 0
+            while p and p != me and hops < 8:
+                p, hops = parent.get(p, 0), hops + 1
+            if p == me:
+                shell += self.pss_kb(pid, kb)
+        top = sorted(groups.items(), key=lambda x: -x[1][0])[:n]
+        return [{'name': k, 'kb': v[0], 'n': v[1]} for k, v in top], shell
+
+    @staticmethod
+    def pss_kb(pid, fallback):
+        """Proportional memory: shared libraries are split between the processes using them."""
+        try:
+            with open('/proc/%d/smaps_rollup' % pid) as f:
+                for line in f:
+                    if line.startswith('Pss:'):
+                        return int(line.split()[1])
+        except (OSError, ValueError):
+            pass
+        return fallback
+
+    def about(self):
+        osr = {}
+        try:
+            with open('/etc/os-release') as f:
+                for line in f:
+                    if '=' in line:
+                        k, v = line.rstrip('\n').split('=', 1)
+                        osr[k] = v.strip('"')
+        except OSError:
+            pass
+        cpu = ''
+        try:
+            with open('/proc/cpuinfo') as f:
+                cpu = next((l.split(':', 1)[1].strip() for l in f if l.startswith('model name')), '')
+        except OSError:
+            pass
+        st = os.statvfs('/')
+        return {'os': osr.get('PRETTY_NAME', 'Grimm OS'), 'version': VERSION, 'kernel': os.uname().release,
+                'cpu': cpu or os.uname().machine, 'cores': os.cpu_count(), 'memKb': self.mem_total,
+                'diskKb': st.f_blocks * st.f_frsize // 1024, 'host': socket.gethostname(), 'live': LIVE,
+                'batHealth': self.battery_health()}
+
+    def user_name(self):
+        try:
+            pw = pwd.getpwuid(os.getuid())
+            return (pw.pw_gecos.split(',')[0] or pw.pw_name).strip()
+        except KeyError:
+            return 'Grimm'
+
+    # ---------- grimmctl socket (keyboard shortcuts)
+    def start_socket(self):
+        os.makedirs(RUNTIME, exist_ok=True)
+        try:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.settimeout(0.5)
+            s.connect(SOCK)
+            s.close()
+            log('another Grimm shell is already running')
+            sys.exit(0)
+        except OSError:
+            pass
+        try:
+            os.unlink(SOCK)
+        except FileNotFoundError:
+            pass
+        self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.srv.bind(SOCK)
+        os.chmod(SOCK, 0o600)
+        self.srv.listen(4)
+        self.srv.setblocking(False)
+        GLib.io_add_watch(self.srv.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN, self._on_conn)
+
+    def _on_conn(self, *_):
+        try:
+            c, _ = self.srv.accept()
+            c.settimeout(0.5)
+            line = c.recv(256).decode('utf-8', 'replace').strip()
+            c.close()
+        except OSError:
+            return True
+        try:
+            self.ctl(line.split())
+        except Exception as e:
+            log('ctl failed:', line, e)
+        return True
+
+    def ctl(self, words):
+        if not words:
+            return
+        cmd = words[0]
+        if cmd in ('launcher', 'dash'):
+            self.toggle_overlay(cmd)
+        elif cmd == 'open' and len(words) > 1:
+            self.open_builtin(words[1], words[2] if len(words) > 2 else None)
+        elif cmd == 'volume' and len(words) > 1:
+            arg = {'up': ['set-volume', '-l', '1.0', '@DEFAULT_AUDIO_SINK@', '5%+'],
+                   'down': ['set-volume', '@DEFAULT_AUDIO_SINK@', '5%-'],
+                   'mute': ['set-mute', '@DEFAULT_AUDIO_SINK@', 'toggle']}.get(words[1])
+            if arg:
+                v = self.set_volume(*arg)
+                if v.get('available'):
+                    pct = 0 if v['muted'] else round(v['level'] * 100)
+                    self.osd('Muted' if v['muted'] else 'Volume', pct,
+                             'audio-volume-muted' if v['muted'] or not pct else 'audio-volume-high')
+        elif cmd == 'bright' and len(words) > 1:
+            step = {'up': 5, 'down': -5}.get(words[1])
+            if step:
+                self.step_bright(step)
+        elif cmd == 'updates':
+            self.check_updates()
+        elif cmd == 'reload':
+            self.quit(EXIT_RELOAD)
+        elif cmd == 'quit':
+            self.quit(0)
+
+    def quit(self, code):
+        self.exit_code = code
+        Gtk.main_quit()
+        return False
+
+    def cleanup(self):
+        try:
+            os.unlink(SOCK)
+        except OSError:
+            pass
+        if getattr(self, 'nm_proc', None):
+            self.nm_proc.force_exit()
+
+
+def main():
+    Gtk.init(sys.argv)
+    shell = Shell()
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, shell.quit, 0)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, shell.quit, 0)
+    try:
+        Gtk.main()
+    finally:
+        shell.cleanup()
+    sys.exit(shell.exit_code)
+
+
+if __name__ == '__main__':
+    main()

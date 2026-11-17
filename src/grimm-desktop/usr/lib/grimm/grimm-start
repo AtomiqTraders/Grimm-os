@@ -1,0 +1,14 @@
+#!/bin/sh
+# Started by Openbox once it is managing the screen.
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/grimm"
+mkdir -p "$LOG_DIR"
+command -v lxpolkit >/dev/null && lxpolkit >/dev/null 2>&1 &
+command -v dunst >/dev/null && dunst -config /usr/share/grimm/dunstrc >/dev/null 2>&1 &
+command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update >/dev/null 2>&1
+# blank the screen after 10 minutes idle
+command -v xset >/dev/null && xset s 600 600 dpms 600 900 1200
+# lock when the screen blanks and before the laptop sleeps (not in the live session)
+if [ ! -d /run/live/medium ] && command -v xss-lock >/dev/null; then
+  xss-lock -- dm-tool lock >/dev/null 2>&1 &
+fi
+exec /usr/lib/grimm/grimm-shell-loop

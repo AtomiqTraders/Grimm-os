@@ -1,0 +1,24 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  # Grimm OS identity (base-files keeps its copy under a diverted name)
+  for f in /usr/lib/os-release:/usr/share/grimm/os-release /etc/issue:/usr/share/grimm/issue; do
+    target=${f%%:*}; ours=${f#*:}
+    dpkg-divert --package grimm-desktop --add --rename --divert "$target.debian" "$target" >/dev/null
+    ln -sf "$ours" "$target"
+  done
+  update-alternatives --install /usr/bin/x-session-manager x-session-manager /usr/bin/grimm-session 90
+  if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme grimm || true
+  fi
+  if [ -x /usr/sbin/update-grub ] && [ -d /boot/grub ]; then update-grub || true; fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true; fi
+  # Disk scheduler, memory tuning and the live-session apt guard take effect now on a running system
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    sysctl -q --system || true
+    udevadm control --reload-rules || true
+    udevadm trigger --subsystem-match=block --action=change || true
+  fi
+fi
+exit 0

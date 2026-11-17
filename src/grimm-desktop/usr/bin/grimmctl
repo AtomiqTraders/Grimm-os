@@ -1,0 +1,28 @@
+#!/usr/bin/python3
+"""Send a command to the running Grimm shell.
+
+  grimmctl launcher | dash          toggle the launcher or dashboard
+  grimmctl open notes|calc|monitor|settings [section]
+  grimmctl volume up|down|mute      (shows a popup)
+  grimmctl bright up|down           screen brightness (shows a popup)
+  grimmctl updates                  check for updates again
+  grimmctl reload                   restart the shell (apps keep running)
+  grimmctl quit                     stop the shell
+"""
+import os
+import socket
+import sys
+
+if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
+    print(__doc__.strip())
+    sys.exit(0)
+path = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid(), 'grimm-shell.sock')
+try:
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(1)
+    s.connect(path)
+    s.sendall((' '.join(sys.argv[1:]) + '\n').encode())
+    s.close()
+except OSError as e:
+    print('grimmctl: the Grimm shell is not running (%s)' % e, file=sys.stderr)
+    sys.exit(1)

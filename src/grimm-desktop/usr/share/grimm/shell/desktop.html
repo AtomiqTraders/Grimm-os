@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" data-skin="dark">
+<head>
+<meta charset="utf-8">
+<title>Grimm OS Desktop</title>
+<link rel="stylesheet" href="common.css">
+<style>
+/* The desktop layer: top bar + dock sit in screen margins that Openbox keeps free for app windows. */
+body{background:var(--bg);display:grid;grid-template:38px 1fr / 56px 1fr;grid-template-areas:"bar bar" "dock stage";user-select:none}
+#bar{grid-area:bar;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.bb{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap}
+.bb:hover{background:var(--panel2)}
+.bb .ic{width:18px;height:18px}
+#menuBtn .ic{color:var(--accent);stroke-width:2.4}
+#title{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;padding-left:6px}
+#clock{font-variant-numeric:tabular-nums}
+#bat{font-variant-numeric:tabular-nums;font-size:13px}
+#bat.low{color:var(--bad)}
+#dock{grid-area:dock;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;background:var(--panel);border-right:1px solid var(--line);min-height:0}
+#dockApps{display:flex;flex-direction:column;align-items:center;gap:6px;overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:none}
+#dockApps::-webkit-scrollbar{display:none}
+.db{position:relative;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none;transition:background-color .12s}
+.db:hover{background:var(--panel2)}
+.db .ai,.db .ic{width:26px;height:26px}
+.db .ic{width:22px;height:22px}
+.db.on::before{content:"";position:absolute;left:-7px;top:16px;width:3px;height:8px;border-radius:2px;background:var(--muted)}
+.db.cur{background:var(--panel2)}
+.db.cur::before{background:var(--accent);height:14px;top:13px}
+#stage{grid-area:stage;position:relative;overflow:hidden;min-width:0;min-height:0}
+#wall{position:absolute;inset:0;width:100%;height:100%;display:block}
+#brand{position:absolute;left:0;right:0;top:60%;text-align:center;pointer-events:none}
+#brand b{display:block;font-weight:300;font-size:clamp(18px,2.4vw,30px);letter-spacing:.55em;padding-left:.55em}
+#brand span{display:block;margin-top:8px;font-size:10px;letter-spacing:.4em;color:var(--muted)}
+#side{position:absolute;right:20px;top:20px;width:220px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+#side .big{font-size:36px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
+#side .date{color:var(--muted);margin-top:6px}
+#side blockquote{margin:14px 0 4px;padding:12px 0;border-block:1px solid var(--line);font-style:italic}
+#side cite{display:block;text-align:right;color:var(--muted);font-size:12px;margin-top:6px;font-style:normal}
+.stat{margin-top:10px}
+.stat div{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted)}
+.stat .meter{margin-top:6px}
+body.perf .spark,body.perf #wall{display:none}
+/* Performance Mode: a pre-rendered image instead of the live SVG wallpaper */
+body.perf #stage{background:#08070d url(wall-dark.jpg) center/cover no-repeat}
+:root[data-skin="cyber"] body.perf #stage{background-image:url(wall-cyber.jpg)}
+:root[data-skin="light"] body.perf #stage{background-image:url(wall-light.jpg)}
+</style>
+</head>
+<body>
+<header id="bar">
+  <button id="menuBtn" class="bb" aria-label="Open app launcher"><svg class="ic" aria-hidden="true"><use href="#i-g"/></svg><b>Grimm OS</b></button>
+  <span id="title"></span>
+  <span class="sp"></span>
+  <button id="perfChip" class="chip" hidden title="Turn Performance Mode off">Performance Mode</button>
+  <button id="netBtn" class="bb" aria-label="Network"></button>
+  <button id="volBtn" class="bb" aria-label="Volume"></button>
+  <span id="bat" class="bb" hidden></span>
+  <button id="clockBtn" class="bb" aria-label="Calendar and quick settings"><time id="clock"></time></button>
+</header>
+
+<nav id="dock" aria-label="Dock">
+  <div id="dockApps"></div>
+  <span class="sp"></span>
+  <button id="gridBtn" class="db" aria-label="All apps" title="All apps"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></button>
+  <button id="powerBtn" class="db" aria-label="Power" title="Power"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg></button>
+</nav>
+
+<main id="stage">
+  <svg id="wall" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>
+      <radialGradient id="glow"><stop offset=".5" style="stop-color:var(--ring);stop-opacity:.3"/><stop offset="1" style="stop-color:var(--ring);stop-opacity:0"/></radialGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#sky)"/>
+    <circle cx="790" cy="300" r="290" fill="url(#glow)"/>
+    <circle cx="790" cy="300" r="150" style="fill:var(--disc);stroke:var(--ring)" stroke-width="5"/>
+    <g style="fill:var(--cloud)" opacity=".35">
+      <ellipse cx="260" cy="430" rx="300" ry="46"/><ellipse cx="1320" cy="380" rx="340" ry="52"/><ellipse cx="1050" cy="610" rx="420" ry="40"/><ellipse cx="420" cy="650" rx="380" ry="36"/>
+    </g>
+    <g id="mtn">
+      <polygon style="fill:var(--ridge)" points="0,620 180,540 340,600 520,470 700,560 900,430 1100,560 1300,480 1480,570 1600,520 1600,900 0,900"/>
+      <polygon style="fill:var(--mtn)" points="300,900 560,640 660,560 730,440 810,350 880,450 960,520 1060,640 1250,780 1420,900"/>
+      <g style="fill:var(--snow)">
+        <polygon points="810,350 778,424 800,410 790,474 830,430 852,484 860,430 880,450"/>
+        <polygon opacity=".55" points="730,440 700,524 742,490 722,566 772,500"/>
+        <polygon opacity=".4" points="960,520 950,580 990,560 1010,620 1040,618"/>
+      </g>
+      <polygon style="fill:var(--disc)" points="880,900 1010,760 1080,702 1132,690 1180,740 1270,800 1400,900"/>
+      <path style="fill:var(--disc)" d="M1108,694 L1116,652 Q1122,636 1128,652 L1138,694 Z"/><circle style="fill:var(--disc)" cx="1122" cy="638" r="7"/>
+    </g>
+    <g id="city" hidden></g>
+  </svg>
+  <div id="brand"><b>GRIMM OS</b><span>DREAM · FOCUS · EXECUTE</span></div>
+  <aside id="side" aria-label="Clock and system">
+    <div class="big" id="sideTime"></div>
+    <div class="date" id="sideDate"></div>
+    <blockquote><span id="quote"></span><cite>Grimm</cite></blockquote>
+    <div class="stat"><div><span>CPU</span><b id="stCpu">…</b></div><svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline id="spCpu"/></svg></div>
+    <div class="stat"><div><span>RAM</span><b id="stRam">…</b></div><svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline id="spRam"/></svg></div>
+    <div class="stat"><div><span>Disk</span><b id="stDisk">…</b></div><div class="meter"><i id="mDisk"></i></div></div>
+  </aside>
+</main>
+
+<script src="common.js"></script>
+<script>
+"use strict";
+/* ---------- wallpaper: city skyline is only built when Cyberpunk is first used ---------- */
+let cityBuilt = false;
+function wallFor(skin) {
+  if (skin === 'cyber' && !cityBuilt) {
+    cityBuilt = true; const g = $('#city'); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const B = [[0,560,90],[90,480,70],[160,600,110],[270,420,80],[350,540,100],[450,360,60],[510,500,120],[630,440,70],[700,580,90],[790,330,70],[860,520,110],[970,400,80],[1050,560,100],[1150,460,70],[1220,340,90],[1310,540,110],[1420,470,80],[1500,580,100]];
+    const add = (x, y, w, ht, fill, op) => { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', ht); r.style.fill = fill; if (op) r.setAttribute('opacity', op); g.append(r); };
+    B.forEach(([x, y, w], i) => { add(x, y, w - 4, 900 - y, i % 2 ? 'var(--mtn)' : 'var(--ridge)');
+      for (let n = 0; n < 4; n++) add(x + 8 + Math.floor(rnd() * (w - 28)), y + 16 + Math.floor(rnd() * 220), 8, 5, n % 2 ? 'var(--snow)' : 'var(--ring)', .8); });
+  }
+  $('#city').toggleAttribute('hidden', skin !== 'cyber'); $('#mtn').style.display = skin === 'cyber' ? 'none' : '';
+}
+
+/* ---------- clock: one timer per minute ---------- */
+function tick() {
+  const d = new Date();
+  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  $('#clock').textContent = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + '  ' + t;
+  $('#sideTime').textContent = t;
+  $('#sideDate').textContent = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+}
+
+/* ---------- system stats: 5 s, or 15 s in Performance Mode ---------- */
+const cpuH = [], ramH = []; let statT = 0, covered = false;
+function drawStats(s) {
+  const ramPct = s.mem.total ? (s.mem.used / s.mem.total * 100) : 0;
+  $('#stCpu').textContent = Math.round(s.cpu) + '%';
+  $('#stRam').textContent = fmtBytes(s.mem.used) + ' / ' + fmtBytes(s.mem.total);
+  $('#stDisk').textContent = Math.round(s.disk.pct) + '%';
+  setMeter($('#mDisk'), s.disk.pct);
+  cpuH.push(s.cpu); ramH.push(ramPct); if (cpuH.length > 30) { cpuH.shift(); ramH.shift(); }
+  if (!G.S.perfNow) { $('#spCpu').setAttribute('points', sparkPoints(cpuH, 100)); $('#spRam').setAttribute('points', sparkPoints(ramH, 100)); }
+}
+function poll() {
+  clearTimeout(statT);
+  if (covered) return;  // a maximized window hides the widget: no point reading stats
+  G.call('stats').then(drawStats).catch(() => {}).finally(() => { statT = setTimeout(poll, G.S.perfNow ? 15000 : 5000); });
+}
+
+/* ---------- dock ---------- */
+function renderDock(items) {
+  $('#dockApps').replaceChildren(...items.map(it => {
+    const label = it.name + (it.running > 1 ? ' (' + it.running + ' windows)' : it.running ? ' (open)' : '');
+    return h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : ''), title: label, 'aria-label': label,
+      onclick: () => G.call('dock.click', { key: it.key }) }, appImg(it));
+  }));
+}
+
+/* ---------- status icons ---------- */
+function renderNet(n) {
+  const b = $('#netBtn');
+  if (!n || !n.available) { b.hidden = true; return; }
+  b.hidden = false;
+  let ic, label;
+  if (n.state === 'wifi') { ic = wifiIcon(n.signal >= 70 ? 3 : n.signal >= 40 ? 2 : 1); label = 'Wi-Fi: ' + n.name + ' (' + n.signal + '%)'; }
+  else if (n.state === 'wired') { ic = icon('wired'); label = 'Wired: ' + n.name; }
+  else { ic = icon('wifi0'); label = n.wifiOn ? 'Not connected' : 'Wi-Fi is off'; }
+  b.replaceChildren(ic); b.title = label; b.setAttribute('aria-label', label);
+}
+function renderVol(v) {
+  const b = $('#volBtn');
+  if (!v || !v.available) { b.hidden = true; return; }
+  b.hidden = false;
+  const pct = Math.round(v.level * 100);
+  b.replaceChildren(icon(v.muted || pct === 0 ? 'mute' : pct < 50 ? 'volLow' : 'vol'));
+  b.title = v.muted ? 'Muted' : 'Volume ' + pct + '%'; b.setAttribute('aria-label', b.title);
+}
+function renderBat(bt) {
+  const el = $('#bat');
+  if (!bt || bt.level == null) { el.hidden = true; return; }
+  el.hidden = false; el.classList.toggle('low', bt.level <= 15 && !bt.charging);
+  el.replaceChildren(icon(bt.charging ? 'bolt' : 'bat'), bt.level + '%');
+  el.title = 'Battery ' + bt.level + '%' + (bt.charging ? ', charging' : '');
+}
+
+function look(s) {
+  applyLook(s); wallFor(s.skinNow);
+  $('#perfChip').hidden = !s.perfNow;
+  $('#quote').textContent = '“' + (s.quote || 'Better things are coming.') + '”';
+  if (s.perfNow) { $('#spCpu').setAttribute('points', ''); $('#spRam').setAttribute('points', ''); }
+}
+
+const panel = name => G.call('overlay', { panel: name });
+$('#menuBtn').onclick = () => panel('launcher');
+$('#gridBtn').onclick = () => panel('launcher');
+$('#clockBtn').onclick = () => panel('dash');
+$('#netBtn').onclick = () => panel('dash');
+$('#volBtn').onclick = () => panel('dash');
+$('#powerBtn').onclick = () => panel('dash');
+$('#perfChip').onclick = () => G.call('settings.set', { k: 'perf', v: false });
+
+G.on('settings', look);
+G.on('dock', renderDock);
+G.on('title', t => { $('#title').textContent = t || ''; });
+G.on('net', renderNet);
+G.on('volume', renderVol);
+G.on('battery', renderBat);
+G.on('covered', c => { covered = !!c; if (!covered) poll(); else clearTimeout(statT); });
+
+G.call('hello').then(st => {
+  G.S = st.settings; look(st.settings);
+  renderDock(st.dock); renderNet(st.net); renderVol(st.volume); renderBat(st.battery);
+  $('#title').textContent = st.title || '';
+  covered = !!st.covered;
+  tick(); poll();
+}).catch(e => { $('#title').textContent = e.message; tick(); });
+</script>
+</body>
+</html>

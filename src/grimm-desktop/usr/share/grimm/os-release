@@ -1,0 +1,9 @@
+PRETTY_NAME="Grimm OS 0.1 (Eclipse)"
+NAME="Grimm OS"
+VERSION_ID="0.1"
+VERSION="0.1 (Eclipse)"
+VERSION_CODENAME=eclipse
+ID=grimm
+ID_LIKE=debian
+DEBIAN_CODENAME=trixie
+LOGO=grimm-os

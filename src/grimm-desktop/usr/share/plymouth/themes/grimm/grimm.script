@@ -1,0 +1,54 @@
+# Grimm OS boot splash: logo, name and three pulsing dots. No full-screen redraws.
+Window.SetBackgroundTopColor(0.031, 0.027, 0.051);
+Window.SetBackgroundBottomColor(0.031, 0.027, 0.051);
+
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetPosition(cx - logo.image.GetWidth() / 2, cy - logo.image.GetHeight() / 2 - 40, 1);
+
+name.image = Image.Text("G R I M M   O S", 0.92, 0.91, 0.95, 1, "Sans 13");
+name.sprite = Sprite(name.image);
+name.sprite.SetPosition(cx - name.image.GetWidth() / 2, cy + logo.image.GetHeight() / 2 - 10, 1);
+
+dot_image = Image("dot.png");
+for (i = 0; i < 3; i++) {
+  dots[i] = Sprite(dot_image);
+  dots[i].SetPosition(cx - 26 + i * 22, cy + logo.image.GetHeight() / 2 + 34, 1);
+  dots[i].SetOpacity(0.25);
+}
+
+frame = 0;
+fun refresh_callback() {
+  frame++;
+  for (i = 0; i < 3; i++) {
+    a = Math.Sin(frame / 12 - i * 0.9);
+    if (a < 0) a = 0;
+    dots[i].SetOpacity(0.25 + 0.75 * a);
+  }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Disk password prompt (encrypted installs)
+fun display_password_callback(prompt, bullets) {
+  global.prompt_sprite = Sprite(Image.Text(prompt, 0.92, 0.91, 0.95, 1, "Sans 11"));
+  global.prompt_sprite.SetPosition(cx - global.prompt_sprite.GetImage().GetWidth() / 2, cy + 130, 2);
+  stars = "";
+  for (i = 0; i < bullets; i++) stars = stars + "*";
+  if (bullets == 0) stars = " ";
+  global.bullet_sprite = Sprite(Image.Text(stars, 0.56, 0.44, 0.97, 1, "Sans 14"));
+  global.bullet_sprite.SetPosition(cx - global.bullet_sprite.GetImage().GetWidth() / 2, cy + 156, 2);
+}
+fun display_normal_callback() {
+  global.prompt_sprite = NULL;
+  global.bullet_sprite = NULL;
+}
+fun message_callback(text) {
+  global.msg_sprite = Sprite(Image.Text(text, 0.57, 0.55, 0.66, 1, "Sans 10"));
+  global.msg_sprite.SetPosition(cx - global.msg_sprite.GetImage().GetWidth() / 2, Window.GetY() + Window.GetHeight() - 40, 2);
+}
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetMessageFunction(message_callback);

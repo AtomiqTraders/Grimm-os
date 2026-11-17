@@ -1,0 +1,25 @@
+#!/bin/sh
+# Keeps the Grimm shell running. Exit 75 = reload, 0 = stop. If it crashes 5 times
+# within a minute, open a terminal with the log instead of looping forever.
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/grimm"
+LOG="$LOG_DIR/shell.log"
+mkdir -p "$LOG_DIR"
+crashes=0
+window_start=$(date +%s)
+while :; do
+  [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1000000 ] && mv -f "$LOG" "$LOG.old"
+  echo "--- $(date) start" >> "$LOG"
+  /usr/bin/python3 /usr/lib/grimm/grimm-shell.py >> "$LOG" 2>&1
+  code=$?
+  echo "--- $(date) exit $code" >> "$LOG"
+  [ "$code" -eq 0 ] && exit 0
+  [ "$code" -eq 75 ] && continue
+  now=$(date +%s)
+  if [ $((now - window_start)) -gt 60 ]; then crashes=0; window_start=$now; fi
+  crashes=$((crashes + 1))
+  if [ "$crashes" -ge 5 ]; then
+    x-terminal-emulator -e "sh -c 'echo The Grimm shell keeps crashing. Last lines of $LOG:; echo; tail -n 30 $LOG; echo; echo Run grimm-shell-loop or log out to try again.; exec bash'" &
+    exit 1
+  fi
+  sleep 1
+done

@@ -1,0 +1,51 @@
+# Grimm OS: notes for Claude
+
+Sanskar's own Linux OS. It uses the Linux kernel and Debian 13 ("trixie") packages, so apt works, with a fully custom Grimm desktop and branding on top. The target is old low-spec laptops (4 GB RAM, dual-core, integrated graphics). **Performance comes before decorative effects.**
+
+## How it fits together
+- `src/grimm-desktop/` is the tree for the `grimm-desktop` .deb. Its paths mirror where the files install on the system.
+  - `usr/lib/grimm/grimm-shell.py` is the shell host, written in Python with GTK3 and WebKitGTK 4.1. It runs these WebKit views, all sharing one web process:
+    - the desktop window (bar, dock, widgets)
+    - the overlay window (launcher and dashboard)
+    - the built-in app windows
+  - The host also bridges the views to the system:
+    - X11 window list via python-xlib, event driven
+    - .desktop app scanning
+    - stats from /proc, plus battery health from /sys
+    - Wi-Fi via nmcli
+    - Bluetooth via bluetoothctl
+    - volume via wpctl, brightness via brightnessctl, both with a dunst popup on key presses
+    - power via systemctl and dm-tool; power modes via powerprofilesctl
+    - night light via one-shot `redshift -O` (no daemon), checked by the 60 s timer
+    - updates via `apt list --upgradable` every 6 h; installs run `grimm-update` in a terminal
+    - notification history via `dunstctl history`
+    - a `grimmctl` unix socket
+  - `usr/share/grimm/shell/` holds the UI pages:
+    - `desktop.html`, `overlay.html` and `app.html` (`?app=notes|calc|monitor|settings`)
+    - shared `common.css` and `common.js`
+    - The JS calls the host with `G.call(cmd, args)` and receives pushes through `G.on(event, fn)`.
+  - Session flow: `grimm-session` → Openbox (`usr/share/grimm/openbox/rc.xml`) → `grimm-start` → `grimm-shell-loop`. The loop restarts the shell after a crash; exit code 75 means reload.
+  - Openbox `<margins>` keep app windows off the 38 px bar and 56 px dock. Change them together with the CSS.
+- `live/` is the live-build config for the ISO: the package list, a chroot hook, and auto scripts.
+- `build.sh` runs `make-deb.sh` and then live-build inside a `debian:trixie` Docker container.
+
+- A visible maximized or fullscreen window sends `covered`, and the desktop widget stops polling until it goes away.
+- System tuning lives in the .deb: `/usr/lib/sysctl.d/90-grimm.conf`, `/usr/lib/udev/rules.d/60-grimm-iosched.rules` (BFQ on HDDs), the Firefox policies in `/etc/firefox-esr/policies/`, and the touchpad config in `/etc/X11/xorg.conf.d/`.
+
+## Rules
+- No blur, backdrop filters or always-running animation loops. Keep idle polling minimal and event driven where possible.
+- Performance Mode (`perfNow`) must keep working: no transitions or shadows, a JPEG wallpaper, and 15 s stat polling.
+- Every new setting goes through `SETTING_KEYS` in grimm-shell.py and is broadcast as the `settings` event.
+- The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
+- Run scripts with `bash script.sh`, because executable bits can get lost when files are copied.
+
+## Status (0.2)
+- Tested in an Xvfb plus Openbox session: shell, dock, launcher, dashboard, built-in apps, themes, boot splash, and the .deb install/remove scripts.
+- 0.2 additions were checked in Xvfb against real bluetoothctl, powerprofilesctl and apt. Night light, xss-lock, maim, tap-to-click, BFQ and the Firefox policies still need a real session.
+- Not tested yet:
+  - the ISO build
+  - Calamares branding
+  - LightDM look
+  - real NetworkManager and PipeWire
+  - real hardware
+- Sanskar's laptop is a Dell Inspiron 15 3567 (Core i3, 2016).

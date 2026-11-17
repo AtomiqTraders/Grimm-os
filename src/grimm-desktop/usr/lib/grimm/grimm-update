@@ -1,0 +1,12 @@
+#!/bin/bash
+# Installs all available updates in a terminal window (started from Grimm Settings → Updates).
+echo "Updating Grimm OS. You will be asked for your password."
+echo
+if sudo sh -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y full-upgrade'; then
+  echo; echo "Everything is up to date."
+else
+  echo; echo "The update did not finish. The messages above say why."
+fi
+grimmctl updates >/dev/null 2>&1
+echo
+read -rp "Press Enter to close this window. " _ || true

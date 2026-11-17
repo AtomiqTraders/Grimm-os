@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  for target in /usr/lib/os-release /etc/issue; do
+    if [ -L "$target" ]; then rm -f "$target"; fi
+    dpkg-divert --package grimm-desktop --remove --rename --divert "$target.debian" "$target" >/dev/null || true
+  done
+fi
+exit 0

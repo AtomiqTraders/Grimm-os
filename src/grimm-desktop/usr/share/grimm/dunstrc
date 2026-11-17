@@ -1,0 +1,35 @@
+[global]
+    monitor = 0
+    follow = none
+    width = 340
+    height = 140
+    origin = top-right
+    offset = 12x50
+    notification_limit = 4
+    frame_width = 1
+    frame_color = "#2c2840"
+    separator_color = frame
+    corner_radius = 10
+    padding = 12
+    horizontal_padding = 14
+    font = Inter 10
+    format = "<b>%s</b>\n%b"
+    icon_position = left
+    max_icon_size = 40
+    background = "#13111b"
+    foreground = "#ebe9f3"
+    mouse_left_click = do_action, close_current
+    highlight = "#8f6ff7"
+    progress_bar_height = 6
+    progress_bar_frame_width = 0
+[urgency_low]
+    timeout = 5
+[urgency_normal]
+    timeout = 8
+[urgency_critical]
+    frame_color = "#8f6ff7"
+    timeout = 0
+[grimm-osd]
+    appname = "Grimm OSD"
+    history_ignore = yes
+    timeout = 1.2

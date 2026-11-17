@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+  <menu id="root-menu" label="Grimm OS">
+    <item label="Launcher"><action name="Execute"><command>grimmctl launcher</command></action></item>
+    <item label="Terminal"><action name="Execute"><command>x-terminal-emulator</command></action></item>
+    <item label="Restart shell"><action name="Execute"><command>grimmctl reload</command></action></item>
+  </menu>
+</openbox_menu>

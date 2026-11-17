@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Grimm OS
+Description=Grimm OS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/grimm
+ScriptFile=/usr/share/plymouth/themes/grimm/grimm.script

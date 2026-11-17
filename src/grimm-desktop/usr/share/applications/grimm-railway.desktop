@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Railway
+Comment=Deploy dashboard in your browser
+Exec=xdg-open https://railway.com/dashboard
+Icon=grimm-railway
+Categories=Network;Development;
+Keywords=deploy;hosting;bots;

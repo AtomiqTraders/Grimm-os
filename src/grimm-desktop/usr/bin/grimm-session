@@ -1,0 +1,8 @@
+#!/bin/sh
+# Grimm OS session: Openbox manages windows, the Grimm shell draws the desktop.
+export XDG_CURRENT_DESKTOP=Grimm
+export XDG_SESSION_DESKTOP=grimm
+export DESKTOP_SESSION=grimm
+export GTK_OVERLAY_SCROLLING=0
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/grimm"
+exec openbox --config-file /usr/share/grimm/openbox/rc.xml --startup /usr/lib/grimm/grimm-start

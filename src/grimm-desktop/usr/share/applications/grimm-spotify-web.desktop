@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Spotify (web)
+Comment=Music in your browser: much lighter than the desktop app
+Exec=xdg-open https://open.spotify.com/
+Icon=spotify
+Categories=AudioVideo;Audio;
+Keywords=music;songs;podcasts;

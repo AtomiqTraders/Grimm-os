@@ -1,0 +1,111 @@
+# Grimm OS package list. Recommends are off, so everything needed is listed here.
+
+# live session + installer
+live-boot
+live-config
+live-config-systemd
+calamares
+calamares-settings-debian
+
+# hardware support (Wi-Fi, sound, graphics firmware, CPU microcode)
+firmware-linux-free
+firmware-misc-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-libertas
+firmware-intel-sound
+firmware-sof-signed
+intel-microcode
+amd64-microcode
+
+# base system
+sudo
+locales
+console-setup
+keyboard-configuration
+bash-completion
+less
+nano
+ca-certificates
+curl
+wget
+gnupg
+dbus-user-session
+polkitd
+pkexec
+systemd-timesyncd
+usbutils
+pciutils
+
+# low-RAM helpers: compressed swap in RAM, kill a runaway app before the system freezes
+zram-tools
+earlyoom
+
+# laptop power + heat: power modes (Saver / Balanced / Performance), Intel thermal control
+power-profiles-daemon
+thermald
+
+# video decoding on the graphics chip (Intel new + old, AMD), so video doesn't max out the CPU
+intel-media-va-driver
+i965-va-driver
+mesa-va-drivers
+
+# security updates install by themselves
+unattended-upgrades
+
+# display + login
+xserver-xorg
+xserver-xorg-input-libinput
+x11-xserver-utils
+x11-utils
+lightdm
+lightdm-gtk-greeter
+plymouth
+plymouth-label
+
+# network
+network-manager
+wpasupplicant
+iw
+wireless-regdb
+
+# sound
+pipewire-audio
+alsa-utils
+
+# Bluetooth (+ Bluetooth headphones through PipeWire)
+bluez
+libspa-0.2-bluetooth
+rfkill
+
+# Grimm desktop (local package from config/packages.chroot) and what it uses
+grimm-desktop
+openbox
+fonts-inter
+fonts-dejavu-core
+fonts-noto-color-emoji
+papirus-icon-theme
+adwaita-icon-theme
+dunst
+libnotify-bin
+lxpolkit
+brightnessctl
+xdg-utils
+xdg-user-dirs
+xss-lock
+maim
+xclip
+redshift
+
+# apps
+pcmanfm
+gvfs
+gvfs-backends
+udisks2
+xfce4-terminal
+firefox-esr
+webext-ublock-origin-firefox
+mousepad
+mpv

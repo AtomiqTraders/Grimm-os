@@ -1,0 +1,28 @@
+#!/bin/sh
+# Runs inside the new system while the ISO is built.
+set -e
+echo "Grimm OS: configuring the system"
+
+# Boot splash
+plymouth-set-default-theme grimm
+update-initramfs -u -k all
+
+# Installer: Grimm branding and the Grimm session; hide Debian's installer entry
+if [ -f /etc/calamares/settings.conf ]; then
+  sed -i 's/^branding:.*/branding: grimm/' /etc/calamares/settings.conf
+fi
+dm=/etc/calamares/modules/displaymanager.conf
+if [ -f "$dm" ] && ! grep -q '^defaultDesktopEnvironment' "$dm"; then
+  printf '\ndefaultDesktopEnvironment:\n    executable: "grimm-session"\n    desktopFile: "grimm"\n' >> "$dm"
+fi
+for f in /usr/share/applications/install-debian.desktop /usr/share/applications/calamares.desktop; do
+  if [ -f "$f" ] && ! grep -q '^NoDisplay=true' "$f"; then sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$f"; fi
+done
+
+# Compressed swap in RAM: half of memory, zstd
+if [ -f /etc/default/zramswap ]; then
+  sed -i 's/^#\?ALGO=.*/ALGO=zstd/; s/^#\?PERCENT=.*/PERCENT=50/' /etc/default/zramswap
+fi
+
+echo grimm-os > /etc/hostname
+systemctl set-default graphical.target

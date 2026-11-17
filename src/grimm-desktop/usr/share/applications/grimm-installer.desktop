@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Grimm OS
+Comment=Install Grimm OS on this computer
+Exec=sh -c 'if command -v install-debian >/dev/null; then exec install-debian; else exec pkexec calamares; fi'
+Icon=grimm-installer
+Categories=System;
