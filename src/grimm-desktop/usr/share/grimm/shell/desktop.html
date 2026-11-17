@@ -59,6 +59,8 @@ body.perf #stage.art{background-image:url(wall-dark.jpg)}
 :root[data-skin="neon"] body.perf #stage.art{background-image:url(wall-cyber.jpg)}
 :root[data-skin="lake"] body.perf #stage.art,:root[data-skin="mist"] body.perf #stage.art{background-image:url(wall-light.jpg)}
 #hello{color:var(--muted);font-size:13px;margin-bottom:6px}
+#side blockquote.first{border-top:0;margin-top:0;padding-top:0}
+#side blockquote.last{border-bottom:0;padding-bottom:0;margin-bottom:0}
 #side{border-top:3px solid var(--accent);background:color-mix(in srgb,var(--panel) 84%,transparent);border-color:color-mix(in srgb,var(--line) 70%,transparent)}
 #side .big{font-size:46px;font-weight:200;letter-spacing:-.02em}
 body.perf #side{background:var(--panel)}
@@ -110,13 +112,13 @@ body.perf #side{background:var(--panel)}
   </svg>
   <div id="brand"><b>GRIMM OS</b></div>
   <aside id="side" aria-label="Clock and system">
-    <div id="hello"></div>
-    <div class="big" id="sideTime"></div>
-    <div class="date" id="sideDate"></div>
-    <blockquote><span id="quote"></span><cite>Grimm</cite></blockquote>
-    <div class="stat"><div><span>CPU</span><b id="stCpu">…</b></div><svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline id="spCpu"/></svg></div>
-    <div class="stat"><div><span>RAM</span><b id="stRam">…</b></div><svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline id="spRam"/></svg></div>
-    <div class="stat"><div><span>Disk</span><b id="stDisk">…</b></div><div class="meter"><i id="mDisk"></i></div></div>
+    <div id="hello" data-w="hello"></div>
+    <div class="big" id="sideTime" data-w="clock"></div>
+    <div class="date" id="sideDate" data-w="date"></div>
+    <blockquote data-w="quote"><span id="quote"></span><cite>Grimm</cite></blockquote>
+    <div class="stat" data-w="cpu"><div><span>CPU</span><b id="stCpu">…</b></div><svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline id="spCpu"/></svg></div>
+    <div class="stat" data-w="ram"><div><span>RAM</span><b id="stRam">…</b></div><svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline id="spRam"/></svg></div>
+    <div class="stat" data-w="disk"><div><span>Disk</span><b id="stDisk">…</b></div><div class="meter"><i id="mDisk"></i></div></div>
   </aside>
 </main>
 
@@ -166,9 +168,12 @@ function drawStats(s) {
   cpuH.push(s.cpu); ramH.push(ramPct); if (cpuH.length > 30) { cpuH.shift(); ramH.shift(); }
   if (!G.S.perfNow) { $('#spCpu').setAttribute('points', sparkPoints(cpuH, 100)); $('#spRam').setAttribute('points', sparkPoints(ramH, 100)); }
 }
+/* Which parts of the widget are on (Settings → Appearance). With no stats showing, nothing is polled at all. */
+const widgetParts = () => (G.S && typeof G.S.widget === 'string' ? G.S.widget : 'hello,clock,date,quote,cpu,ram,disk').split(',').filter(Boolean);
+const wantStats = () => widgetParts().some(p => p === 'cpu' || p === 'ram' || p === 'disk');
 function poll() {
   clearTimeout(statT);
-  if (covered) return;  // a maximized window hides the widget: no point reading stats
+  if (covered || !wantStats()) return;  // hidden by a maximized window, or no stats shown: no point reading them
   G.call('stats').then(drawStats).catch(() => {}).finally(() => { statT = setTimeout(poll, G.S.perfNow ? 15000 : 5000); });
 }
 
@@ -216,6 +221,12 @@ function look(s) {
   $('#dndBtn').hidden = !s.dnd;
   $('#quote').textContent = '“' + (s.quote || 'Better things are coming.') + '”';
   if (s.perfNow) { $('#spCpu').setAttribute('points', ''); $('#spRam').setAttribute('points', ''); }
+  const on = new Set(widgetParts());
+  document.querySelectorAll('#side [data-w]').forEach(el => { el.hidden = !on.has(el.dataset.w); });
+  $('#side').hidden = !on.size;
+  $('#side blockquote').classList.toggle('last', !['cpu', 'ram', 'disk'].some(p => on.has(p)));
+  $('#side blockquote').classList.toggle('first', !['hello', 'clock', 'date'].some(p => on.has(p)));
+  if (wantStats() && !statT) poll(); else if (!wantStats()) { clearTimeout(statT); statT = 0; }
 }
 
 const panel = name => G.call('overlay', { panel: name });
@@ -233,7 +244,7 @@ G.on('title', t => { $('#title').textContent = t || ''; });
 G.on('net', renderNet);
 G.on('volume', renderVol);
 G.on('battery', renderBat);
-G.on('covered', c => { covered = !!c; if (!covered) poll(); else clearTimeout(statT); });
+G.on('covered', c => { covered = !!c; if (!covered) poll(); else { clearTimeout(statT); statT = 0; } });
 
 G.call('hello').then(st => {
   G.S = st.settings; userName = (st.user || '').split(' ')[0]; look(st.settings);

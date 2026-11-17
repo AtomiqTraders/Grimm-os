@@ -60,6 +60,10 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .wcard .art{background:radial-gradient(circle at 50% 46%,var(--disc) 0 15%,var(--ring) 16% 18%,transparent 19%),linear-gradient(var(--sky1),var(--sky2))}
 .wcard .pick{display:grid;place-items:center;background:var(--panel)}
 .wcard span{display:block;padding:4px}
+.wparts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.wpart{color:var(--muted);border-color:var(--line);padding:4px 12px;font-size:13px}
+.wpart[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.wpart:disabled{opacity:.45}
 pre.code{font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow:auto;margin:6px 0 10px;user-select:text}
 ol.how{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -254,12 +258,23 @@ function settings(host) {
           set('wall', id);
         } }, pv, h('span', { text: n })); b.pv = pv; return b; });
       const auto = swRow('Auto theme', 'Lake by day (07:00 to 18:00), your dark theme at night', () => G.S.auto, v => set('auto', v));
+      const PARTS = [['hello', 'Greeting'], ['clock', 'Clock'], ['date', 'Date'], ['quote', 'Quote'], ['cpu', 'CPU'], ['ram', 'RAM'], ['disk', 'Disk']];
+      const parts = () => (typeof G.S.widget === 'string' ? G.S.widget : PARTS.map(p => p[0]).join(',')).split(',').filter(Boolean);
+      let lastParts = parts().length ? parts() : PARTS.map(p => p[0]);
+      const wShow = swRow('Show the widget', 'The clock and system panel on the right of the desktop', () => parts().length > 0,
+        v => set('widget', v ? lastParts.join(',') : ''));
+      const wBtns = PARTS.map(([id, n]) => h('button', { class: 'chip wpart', 'data-id': id, onclick: () => {
+        const cur = new Set(parts()); cur.has(id) ? cur.delete(id) : cur.add(id);
+        set('widget', PARTS.map(p => p[0]).filter(p => cur.has(p)).join(','));
+      } }, n));
       const quote = h('input', { id: 'quote', class: 'field', style: 'flex:1', maxlength: '80', 'aria-label': 'Desktop quote' }); quote.value = G.S.quote || '';
       const qform = h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); set('quote', quote.value.trim() || 'Better things are coming.'); } }, quote, h('button', { class: 'btn', type: 'submit', text: 'Save' }));
       main.append(h('h2', { text: 'Theme' }), h('div', { class: 'tgrid' }, cards), h('div', null, auto),
         h('h2', { text: 'Accent colour' }), h('div', { class: 'accs' }, accBtns),
         h('h2', { text: 'Wallpaper' }), h('div', { class: 'wgrid' }, wcards), wmsg,
         h('p', { class: 'note', style: 'margin-top:6px', text: 'Photos by NASA and others, all public domain or CC0. Click Your picture again to change it.' }),
+        h('h2', { text: 'Home screen widget' }), wShow, h('div', { class: 'wparts' }, wBtns),
+        h('p', { class: 'note', style: 'margin-top:8px', text: 'With CPU, RAM and Disk all off, the widget stops reading system stats, so the desktop uses even less power.' }),
         h('h2', { text: 'Desktop quote' }), qform);
       const sync = () => {
         cards.forEach(c => c.setAttribute('aria-pressed', String(G.S.skin === c.dataset.id)));
@@ -268,7 +283,9 @@ function settings(host) {
           if (c.dataset.id === 'theme') c.pv.src = '../walls/' + G.S.skinNow + '-thumb.jpg';
           else if (c.pv.tagName === 'IMG') c.pv.src = '../walls/' + c.dataset.id + '-thumb.jpg';
           else if (c.dataset.id === 'custom' && G.S.wallUri) c.pv.replaceWith(c.pv = h('img', { alt: '', src: G.S.wallUri })); });
-        auto.sync();
+        auto.sync(); wShow.sync();
+        const on = new Set(parts()); if (on.size) lastParts = [...on];
+        wBtns.forEach(b => { b.setAttribute('aria-pressed', String(on.has(b.dataset.id))); b.disabled = !on.size; });
       };
       syncs.push(sync); sync();
     },

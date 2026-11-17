@@ -81,7 +81,8 @@ OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # names befor
 ACCENTS = ('', '#8f6ff7', '#4c8dff', '#2ec4b6', '#3ddc97', '#ff9d3d', '#ff5d73', '#ff4fa3')  # '' = the theme's own
 WALLS = ('theme', 'art', 'custom') + tuple(SKINS)  # theme = the photo that belongs to the current theme
 SETTING_KEYS = {'skin': str, 'auto': bool, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
-                'accent': str, 'wall': str}
+                'accent': str, 'wall': str, 'widget': str}
+WIDGET_PARTS = ('hello', 'clock', 'date', 'quote', 'cpu', 'ram', 'disk')  # the desktop widget; '' hides it
 SETTING_CHOICES = {'skin': tuple(SKINS), 'night': ('off', 'on', 'auto'), 'accent': ACCENTS, 'wall': WALLS}
 NIGHT_K = 4200  # night light colour temperature
 BAT_ALERTS = ((3, 'critical', 'Battery at {}%', 'Grimm OS will sleep in 30 seconds unless you plug in.'),
@@ -302,7 +303,8 @@ class Shell:
     def load_settings(self):
         s = load_json('settings.json', {})
         d = {'skin': 'eclipse', 'auto': False, 'perf': None, 'calm': False, 'quote': 'Better things are coming.',
-             'night': 'off', 'dnd': False, 'accent': '', 'wall': 'theme', 'pinned': list(DEFAULT_PINNED)}
+             'night': 'off', 'dnd': False, 'accent': '', 'wall': 'theme', 'widget': ','.join(WIDGET_PARTS),
+             'pinned': list(DEFAULT_PINNED)}
         d.update({k: v for k, v in s.items() if k in d})
         d['skin'] = OLD_SKINS.get(d['skin'], d['skin'])
         for k, ok in SETTING_CHOICES.items():
@@ -932,6 +934,8 @@ class Shell:
             raise ValueError('Bad setting')
         if k in SETTING_CHOICES and v not in SETTING_CHOICES[k]:
             raise ValueError('Bad value for ' + k)
+        if k == 'widget':  # keep the parts in their fixed order, drop anything unknown
+            v = ','.join(p for p in WIDGET_PARTS if p in v.split(','))
         self.s[k] = v[:80] if isinstance(v, str) else v
         if k == 'skin':
             for view in self.views.values():
