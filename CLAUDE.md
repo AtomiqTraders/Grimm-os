@@ -58,7 +58,7 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
 - The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
 - Run scripts with `bash script.sh`, because executable bits can get lost when files are copied.
 
-## Status (0.4)
+## Status (0.5)
 - Tested in an Xvfb plus Openbox session: shell, dock, launcher, dashboard, built-in apps, themes, boot splash, and the .deb install/remove scripts.
 - 0.4 (welcome, themes, wallpapers, Move in) was checked in Xvfb. Shell is about 244 MB PSS, idle about 0.7% CPU with a photo wallpaper.
 - 0.3 additions (launcher actions, web apps, Do Not Disturb, End task) were checked in Xvfb. Quarter snapping and Do Not Disturb with a real dunst are untested.
