@@ -54,10 +54,10 @@ DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'xfce4-terminal.desk
                   'grimm:settings']
 BUILTINS = {  # name: (title, theme icon, default size)
     'welcome': ('Welcome to Grimm OS', 'preferences-desktop', (760, 560)),
-    'notes': ('Notes', 'accessories-text-editor', (540, 400)),
-    'calc': ('Calculator', 'accessories-calculator', (300, 440)),
+    'notes': ('Notes', 'accessories-text-editor', (620, 460)),
+    'calc': ('Calculator', 'accessories-calculator', (320, 500)),
     'monitor': ('System Monitor', 'utilities-system-monitor', (500, 560)),
-    'settings': ('Grimm Settings', 'preferences-system', (780, 540)),
+    'settings': ('Grimm Settings', 'preferences-system', (880, 600)),
 }
 CAT_MAP = [('web', {'X-Grimm-Web'}), ('dev', {'Development'}),
            ('media', {'AudioVideo', 'Audio', 'Video', 'Graphics'}), ('internet', {'Network'}),

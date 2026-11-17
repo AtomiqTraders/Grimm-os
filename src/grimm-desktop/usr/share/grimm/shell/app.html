@@ -12,13 +12,17 @@ h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 h2:first-child{margin-top:0}
 /* notes */
 .notes{display:flex;flex-direction:column;height:100%}
-.notes textarea{flex:1;resize:none;border:0;outline:0;background:none;padding:14px;font:13px/1.6 var(--mono)}
-.notes footer{padding:6px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+.notes textarea{flex:1;resize:none;border:0;outline:0;background:none;padding:22px 28px;font:15px/1.7 var(--ui)}
+.notes textarea::placeholder{color:var(--muted)}
+.notes footer{padding:8px 28px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 /* calculator */
-.calc{display:flex;flex-direction:column;height:100%;padding:10px;gap:8px}
-.cout{min-height:60px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;text-align:right;font:24px var(--mono);overflow-wrap:anywhere;display:flex;align-items:flex-end;justify-content:flex-end}
-.keys{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.keys button{border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:17px;min-height:40px}
+.calc{display:flex;flex-direction:column;height:100%;padding:12px;gap:10px}
+.cout{min-height:96px;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;text-align:right;
+  display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cexp{font-size:13px;color:var(--muted);min-height:18px}
+.cval{font-size:36px;font-weight:300;line-height:1.15}
+.keys{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.keys button{border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:19px;min-height:46px}
 .keys button:hover{background:var(--line)}
 .keys .op{color:var(--accent)}
 .keys .eq{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
@@ -34,13 +38,21 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .procs td{padding:5px 6px;border-bottom:1px solid var(--line)}
 .procs td:not(:first-child),.procs th:not(:first-child){text-align:right}
 /* settings */
-.set{display:grid;grid-template-columns:180px 1fr;height:100%}
-.set nav{background:var(--panel2);border-right:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
-.set nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;text-align:left;color:var(--muted)}
-.set nav button:hover{background:var(--line)}
-.set nav button[aria-current="true"]{background:var(--panel);color:var(--text)}
-.set main{overflow:auto;padding:20px 24px;min-width:0}
-.set main h1,.wel main h1{font-size:20px;font-weight:600;margin:0 0 4px}
+.set{display:grid;grid-template-columns:200px 1fr;height:100%}
+.set nav{background:var(--panel2);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.set nav button{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:9px;text-align:left;color:var(--muted)}
+.set nav button:hover{background:var(--line);color:var(--text)}
+.set nav button[aria-current="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--text)}
+.set nav button[aria-current="true"] .ic{color:var(--accent)}
+.set main{overflow:auto;padding:26px 32px;min-width:0}
+.set main h1,.wel main h1{font-size:22px;font-weight:600;margin:0 0 4px}
+/* rows, device lists and key/value tables sit in rounded cards, like grouped settings on a phone */
+.set main div:has(> .row),.wel main div:has(> .row),
+.set main div:has(> .pinrow),.wel main div:has(> .pinrow),
+.set main div:has(> .getrow),.wel main div:has(> .getrow),
+.set main div:has(> .dev),.wel main div:has(> .dev){background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:2px 16px;margin:4px 0 6px}
+.set main dl.kv,.wel main dl.kv{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.set main h2,.wel main h2{margin-top:24px}
 .set main>p.note,.wel main>p.note{margin-bottom:16px}
 .tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tcard{border:2px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;background:var(--panel2)}
@@ -151,11 +163,12 @@ function calcEval(s) {
   return String(parseFloat(a.reduce((x, y) => x + y, 0).toPrecision(12)));
 }
 function calc() {
-  let ex = ''; const out = h('div', { class: 'cout', 'aria-live': 'polite', text: '0' });
-  const show = () => { out.textContent = ex || '0'; };
+  let ex = ''; const expEl = h('div', { class: 'cexp' }), val = h('div', { class: 'cval', text: '0' });
+  const out = h('div', { class: 'cout', 'aria-live': 'polite' }, expEl, val);
+  const show = () => { val.textContent = ex || '0'; };
   const press = k => {
     if (k === 'C') ex = ''; else if (k === '⌫') ex = ex.slice(0, -1);
-    else if (k === '=') { const r = calcEval(ex); if (r === '') return; out.textContent = r; ex = /^-?[\d.]+$/.test(r) ? r : ''; return; }
+    else if (k === '=') { const r = calcEval(ex); if (r === '') return; expEl.textContent = ex + ' ='; val.textContent = r; ex = /^-?[\d.]+$/.test(r) ? r : ''; return; }
     else if ('+-×÷'.includes(k)) { if (!ex && k !== '-') return; if (/[+\-×÷]$/.test(ex)) ex = ex.slice(0, -1); ex += k; }
     else if (k === '.') { if (/\.\d*$/.test(ex)) return; ex += /\d$/.test(ex) ? '.' : '0.'; }
     else ex += k;
@@ -354,7 +367,7 @@ function settings(host) {
       const status = h('p', { class: 'note' }), msg = h('p', { class: 'note' }), mine = h('div'), near = h('div');
       const radio = h('button', { class: 'sw', role: 'switch', 'aria-label': 'Bluetooth' });
       const scanB = h('button', { class: 'btn ghost' }, icon('refresh'), 'Find devices');
-      main.append(h('div', { class: 'row' }, h('div', null, 'Bluetooth', status), scanB, radio), msg,
+      main.append(h('div', null, h('div', { class: 'row' }, h('div', null, 'Bluetooth', status), scanB, radio)), msg,
         h('h2', { text: 'Your devices' }), mine, h('h2', { text: 'Nearby' }), near);
       let st = null;
       const fail = e => { msg.textContent = e.message; };
@@ -406,7 +419,7 @@ function settings(host) {
       const status = h('p', { class: 'note' }), list = h('div', { class: 'net' }), msg = h('p', { class: 'note' });
       const radio = h('button', { class: 'sw', role: 'switch', 'aria-label': 'Wi-Fi' });
       const scanB = h('button', { class: 'btn ghost' }, icon('refresh'), 'Scan');
-      main.append(h('div', { class: 'row' }, h('div', null, 'Wi-Fi', status), scanB, radio), msg, list);
+      main.append(h('div', null, h('div', { class: 'row' }, h('div', null, 'Wi-Fi', status), scanB, radio)), msg, list);
       let net = null, open = null;
       function drawStatus(n) {
         net = n; if (!n || !n.available) { status.textContent = 'NetworkManager is not running.'; radio.disabled = scanB.disabled = true; return; }
@@ -456,7 +469,7 @@ function settings(host) {
       const draw = v => { if (!v || !v.available) { main.append(h('p', { class: 'err', text: 'No sound server found.' })); return; }
         if (document.activeElement !== r) r.value = Math.round(v.level * 100); val.textContent = v.muted ? 'Muted' : Math.round(v.level * 100) + '%'; mute.textContent = v.muted ? 'Unmute' : 'Mute'; };
       r.addEventListener('input', () => { val.textContent = r.value + '%'; G.call('vol.set', { v: r.value / 100 }); });
-      main.append(h('div', { class: 'row' }, h('div', null, r), val, mute));
+      main.append(h('div', null, h('div', { class: 'row' }, h('div', null, r), val, mute)));
       G.on('volume', v => { if (cur === 'sound') draw(v); });
       G.call('vol.get').then(draw);
     },
