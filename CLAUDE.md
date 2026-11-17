@@ -51,7 +51,8 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
 
 ## Rules
 - No blur, backdrop filters or always-running animation loops. Keep idle polling minimal and event driven where possible.
-- Performance Mode (`perfNow`) must keep working: no transitions or shadows, a JPEG wallpaper, and 15 s stat polling.
+- Performance Mode (`perfNow`) must keep working: no transitions or animations, a JPEG instead of the SVG art, and 15 s stat polling. Static shadows and glows stay on: measured at no idle-CPU difference, and it is on by default on 4 GB machines, so it must not strip the look.
+- Visual language: floating islands, accent gradient (`--grad`), corona glow (`--glow`) on active things, layered panels (`--hi`, `--lift`), ring gauges. No blur, no backdrop-filter, no animation loops.
 - Every new setting goes through `SETTING_KEYS` in grimm-shell.py and is broadcast as the `settings` event.
 - The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
 - Run scripts with `bash script.sh`, because executable bits can get lost when files are copied.

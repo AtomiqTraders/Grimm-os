@@ -13,7 +13,6 @@ body{background:var(--bg);user-select:none}
 #top>*{pointer-events:auto}
 .isl{height:38px;display:flex;align-items:center;gap:2px;padding:0 5px;border-radius:13px;min-width:0;
   background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
-body.perf .isl{background:var(--panel)}
 #islApps{max-width:calc(50% - 120px)}
 #islRight{margin-left:auto}
 #clockBtn{position:absolute;left:50%;transform:translateX(-50%);padding:0 16px;gap:9px;font-variant-numeric:tabular-nums}
@@ -35,6 +34,31 @@ body.perf .isl{background:var(--panel)}
 .db.cur{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 .db.cur::after{background:var(--accent);width:12px;margin-left:-6px}
 .dsep{width:1px;height:18px;background:var(--line);margin:0 3px;flex:none}
+/* ---- Grimm look ---- */
+.isl{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 94%,transparent),color-mix(in srgb,var(--panel) 80%,transparent));box-shadow:var(--hi),var(--lift)}
+#menuBtn{width:30px;height:30px;padding:0;justify-content:center;border-radius:10px;background:var(--grad);box-shadow:0 0 14px color-mix(in srgb,var(--accent) 45%,transparent)}
+#menuBtn .ic{width:19px;height:19px;color:var(--accent-ink)}
+#menuBtn:hover{background:var(--grad);box-shadow:var(--glow)}
+.db.cur{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent),0 0 14px color-mix(in srgb,var(--accent) 30%,transparent)}
+#clockT{font-size:16px;letter-spacing:.02em}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.42))}
+#side{z-index:1;background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 90%,transparent),color-mix(in srgb,var(--panel) 76%,transparent));box-shadow:var(--hi),var(--lift);border-top:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
+#side::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:2px;border-radius:2px;background:var(--grad)}
+#hello{text-transform:uppercase;letter-spacing:.1em;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side .big{font-size:64px;font-weight:200;line-height:1;margin:2px 0 4px;letter-spacing:-.03em;
+  background:linear-gradient(180deg,var(--text) 35%,color-mix(in srgb,var(--accent) 70%,var(--text)));-webkit-background-clip:text;background-clip:text;color:transparent}
+#side .date{font-size:13px}
+.rings{display:flex;justify-content:space-between;margin-top:14px}
+.ring{position:relative;width:60px;text-align:center}
+.ring svg{display:block;width:60px;height:60px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6}
+.ring .rt{stroke:color-mix(in srgb,var(--line) 90%,transparent)}
+.ring .rv{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:169.6;stroke-dashoffset:169.6}
+.ring .rv.hi{stroke:var(--warn)}
+.ring .rv.max{stroke:var(--bad)}
+.ring b{position:absolute;left:0;top:0;width:60px;height:60px;display:grid;place-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+.ring span{display:block;margin-top:5px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+
 #side{position:absolute;right:16px;top:62px;width:224px;padding:16px;border:1px solid var(--line);border-radius:14px}
 #clock{font-variant-numeric:tabular-nums}
 #bat{font-variant-numeric:tabular-nums;font-size:13px}
@@ -63,7 +87,6 @@ body.perf #stage.art{background-image:url(wall-dark.jpg)}
 #side blockquote.last{border-bottom:0;padding-bottom:0;margin-bottom:0}
 #side{border-top:3px solid var(--accent);background:color-mix(in srgb,var(--panel) 84%,transparent);border-color:color-mix(in srgb,var(--line) 70%,transparent)}
 #side .big{font-size:46px;font-weight:200;letter-spacing:-.02em}
-body.perf #side{background:var(--panel)}
 </style>
 </head>
 <body>
@@ -75,7 +98,6 @@ body.perf #side{background:var(--panel)}
   </nav>
   <button id="clockBtn" class="isl" aria-label="Calendar and quick settings" title="Quick settings (Super + D)"><b id="clockT"></b><span id="clockD"></span></button>
   <div id="islRight" class="isl">
-    <button id="perfChip" class="chip" hidden title="Turn Performance Mode off">Performance Mode</button>
     <button id="dndBtn" class="bb" hidden title="Do Not Disturb is on. Click to turn it off." aria-label="Turn off Do Not Disturb"><svg class="ic" aria-hidden="true"><use href="#i-belloff"/></svg></button>
     <button id="netBtn" class="bb" aria-label="Network"></button>
     <button id="volBtn" class="bb" aria-label="Volume"></button>
@@ -116,9 +138,13 @@ body.perf #side{background:var(--panel)}
     <div class="big" id="sideTime" data-w="clock"></div>
     <div class="date" id="sideDate" data-w="date"></div>
     <blockquote data-w="quote"><span id="quote"></span><cite>Grimm</cite></blockquote>
-    <div class="stat" data-w="cpu"><div><span>CPU</span><b id="stCpu">…</b></div><svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline id="spCpu"/></svg></div>
-    <div class="stat" data-w="ram"><div><span>RAM</span><b id="stRam">…</b></div><svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline id="spRam"/></svg></div>
-    <div class="stat" data-w="disk"><div><span>Disk</span><b id="stDisk">…</b></div><div class="meter"><i id="mDisk"></i></div></div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--accent) 55%,#ffffff)"/></linearGradient></defs></svg>
+    <div class="rings">
+      <div class="ring" data-w="cpu" id="ringCpu"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="rt" cx="32" cy="32" r="27"/><circle class="rv" id="rCpu" cx="32" cy="32" r="27"/></svg><b id="stCpu">…</b><span>CPU</span></div>
+      <div class="ring" data-w="ram" id="ringRam"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="rt" cx="32" cy="32" r="27"/><circle class="rv" id="rRam" cx="32" cy="32" r="27"/></svg><b id="stRam">…</b><span>RAM</span></div>
+      <div class="ring" data-w="disk" id="ringDisk"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="rt" cx="32" cy="32" r="27"/><circle class="rv" id="rDisk" cx="32" cy="32" r="27"/></svg><b id="stDisk">…</b><span>Disk</span></div>
+    </div>
   </aside>
 </main>
 
@@ -159,14 +185,18 @@ function tick() {
 
 /* ---------- system stats: 5 s, or 15 s in Performance Mode ---------- */
 const cpuH = [], ramH = []; let statT = 0, covered = false, userName = '';
+const RING = 2 * Math.PI * 27;
+function ring(id, pct, text, tip) {
+  const c = $('#r' + id), p = Math.max(0, Math.min(100, pct));
+  c.style.strokeDasharray = RING.toFixed(1); c.style.strokeDashoffset = (RING * (1 - p / 100)).toFixed(1);
+  c.classList.toggle('hi', p >= 75 && p < 90); c.classList.toggle('max', p >= 90);
+  $('#st' + id).textContent = text; $('#ring' + id).title = tip;
+}
 function drawStats(s) {
   const ramPct = s.mem.total ? (s.mem.used / s.mem.total * 100) : 0;
-  $('#stCpu').textContent = Math.round(s.cpu) + '%';
-  $('#stRam').textContent = fmtBytes(s.mem.used) + ' / ' + fmtBytes(s.mem.total);
-  $('#stDisk').textContent = Math.round(s.disk.pct) + '%';
-  setMeter($('#mDisk'), s.disk.pct);
-  cpuH.push(s.cpu); ramH.push(ramPct); if (cpuH.length > 30) { cpuH.shift(); ramH.shift(); }
-  if (!G.S.perfNow) { $('#spCpu').setAttribute('points', sparkPoints(cpuH, 100)); $('#spRam').setAttribute('points', sparkPoints(ramH, 100)); }
+  ring('Cpu', s.cpu, Math.round(s.cpu) + '%', 'CPU ' + Math.round(s.cpu) + '%');
+  ring('Ram', ramPct, Math.round(ramPct) + '%', 'RAM ' + fmtBytes(s.mem.used) + ' of ' + fmtBytes(s.mem.total));
+  ring('Disk', s.disk.pct, Math.round(s.disk.pct) + '%', 'Disk ' + fmtBytes(s.disk.used) + ' of ' + fmtBytes(s.disk.total));
 }
 /* Which parts of the widget are on (Settings → Appearance). With no stats showing, nothing is polled at all. */
 const widgetParts = () => (G.S && typeof G.S.widget === 'string' ? G.S.widget : 'hello,clock,date,quote,cpu,ram,disk').split(',').filter(Boolean);
@@ -217,14 +247,13 @@ function renderBat(bt) {
 
 function look(s) {
   applyLook(s); wallFor(s);
-  $('#perfChip').hidden = !s.perfNow;
   $('#dndBtn').hidden = !s.dnd;
   $('#quote').textContent = '“' + (s.quote || 'Better things are coming.') + '”';
-  if (s.perfNow) { $('#spCpu').setAttribute('points', ''); $('#spRam').setAttribute('points', ''); }
   const on = new Set(widgetParts());
   document.querySelectorAll('#side [data-w]').forEach(el => { el.hidden = !on.has(el.dataset.w); });
   $('#side').hidden = !on.size;
   $('#side blockquote').classList.toggle('last', !['cpu', 'ram', 'disk'].some(p => on.has(p)));
+  $('#side .rings').hidden = !['cpu', 'ram', 'disk'].some(p => on.has(p));
   $('#side blockquote').classList.toggle('first', !['hello', 'clock', 'date'].some(p => on.has(p)));
   if (wantStats() && !statT) poll(); else if (!wantStats()) { clearTimeout(statT); statT = 0; }
 }
@@ -235,7 +264,6 @@ $('#clockBtn').onclick = () => panel('dash');
 $('#netBtn').onclick = () => panel('dash');
 $('#volBtn').onclick = () => panel('dash');
 $('#powerBtn').onclick = () => panel('dash');
-$('#perfChip').onclick = () => G.call('settings.set', { k: 'perf', v: false });
 $('#dndBtn').onclick = () => G.call('settings.set', { k: 'dnd', v: false });
 
 G.on('settings', look);

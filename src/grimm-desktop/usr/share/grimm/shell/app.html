@@ -44,6 +44,16 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .set nav button:hover{background:var(--line);color:var(--text)}
 .set nav button[aria-current="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--text)}
 .set nav button[aria-current="true"] .ic{color:var(--accent)}
+.set nav button{position:relative}
+.set nav button[aria-current="true"]::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--grad)}
+.set main div:has(> .row),.set main dl.kv{box-shadow:var(--hi)}
+.keys .eq{background:var(--grad);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 35%,transparent)}
+.cval{background:linear-gradient(180deg,var(--text) 40%,color-mix(in srgb,var(--accent) 65%,var(--text)));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tcard[aria-pressed="true"],.wcard[aria-pressed="true"]{box-shadow:var(--glow)}
+.feat .ic{width:34px;height:34px;padding:8px;border-radius:10px;background:var(--grad);color:var(--accent-ink);box-shadow:0 0 16px color-mix(in srgb,var(--accent) 35%,transparent)}
+.banner{height:170px;box-shadow:var(--lift)}
+.step.on i{box-shadow:0 0 10px color-mix(in srgb,var(--accent) 45%,transparent)}
+.step.done i{background:var(--grad)}
 .set main{overflow:auto;padding:26px 32px;min-width:0}
 .set main h1,.wel main h1{font-size:22px;font-weight:600;margin:0 0 4px}
 /* rows, device lists and key/value tables sit in rounded cards, like grouped settings on a phone */
@@ -346,7 +356,7 @@ function settings(host) {
       syncs = [];
       head('Power', 'Battery, power mode and Performance Mode. Grimm OS turns Performance Mode on by itself with 4 GB of RAM or two CPU threads.');
       const prof = h('div'), bat = h('div');
-      const r = [swRow('Performance Mode', 'No transitions, shadows, wallpaper art or sparklines. Stats update every 15 seconds.', () => G.S.perfNow, v => set('perf', v)),
+      const r = [swRow('Performance Mode', 'No transitions or animations, and system stats update every 15 seconds instead of 5.', () => G.S.perfNow, v => set('perf', v)),
         swRow('Reduce motion', 'Keep the look, drop the transitions', () => G.S.calm, v => set('calm', v))];
       main.append(prof, h('div', null, r), h('p', { class: 'note', text: G.S.lowSpec ? 'This machine counts as low-spec.' : 'This machine does not count as low-spec.' }), bat);
       syncs.push(() => r.forEach(x => x.sync()));
