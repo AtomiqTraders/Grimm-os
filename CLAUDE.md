@@ -32,6 +32,8 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
     - first login opens the `welcome` built-in until `~/.config/grimm/welcome-done` exists; the welcome screen reuses Settings pages through `settings(host)`
     - Move in: `usr/bin/grimm-move` is plain bash (it runs on the old computer too); the shell only finds backups (`move.find`), mounts drives (`move.mount`) and opens `grimm-move import` in a terminal
     - launch counts for the Frequent row live in `~/.config/grimm/usage.json`
+    - window borders and notifications follow the theme: `apply_theme_files()` recolours the shipped Eclipse `themerc` and `dunstrc` into `~/.local/share/themes/Grimm` and `~/.config/grimm/dunstrc` (colours in `SKIN_COLORS`, which must match common.css), then runs `openbox --reconfigure` / `dunstctl reload`
+    - dashboard = header + quick-settings tiles (Wi-Fi, Bluetooth, Night light, Do Not Disturb, Power mode, Performance) + sliders; launcher shows a grid when not searching
     - a `grimmctl` unix socket
   - `usr/share/grimm/shell/` holds the UI pages:
     - `desktop.html`, `overlay.html` and `app.html` (`?app=notes|calc|monitor|settings`)
@@ -40,7 +42,8 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
   - Session flow: `grimm-session` → Openbox (`usr/share/grimm/openbox/rc.xml`) → `grimm-start` → `grimm-shell-loop`. The loop restarts the shell after a crash; exit code 75 means reload.
   - Openbox `<margins>` keep app windows off the 38 px bar and 56 px dock. Change them together with the CSS.
 - `live/` is the live-build config for the ISO: the package list, a chroot hook, and auto scripts.
-- `build.sh` runs `make-deb.sh` and then live-build inside a `debian:trixie` Docker container.
+- `build.sh` runs `make-deb.sh` and then live-build inside a `debian:trixie` Docker container. `container-build.sh` ends with a self-check (live user setup, installer tools, GRUB pool, grimm-desktop) and fails the build if anything is missing.
+- Recommends are off in the ISO, so anything a component only *recommends* must be listed explicitly. That is how `user-setup` (live login) and the GRUB pool (`grimm.list.binary`) were missed in the first ISO.
 
 - A visible maximized or fullscreen window sends `covered`, and the desktop widget stops polling until it goes away.
 - System tuning lives in the .deb: `/usr/lib/sysctl.d/90-grimm.conf`, `/usr/lib/udev/rules.d/60-grimm-iosched.rules` (BFQ on HDDs), the Firefox policies in `/etc/firefox-esr/policies/`, and the touchpad config in `/etc/X11/xorg.conf.d/`.

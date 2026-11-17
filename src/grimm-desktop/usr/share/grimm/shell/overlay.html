@@ -22,12 +22,20 @@ body{border:1px solid var(--line);border-radius:0}
 .lapp:hover,.lapp:focus-within,.lapp.first{background:var(--panel2)}
 .lapp>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;text-align:left}
 .lapp>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.freq{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.freq{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .freq button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:8px;font-size:11px;color:var(--muted);min-width:0}
 .freq button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .freq button:hover,.freq button:focus-visible{background:var(--panel2);color:var(--text)}
 .freq .ai{width:30px;height:30px}
 .lhead{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:2px 8px 6px}
+.agrid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.gapp{position:relative;border-radius:10px;min-width:0}
+.gapp:hover,.gapp:focus-within{background:var(--panel2)}
+.gapp>button:first-child{width:100%;display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 4px 9px;border-radius:10px;font-size:12px}
+.gapp>button:first-child span{max-width:100%;text-align:center;line-height:1.25;min-height:2.5em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gapp .ai{width:40px;height:40px}
+.gapp .pinb{position:absolute;top:2px;right:2px;opacity:0}
+.gapp:hover .pinb,.gapp:focus-within .pinb,.gapp .pinb[aria-pressed="true"]{opacity:1}
 .lsub{display:block;font-size:11px;color:var(--muted)}
 .lapp .pinb{opacity:0}
 .lapp:hover .pinb,.lapp:focus-within .pinb,.pinb[aria-pressed="true"]{opacity:1}
@@ -42,9 +50,27 @@ body{border:1px solid var(--line);border-radius:0}
 .calh{display:flex;align-items:center;gap:4px;margin-bottom:6px}
 .calh h3{flex:1;margin:0}
 .vrow{display:flex;align-items:center;gap:8px}
-.power{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.power .btn{justify-content:flex-start}
-.power .btn .ic{width:16px;height:16px}
+.dhead{display:flex;align-items:center;gap:2px;padding:2px 2px 0}
+.dhead-date{font-size:16px;font-weight:600;line-height:1.2}
+.dhead-date small{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{display:flex;border-radius:12px;background:var(--panel2);border:1px solid var(--line);min-width:0;overflow:hidden}
+.tile:hover:not(.on){background:var(--line)}
+.tile .tmain{flex:1;display:flex;align-items:center;gap:10px;padding:11px 10px;text-align:left;min-width:0}
+.tile .tmain>span{min-width:0}
+.tile b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .tmore{width:26px;flex:none;display:grid;place-items:center;color:var(--muted);border-left:1px solid var(--line)}
+.tile .tmore .ic{width:14px;height:14px}
+.tile.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tile.on small,.tile.on .tmore{color:var(--accent-ink);opacity:.85}
+.tile.on .tmore{border-left-color:color-mix(in srgb,var(--accent-ink) 25%,transparent)}
+.srow{display:flex;align-items:center;gap:8px}
+.srow+.srow{margin-top:6px}
+.srow .pct{width:42px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.power{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.power .btn{flex-direction:column;height:auto;padding:9px 2px;gap:4px;font-size:11px}
+.power .btn .ic{width:18px;height:18px}
 .nlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .nlist li{display:flex;flex-direction:column;gap:1px;min-width:0}
 .nlist b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -112,6 +138,13 @@ function drawLauncher() {
   const fr = !q && cat === 'all' ? freq.map(k => byKey[k]).filter(Boolean) : [];
   const frEl = fr.length >= 2 ? [h('div', { class: 'lhead', text: 'Frequent' }), h('div', { class: 'freq' }, fr.map(a =>
     h('button', { title: a.name, onclick: () => launch(a.key) }, appImg(a), h('span', { text: a.name })))), h('div', { class: 'lhead', text: 'All apps' })] : [];
+  const pinBtn = a => { const pinned = pins.has(a.key); return h('button', { class: 'ibtn pinb', 'aria-pressed': String(pinned), 'aria-label': (pinned ? 'Unpin ' : 'Pin ') + a.name + (pinned ? ' from' : ' to') + ' the dock',
+    title: pinned ? 'Unpin from dock' : 'Pin to dock', onclick: () => G.call('pin', { key: a.key, on: !pinned }) }, icon('pin')); };
+  if (!q) {  /* browsing: a grid of big icons */
+    $('#apps').replaceChildren(...frEl, h('div', { class: 'agrid' }, list.map(a => h('div', { class: 'gapp' },
+      h('button', { onclick: () => launch(a.key), title: a.name }, appImg(a), h('span', { text: a.name })), pinBtn(a)))));
+    return;
+  }
   $('#apps').replaceChildren(...frEl, ...actEls, ...list.map((a, i) => {
     const pinned = pins.has(a.key);
     return h('div', { class: 'lapp' + (q && !acts.length && i === 0 ? ' first' : '') },
@@ -124,17 +157,17 @@ function launch(key) { G.call('apps.launch', { key }); hide(); }
 $('#q').addEventListener('input', drawLauncher);
 $('#q').addEventListener('keydown', e => {
   if (e.key === 'Enter') { const f = $('#apps .lapp button'); if (f) f.click(); }
-  else if (e.key === 'ArrowDown') { const f = $('#apps .lapp button'); if (f) { f.focus(); e.preventDefault(); } }
+  else if (e.key === 'ArrowDown') { const f = $('#apps .lapp button, #apps .freq button, #apps .gapp button'); if (f) { f.focus(); e.preventDefault(); } }
 });
 $('#apps').addEventListener('keydown', e => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  const all = [...document.querySelectorAll('#apps .lapp>button:first-child')]; const i = all.indexOf(document.activeElement);
+  const all = [...document.querySelectorAll('#apps .lapp>button:first-child, #apps .freq>button, #apps .gapp>button:first-child')]; const i = all.indexOf(document.activeElement);
   const n = all[i + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { n.focus(); e.preventDefault(); } else if (e.key === 'ArrowUp') $('#q').focus();
 });
 $('#setBtn').onclick = () => { G.call('builtin.open', { name: 'settings' }); hide(); };
 
 /* ---------- dashboard ---------- */
-let calOff = 0, todos = [], netNow = null, volNow = null, profNow = null;
+let calOff = 0, todos = [], netNow = null, volNow = null, profNow = null, btNow = null;
 const dash = {};
 function buildDash() {
   /* calendar */
@@ -150,47 +183,67 @@ function buildDash() {
   const todo = h('div', { class: 'card' }, h('h3', { text: 'To-do' }), dash.todo,
     h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); const t = inp.value.trim(); if (t) { todos.push({ t, d: false }); inp.value = ''; saveTodos(); } } },
       inp, h('button', { class: 'btn', type: 'submit', text: 'Add' })));
-  /* quick settings */
-  dash.netLine = h('small');
-  dash.netSw = h('button', { class: 'sw', role: 'switch', 'aria-label': 'Wi-Fi', onclick: () => {
-    if (!netNow) return; dash.netSw.disabled = true; G.call('net.radio', { on: !netNow.wifiOn }).finally(() => { dash.netSw.disabled = false; }); } });
-  dash.netRow = h('div', { class: 'row' }, h('div', null, 'Wi-Fi', dash.netLine),
-    h('button', { class: 'btn ghost', text: 'Networks', onclick: () => { G.call('builtin.open', { name: 'settings', section: 'wifi' }); hide(); } }), dash.netSw);
+  /* header: today's date, Settings and Lock */
+  dash.date = h('div', { class: 'dhead-date' });
+  const head = h('div', { class: 'dhead' }, dash.date, h('span', { class: 'sp' }),
+    h('button', { class: 'ibtn', title: 'Grimm Settings', 'aria-label': 'Grimm Settings', onclick: () => { G.call('builtin.open', { name: 'settings' }); hide(); } }, icon('gear')),
+    h('button', { class: 'ibtn', title: 'Lock', 'aria-label': 'Lock the screen', onclick: () => { G.call('power', { action: 'lock' }); hide(); } }, icon('lock')));
+  /* quick-settings tiles: the big part toggles, the arrow opens the full settings page */
+  const tile = (ic, label, toggle, section) => {
+    const sub = h('small'), main = h('button', { class: 'tmain', onclick: toggle }, icon(ic), h('span', null, h('b', { text: label }), sub));
+    const t = h('div', { class: 'tile' }, main, section ? h('button', { class: 'tmore', title: label + ' settings', 'aria-label': label + ' settings',
+      onclick: () => { G.call('builtin.open', { name: 'settings', section }); hide(); } }, icon('right')) : null);
+    t.set = (on, text) => { t.classList.toggle('on', !!on); main.setAttribute('aria-pressed', String(!!on)); sub.textContent = text; };
+    return t;
+  };
+  dash.tWifi = tile('wifi', 'Wi-Fi', () => netNow && G.call('net.radio', { on: !netNow.wifiOn }), 'wifi');
+  dash.tBt = tile('bt', 'Bluetooth', () => btNow && btNow.available && G.call('bt.power', { on: !btNow.powered }).then(() => G.call('bt.status')).then(drawBt).catch(() => {}), 'bt');
+  dash.tNight = tile('moon', 'Night light', () => G.call('settings.set', { k: 'night', v: G.S.night === 'off' ? 'on' : 'off' }), 'display');
+  dash.tDnd = tile('belloff', 'Do Not Disturb', () => G.call('settings.set', { k: 'dnd', v: !G.S.dnd }));
+  dash.tProf = tile('leaf', 'Power mode', () => {
+    if (!profNow || !profNow.available) return;
+    const order = ['balanced', 'power-saver', 'performance'].filter(o => profNow.options.includes(o));
+    const nxt = order[(order.indexOf(profNow.current) + 1) % order.length];
+    G.call('profile.set', { name: nxt }).then(() => G.call('profile.get')).then(drawProfile).catch(() => {});
+  }, 'perf');
+  dash.tPerf = tile('bolt', 'Performance', () => G.call('settings.set', { k: 'perf', v: !G.S.perfNow }));
+  dash.tBt.hidden = dash.tProf.hidden = true;
+  const syncTiles = () => {
+    dash.tNight.set(G.S.night !== 'off', { off: 'Off', on: 'On', auto: 'Evenings' }[G.S.night]);
+    dash.tDnd.set(G.S.dnd, G.S.dnd ? 'On' : 'Off');
+    dash.tPerf.set(G.S.perfNow, G.S.perfNow ? 'On, lighter look' : 'Off');
+  };
+  dash.sws = [{ sync: syncTiles }]; syncTiles();
+  const tiles = h('div', { class: 'tiles' }, dash.tWifi, dash.tBt, dash.tNight, dash.tDnd, dash.tProf, dash.tPerf);
+  /* sliders */
   dash.vol = h('input', { type: 'range', min: '0', max: '100', step: '1', id: 'vol', 'aria-label': 'Volume' });
-  dash.vol.addEventListener('input', () => G.call('vol.set', { v: dash.vol.value / 100 }));
+  dash.volPct = h('span', { class: 'pct' });
+  dash.vol.addEventListener('input', () => { dash.volPct.textContent = dash.vol.value + '%'; G.call('vol.set', { v: dash.vol.value / 100 }); });
   dash.mute = h('button', { class: 'ibtn', 'aria-label': 'Mute', onclick: () => G.call('vol.mute') });
-  dash.volRow = h('div', { class: 'row' }, h('div', null, 'Volume', h('div', { class: 'vrow' }, dash.vol)), dash.mute);
+  dash.volRow = h('div', { class: 'srow' }, dash.mute, dash.vol, dash.volPct);
   dash.bri = h('input', { type: 'range', min: '5', max: '100', step: '1', id: 'bri', 'aria-label': 'Screen brightness' });
+  dash.briPct = h('span', { class: 'pct' });
   const setBri = throttled(v => G.call('bright.set', { pct: v }));
-  dash.bri.addEventListener('input', () => setBri(+dash.bri.value));
-  dash.briRow = h('div', { class: 'row', hidden: true }, h('div', null, 'Brightness', h('div', { class: 'vrow' }, dash.bri)), h('span', { class: 'ibtn' }, icon('sun')));
-  dash.prof = h('div', { class: 'seg', role: 'group', 'aria-label': 'Power mode' });
-  dash.profRow = h('div', { class: 'row qrow', hidden: true }, h('div', null, 'Power mode', h('small', { text: 'Saver makes the battery last longer' }), dash.prof));
-  dash.sws = [
-    segRow('Night light', 'Warmer screen in the evening', [['off', 'Off'], ['auto', 'Evening'], ['on', 'On']], () => G.S.night, v => G.call('settings.set', { k: 'night', v })),
-    swRow('Do Not Disturb', 'Holds notifications. Battery warnings still show.', () => G.S.dnd, v => G.call('settings.set', { k: 'dnd', v })),
-    swRow('Performance Mode', 'For older laptops', () => G.S.perfNow, v => G.call('settings.set', { k: 'perf', v })),
-    swRow('Auto theme', 'Light by day, dark by night', () => G.S.auto, v => G.call('settings.set', { k: 'auto', v }))];
-  const qs = h('div', { class: 'card' }, h('h3', { text: 'Quick settings' }), dash.netRow, dash.volRow, dash.briRow, dash.profRow, ...dash.sws,
-    h('button', { class: 'btn ghost', style: 'margin-top:6px;width:100%', text: 'All settings', onclick: () => { G.call('builtin.open', { name: 'settings' }); hide(); } }));
-  /* power */
+  dash.bri.addEventListener('input', () => { dash.briPct.textContent = dash.bri.value + '%'; setBri(+dash.bri.value); });
+  dash.briRow = h('div', { class: 'srow', hidden: true }, h('span', { class: 'ibtn' }, icon('sun')), dash.bri, dash.briPct);
+  const sliders = h('div', { class: 'card' }, dash.volRow, dash.briRow);
+  /* power: Lock lives in the header; the rest ask twice except Sleep */
   const pbtn = (ic, label, action, confirm) => {
     const b = h('button', { class: 'btn ghost' }, icon(ic), h('span', { text: label }));
     let armed = 0;
     b.onclick = () => {
-      if (confirm && !armed) { b.classList.replace('ghost', 'danger'); b.lastChild.textContent = 'Confirm'; armed = setTimeout(() => { armed = 0; b.classList.replace('danger', 'ghost'); b.lastChild.textContent = label; }, 4000); return; }
+      if (confirm && !armed) { b.classList.replace('ghost', 'danger'); b.lastChild.textContent = 'Sure?'; armed = setTimeout(() => { armed = 0; b.classList.replace('danger', 'ghost'); b.lastChild.textContent = label; }, 4000); return; }
       clearTimeout(armed); G.call('power', { action }); hide();
     };
     return b;
   };
-  const power = h('div', { class: 'card' }, h('h3', { text: 'Power' }), h('div', { class: 'power' },
-    pbtn('lock', 'Lock', 'lock'), pbtn('moon', 'Sleep', 'suspend'), pbtn('logout', 'Log out', 'logout', true),
-    pbtn('restart', 'Restart', 'reboot', true), pbtn('power', 'Shut down', 'shutdown', true)));
+  const power = h('div', { class: 'power' }, pbtn('moon', 'Sleep', 'suspend'), pbtn('restart', 'Restart', 'reboot', true),
+    pbtn('power', 'Shut down', 'shutdown', true), pbtn('logout', 'Log out', 'logout', true));
   /* recent notifications */
   dash.notifs = h('ul', { class: 'nlist' });
   dash.nclear = h('button', { class: 'btn ghost', text: 'Clear', onclick: () => G.call('notifs.clear').then(drawNotifs) });
   const nc = h('div', { class: 'card' }, h('div', { class: 'nhead' }, h('h3', { text: 'Notifications' }), dash.nclear), dash.notifs);
-  $('#dash').append(cal, qs, nc, todo, power);
+  $('#dash').append(head, tiles, sliders, nc, cal, todo, power);
 }
 function drawNotifs() {
   return G.call('notifs.get').then(list => {
@@ -203,13 +256,19 @@ function drawNotifs() {
 function drawBright(b) {
   if (!dash.briRow) return;
   dash.briRow.hidden = !b || !b.available; if (!b || !b.available) return;
-  if (document.activeElement !== dash.bri) dash.bri.value = b.pct;
+  if (document.activeElement !== dash.bri) { dash.bri.value = b.pct; dash.briPct.textContent = b.pct + '%'; }
 }
 const PROF_NAMES = { 'power-saver': 'Saver', balanced: 'Balanced', performance: 'Fast' };
 function drawProfile(p) {
-  profNow = p; dash.profRow.hidden = !p || !p.available; if (!p || !p.available) return;
-  dash.prof.replaceChildren(...p.options.map(o => h('button', { 'aria-pressed': String(o === p.current),
-    onclick: () => G.call('profile.set', { name: o }).then(() => G.call('profile.get')).then(drawProfile).catch(() => {}) }, PROF_NAMES[o] || o)));
+  profNow = p; if (!dash.tProf) return;
+  dash.tProf.hidden = !p || !p.available; if (!p || !p.available) return;
+  dash.tProf.set(p.current === 'power-saver', PROF_NAMES[p.current] || p.current);
+}
+function drawBt(b) {
+  btNow = b; if (!dash.tBt) return;
+  dash.tBt.hidden = !b || !b.available; if (!b || !b.available) return;
+  const on = b.devices.filter(d => d.connected);
+  dash.tBt.set(b.powered, !b.powered ? 'Off' : on.length ? on.map(d => d.name).join(', ') : 'On');
 }
 function drawCal() {
   const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth() + calOff, 1);
@@ -235,15 +294,14 @@ function drawTodos() {
 }
 function saveTodos() { drawTodos(); G.call('todos.set', { items: todos }); }
 function drawNet(n) {
-  netNow = n; if (!dash.netRow) return;
-  dash.netRow.hidden = !n || !n.available; if (!n || !n.available) return;
-  dash.netLine.textContent = n.state === 'wifi' ? 'Connected to ' + n.name : n.state === 'wired' ? 'Wired: ' + n.name : n.wifiOn ? 'Not connected' : 'Off';
-  dash.netSw.setAttribute('aria-checked', String(!!n.wifiOn));
+  netNow = n; if (!dash.tWifi) return;
+  dash.tWifi.hidden = !n || !n.available; if (!n || !n.available) return;
+  dash.tWifi.set(n.wifiOn, n.state === 'wifi' ? n.name : n.state === 'wired' ? 'Wired: ' + n.name : n.wifiOn ? 'Not connected' : 'Off');
 }
 function drawVol(v) {
   volNow = v; if (!dash.volRow) return;
   dash.volRow.hidden = !v || !v.available; if (!v || !v.available) return;
-  if (document.activeElement !== dash.vol) dash.vol.value = Math.round(v.level * 100);
+  if (document.activeElement !== dash.vol) { dash.vol.value = Math.round(v.level * 100); dash.volPct.textContent = v.muted ? 'Muted' : Math.round(v.level * 100) + '%'; }
   dash.mute.replaceChildren(icon(v.muted ? 'mute' : 'vol'));
   dash.mute.setAttribute('aria-label', v.muted ? 'Unmute' : 'Mute');
 }
@@ -258,6 +316,9 @@ function show(name) {
   if (name === 'dash') {
     calOff = 0; drawCal(); G.call('todos.get').then(t => { todos = t; drawTodos(); }); G.call('vol.get').then(drawVol).catch(() => {});
     G.call('bright.get').then(drawBright).catch(() => {}); G.call('profile.get').then(drawProfile).catch(() => {}); drawNotifs();
+    G.call('bt.status').then(drawBt).catch(() => {});
+    const d = new Date();
+    dash.date.replaceChildren(d.toLocaleDateString([], { weekday: 'long' }), h('small', { text: d.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) }));
     $('#dash').scrollTop = 0;
   }
 }

@@ -28,3 +28,18 @@ lb config
 cp -r /usr/share/live/build/bootloaders config/ 2>/dev/null || true
 grep -rlI "Live system" config/bootloaders 2>/dev/null | xargs -r sed -i "s/Live system/Grimm OS/g" || true
 lb build
+
+# Check the result, not just that lb finished: these are the things a first boot or install needs.
+problems=""
+for p in grimm-desktop user-setup live-config dosfstools efibootmgr lightdm calamares; do
+  chroot chroot dpkg -s "$p" >/dev/null 2>&1 || problems="$problems\n  - $p is not installed in the live system"
+done
+[ -n "$(find binary/pool -name 'grub-efi-amd64_*.deb' 2>/dev/null | head -1)" ] || problems="$problems\n  - no GRUB packages in the ISO's pool (installs would not boot)"
+[ -n "$(find binary/dists -name 'Packages*' 2>/dev/null | head -1)" ] || problems="$problems\n  - the ISO's package pool has no index (the installer cannot use it)"
+ls ./*.iso >/dev/null 2>&1 || problems="$problems\n  - no ISO file was written"
+if [ -n "$problems" ]; then
+  printf "\nThe ISO was built but is NOT usable:$problems\n\nDo not write it to a USB stick. Send these lines to Claude.\n"
+  exit 1
+fi
+echo ""
+echo "Checked the ISO: live user setup, installer tools, GRUB pool and Grimm desktop are all in it."

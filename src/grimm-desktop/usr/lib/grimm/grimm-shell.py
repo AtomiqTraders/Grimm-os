@@ -67,6 +67,16 @@ HIDE_IDS = {'install-debian.desktop', 'calamares.desktop', 'debian-xterm.desktop
             'openbox.desktop', 'lxpolkit.desktop', 'pcmanfm-desktop-pref.desktop'}
 SKINS = {'eclipse': ('#08070d', False), 'aurora': ('#060b0d', False), 'ember': ('#0c0907', False),  # id: (background, light?)
          'neon': ('#070818', False), 'lake': ('#e9edf3', True), 'mist': ('#efeae8', True)}
+# panel, panel2, line, text, muted, accent, accent text: the same values as common.css, for the window theme and dunst
+SKIN_COLORS = {
+    'eclipse': ('#13111b', '#1b1826', '#2c2840', '#ebe9f3', '#928da8', '#8f6ff7', '#ffffff'),
+    'aurora': ('#0c1517', '#122023', '#1f3438', '#e4f2ef', '#84a39f', '#3ddc97', '#04140c'),
+    'ember': ('#16100c', '#1f1711', '#36281d', '#f4ece4', '#ab988a', '#ff9d3d', '#1a0c00'),
+    'neon': ('#0f1130', '#181b47', '#30347a', '#e8f0ff', '#939cd2', '#ff4fa3', '#22000f'),
+    'lake': ('#ffffff', '#f2f5f9', '#d5dde8', '#142030', '#566377', '#2f6fde', '#ffffff'),
+    'mist': ('#fffdfc', '#f7f2f0', '#e2d8d4', '#2a1f1d', '#76655f', '#c2456b', '#ffffff')}
+ACCENT_INK = {'#8f6ff7': '#ffffff', '#4c8dff': '#ffffff', '#2ec4b6': '#03201c', '#3ddc97': '#04140c',
+              '#ff9d3d': '#1a0c00', '#ff5d73': '#ffffff', '#ff4fa3': '#22000f'}
 OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # names before 0.4
 ACCENTS = ('', '#8f6ff7', '#4c8dff', '#2ec4b6', '#3ddc97', '#ff9d3d', '#ff5d73', '#ff4fa3')  # '' = the theme's own
 WALLS = ('theme', 'art', 'custom') + tuple(SKINS)  # theme = the photo that belongs to the current theme
@@ -282,6 +292,7 @@ class Shell:
         self.read_volume()
         self.read_bright()
         self.apply_night()
+        self.apply_theme_files()
         GLib.timeout_add_seconds(3, lambda: self.apply_dnd() and False)  # dunst starts alongside the shell
         GLib.timeout_add_seconds(60, self.minute)
         if not os.path.exists(os.path.join(CONF_DIR, 'welcome-done')):
@@ -365,6 +376,7 @@ class Shell:
             if now != getattr(self, '_last_skin', None):
                 self._last_skin = now
                 changed = True
+                self.apply_theme_files()
         if changed:
             self.broadcast('settings', self.settings_state())
         bat = self.read_battery()
@@ -399,6 +411,44 @@ class Shell:
     def apply_dnd(self):
         if have('dunstctl'):
             self.spawn(['dunstctl', 'set-pause-level', '50' if self.s['dnd'] else '0'])
+
+    # ---------- window borders and notifications follow the theme
+    def apply_theme_files(self):
+        """Recolour the Openbox window theme and the dunst notifications from the shipped (Eclipse) files.
+        Written to the user's own folders, only when something changed."""
+        skin = self.skin_now()
+        panel, panel2, line, text, muted, accent, ink = SKIN_COLORS[skin]
+        if self.s['accent'] in ACCENT_INK:
+            accent, ink = self.s['accent'], ACCENT_INK[self.s['accent']]
+        light = SKINS[skin][1]
+        cmap = {'#13111b': panel, '#1b1826': panel2, '#2c2840': line, '#3a3550': line, '#4a4560': muted, '#6d6884': muted,
+                '#928da8': muted, '#8f6ff7': accent, '#c9bdf9': accent, '#ebe9f3': text, '#ffffff': text if light else '#ffffff'}
+        recolour = lambda t: re.sub(r'#[0-9a-fA-F]{6}', lambda m: cmap.get(m.group(0).lower(), m.group(0)), t)
+        share = os.path.normpath(os.path.join(SHELL_DIR, '..', '..'))
+        jobs = [(os.path.join(share, 'themes', 'Grimm', 'openbox-3', 'themerc'),
+                 os.path.join(GLib.get_user_data_dir(), 'themes', 'Grimm', 'openbox-3', 'themerc'), ['openbox', '--reconfigure']),
+                (os.path.join(share, 'grimm', 'dunstrc'), os.path.join(CONF_DIR, 'dunstrc'), None)]
+        for src, dst, after in jobs:
+            try:
+                with open(src, encoding='utf-8') as f:
+                    out = recolour(f.read())
+                try:
+                    with open(dst, encoding='utf-8') as f:
+                        if f.read() == out:
+                            continue
+                except OSError:
+                    pass
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                with open(dst + '.tmp', 'w', encoding='utf-8') as f:
+                    f.write(out)
+                os.replace(dst + '.tmp', dst)
+            except OSError as e:
+                log('theme file', dst, e)
+                continue
+            if after and have(after[0]) and os.environ.get('DISPLAY'):
+                self.spawn(after)
+            elif dst.endswith('dunstrc') and have('dunstctl'):
+                self.spawn(['dunstctl', 'reload', dst])
 
     # ---------- small helpers
     def spawn(self, argv):
@@ -755,9 +805,9 @@ class Shell:
         r = self.monitor_rect()
         top = r.y + BAR_H + GAP
         if panel == 'launcher':
-            w, h = 400, min(480, r.height - BAR_H - 2 * GAP)
+            w, h = 560, min(540, r.height - BAR_H - 2 * GAP)
             return r.x + DOCK_W + GAP, top, w, h
-        w, h = 330, min(760, r.height - BAR_H - 2 * GAP)
+        w, h = 360, min(760, r.height - BAR_H - 2 * GAP)
         return r.x + r.width - w - GAP, top, w, h
 
     def toggle_overlay(self, panel):
@@ -888,6 +938,8 @@ class Shell:
                 view.set_background_color(self.bg_rgba())
         if k == 'night':
             self.apply_night()
+        if k in ('skin', 'accent', 'auto'):
+            self.apply_theme_files()
         if k == 'dnd':
             self.apply_dnd()
         self.save_settings()

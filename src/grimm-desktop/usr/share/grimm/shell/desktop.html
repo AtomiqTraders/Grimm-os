@@ -48,7 +48,11 @@ body.perf #stage.art{background-image:url(wall-dark.jpg)}
 :root[data-skin="neon"] body.perf #stage.art{background-image:url(wall-cyber.jpg)}
 :root[data-skin="lake"] body.perf #stage.art,:root[data-skin="mist"] body.perf #stage.art{background-image:url(wall-light.jpg)}
 #hello{color:var(--muted);font-size:13px;margin-bottom:6px}
-#side{border-top:3px solid var(--accent)}
+#side{border-top:3px solid var(--accent);background:color-mix(in srgb,var(--panel) 84%,transparent);border-color:color-mix(in srgb,var(--line) 70%,transparent)}
+#side .big{font-size:46px;font-weight:200;letter-spacing:-.02em}
+body.perf #side{background:var(--panel)}
+.dsep{width:26px;height:1px;background:var(--line);margin:3px 0;flex:none}
+.db.on::before{left:-8px}
 .db.cur{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 </style>
 </head>
@@ -162,10 +166,12 @@ function poll() {
 
 /* ---------- dock ---------- */
 function renderDock(items) {
-  $('#dockApps').replaceChildren(...items.map(it => {
+  const firstOpen = items.findIndex(it => !it.pinned);
+  $('#dockApps').replaceChildren(...items.flatMap((it, i) => {
     const label = it.name + (it.running > 1 ? ' (' + it.running + ' windows)' : it.running ? ' (open)' : '');
-    return h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : ''), title: label, 'aria-label': label,
+    const b = h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : ''), title: label, 'aria-label': label,
       onclick: () => G.call('dock.click', { key: it.key }) }, appImg(it));
+    return i === firstOpen && i > 0 ? [h('i', { class: 'dsep', 'aria-hidden': 'true' }), b] : [b];  /* divider: pinned | open */
   }));
 }
 
