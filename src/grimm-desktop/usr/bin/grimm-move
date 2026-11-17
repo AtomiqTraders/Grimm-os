@@ -20,7 +20,8 @@ human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-0} byte
 EXCLUDES=(.cache .npm .local/share/Trash node_modules __pycache__ .venv venv
           Cache 'Code Cache' GPUCache GrShaderCache ShaderCache 'Service Worker' CacheStorage
           .thumbnails .local/share/recently-used.xbel
-          'grimm-move-*')  # earlier backups, and the one being written when DEST is inside the home folder
+          'grimm-move-*'   # earlier backups, and the one being written when DEST is inside the home folder
+          'live/chroot' 'live/cache' 'live/binary' 'live/.build' '*.hybrid.iso')  # live-build working folders and ISOs (root-owned, rebuildable)
 # Hidden things worth keeping in the default (non --everything) backup
 DOTS=(.ssh .gnupg .gitconfig .config/git .bashrc .bash_aliases .profile .zshrc .vimrc .npmrc .config/gh
       .local/share/fonts .fonts .local/share/applications .mozilla snap/firefox/common/.mozilla
@@ -80,14 +81,17 @@ export_() {
   mapfile -t list < <(items)
   mapfile -t exargs < <(tar_ex)
   if [ "$fs" = msdos ]; then  # FAT32 cannot hold files over 4 GB: split into parts
-    tar -C "$HOME" "${exargs[@]}" "${tr[@]}" --checkpoint=5000 --checkpoint-action=ttyout='  %{w}T\r' -cf - "${list[@]}" \
+    tar -C "$HOME" "${exargs[@]}" "${tr[@]}" --ignore-failed-read --checkpoint=5000 --checkpoint-action=ttyout='  %{w}T\r' -cf - "${list[@]}" \
       | "${comp[@]}" | split -b 3900M -d - "$dir/home.tar.$ext.part"
   else
-    tar -C "$HOME" "${exargs[@]}" "${tr[@]}" --checkpoint=5000 --checkpoint-action=ttyout='  %{w}T\r' -cf - "${list[@]}" \
+    tar -C "$HOME" "${exargs[@]}" "${tr[@]}" --ignore-failed-read --checkpoint=5000 --checkpoint-action=ttyout='  %{w}T\r' -cf - "${list[@]}" \
       | "${comp[@]}" > "$dir/home.tar.$ext"
   fi
   local rc=("${PIPESTATUS[@]}")
-  if [ "${rc[0]}" -gt 1 ] || [ "${rc[1]}" -ne 0 ]; then say ""; say "The backup failed (tar ${rc[0]}, compressor ${rc[1]}). See the messages above."; exit 1; fi
+  if [ "${rc[0]}" -gt 1 ] || [ "${rc[1]}" -ne 0 ]; then
+    rm -rf "$dir"
+    say ""; say "The backup failed (tar ${rc[0]}, compressor ${rc[1]}). See the messages above. Nothing was kept."; exit 1
+  fi
   say ""; say "Files saved."
 
   local wifi=false
