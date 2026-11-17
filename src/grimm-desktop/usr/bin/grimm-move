@@ -19,7 +19,8 @@ human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-0} byte
 # Never worth carrying: rebuilt by the apps themselves
 EXCLUDES=(.cache .npm .local/share/Trash node_modules __pycache__ .venv venv
           Cache 'Code Cache' GPUCache GrShaderCache ShaderCache 'Service Worker' CacheStorage
-          .thumbnails .local/share/recently-used.xbel)
+          .thumbnails .local/share/recently-used.xbel
+          'grimm-move-*')  # earlier backups, and the one being written when DEST is inside the home folder
 # Hidden things worth keeping in the default (non --everything) backup
 DOTS=(.ssh .gnupg .gitconfig .config/git .bashrc .bash_aliases .profile .zshrc .vimrc .npmrc .config/gh
       .local/share/fonts .fonts .local/share/applications .mozilla snap/firefox/common/.mozilla
