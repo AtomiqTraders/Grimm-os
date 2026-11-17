@@ -11,7 +11,7 @@ apt-get install -y -qq live-build ca-certificates >/dev/null
 
 # Fail fast if a package name is wrong, instead of 30 minutes into the build
 missing=""
-for p in $(grep -vhE '^\s*(#|$)' config/package-lists/*.list.chroot); do
+for p in $(grep -vhE '^\s*(#|$)' config/package-lists/grimm.list.*); do
   [ "$p" = grimm-desktop ] && continue
   apt-cache show "$p" >/dev/null 2>&1 || missing="$missing $p"
 done

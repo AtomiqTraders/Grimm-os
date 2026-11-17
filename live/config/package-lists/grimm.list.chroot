@@ -4,8 +4,14 @@
 live-boot
 live-config
 live-config-systemd
+# creates the live user (grimm / live); live-config silently skips it without this
+user-setup
 calamares
 calamares-settings-debian
+# the installer formats the EFI partition, unpacks the system and registers the bootloader
+dosfstools
+squashfs-tools
+efibootmgr
 
 # hardware support (Wi-Fi, sound, graphics firmware, CPU microcode)
 firmware-linux-free
@@ -106,7 +112,11 @@ redshift
 pcmanfm
 gvfs
 gvfs-backends
+gvfs-fuse
 udisks2
+# USB sticks and Windows disks (Move in reads backups from them)
+exfatprogs
+ntfs-3g
 xfce4-terminal
 firefox-esr
 webext-ublock-origin-firefox

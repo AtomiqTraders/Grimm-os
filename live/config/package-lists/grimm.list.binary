@@ -1,0 +1,12 @@
+# Packages kept in a small apt pool on the ISO itself (not installed in the live system).
+# Debian's installer helper (calamares-bootloader-config) runs `apt-get install grub-efi`
+# inside the new system from this pool. Without it the installed system cannot boot.
+# UEFI only for now: grub-pc (BIOS) conflicts with grub-efi-amd64 in a single apt run.
+grub-efi
+grub-efi-amd64
+grub-efi-amd64-bin
+grub-efi-amd64-unsigned
+grub-common
+grub2-common
+efibootmgr
+os-prober
