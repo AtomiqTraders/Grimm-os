@@ -46,6 +46,13 @@
     <keybind key="W-Up"><action name="Maximize"/></keybind>
     <keybind key="W-Down"><action name="Unmaximize"/></keybind>
     <keybind key="W-h"><action name="Iconify"/></keybind>
+    <!-- quarters: 1 2 = top left/right, 3 4 = bottom left/right; G centres the window -->
+    <keybind key="W-1"><action name="UnmaximizeFull"/><action name="MoveResizeTo"><x>0</x><y>0</y><width>50%</width><height>50%</height></action></keybind>
+    <keybind key="W-2"><action name="UnmaximizeFull"/><action name="MoveResizeTo"><x>-0</x><y>0</y><width>50%</width><height>50%</height></action></keybind>
+    <keybind key="W-3"><action name="UnmaximizeFull"/><action name="MoveResizeTo"><x>0</x><y>-0</y><width>50%</width><height>50%</height></action></keybind>
+    <keybind key="W-4"><action name="UnmaximizeFull"/><action name="MoveResizeTo"><x>-0</x><y>-0</y><width>50%</width><height>50%</height></action></keybind>
+    <keybind key="W-g"><action name="UnmaximizeFull"/><action name="MoveResizeTo"><x>center</x><y>center</y></action></keybind>
+    <keybind key="W-n"><action name="Execute"><command>grimmctl dnd</command></action></keybind>
     <keybind key="W-Left"><action name="UnmaximizeFull"/><action name="MoveResizeTo"><x>0</x><y>0</y><width>50%</width><height>100%</height></action></keybind>
     <keybind key="W-Right"><action name="UnmaximizeFull"/><action name="MoveResizeTo"><x>-0</x><y>0</y><width>50%</width><height>100%</height></action></keybind>
     <keybind key="XF86AudioRaiseVolume"><action name="Execute"><command>grimmctl volume up</command></action></keybind>

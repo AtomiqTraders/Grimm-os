@@ -12,6 +12,8 @@ body{border:1px solid var(--line);border-radius:0}
 .search:focus-within{border-color:var(--accent)}
 .search input{flex:1;min-width:0;background:none;border:0;outline:0}
 .lcols{flex:1;min-height:0;display:grid;grid-template-columns:118px 1fr;gap:8px}
+.lcols.searching{grid-template-columns:1fr}
+.lcols.searching #cats{display:none}
 .lcols>div{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0}
 .lcat{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;text-align:left;width:100%;color:var(--muted);font-size:13px}
 .lcat[aria-pressed="true"]{background:var(--panel2);color:var(--text)}
@@ -20,6 +22,7 @@ body{border:1px solid var(--line);border-radius:0}
 .lapp:hover,.lapp:focus-within,.lapp.first{background:var(--panel2)}
 .lapp>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;text-align:left}
 .lapp>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lsub{display:block;font-size:11px;color:var(--muted)}
 .lapp .pinb{opacity:0}
 .lapp:hover .pinb,.lapp:focus-within .pinb,.pinb[aria-pressed="true"]{opacity:1}
 .pinb[aria-pressed="true"]{color:var(--accent)}
@@ -48,7 +51,7 @@ body{border:1px solid var(--line);border-radius:0}
 </head>
 <body>
 <section id="launcher" class="panel" hidden aria-label="App launcher">
-  <label class="search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Search apps" aria-label="Search apps" autocomplete="off" spellcheck="false"></label>
+  <label class="search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Apps, settings, 12*7, > command, ? web" aria-label="Search apps, settings, or type a sum or command" autocomplete="off" spellcheck="false"></label>
   <div class="lcols"><div id="cats"></div><div id="apps"></div></div>
   <div class="lfoot"><span class="ava" id="ava">G</span><span id="uname">Grimm</span><span class="sp"></span>
     <button class="ibtn" id="setBtn" aria-label="Grimm Settings" title="Grimm Settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button></div>
@@ -59,26 +62,53 @@ body{border:1px solid var(--line);border-radius:0}
 <script>
 "use strict";
 let ST = null, cat = 'all';
-const CATS = [['all','All Apps'],['grimm','Grimm'],['trade','Trading'],['dev','Development'],['internet','Internet'],['media','Multimedia'],['office','Office'],['games','Games'],['util','Utilities'],['system','System']];
+const CATS = [['all','All Apps'],['grimm','Grimm'],['web','Web apps'],['dev','Development'],['internet','Internet'],['media','Multimedia'],['office','Office'],['games','Games'],['util','Utilities'],['system','System']];
 const hide = () => G.call('overlay', { panel: null });
 
 /* ---------- launcher ---------- */
+/* Typed shortcuts that live above the app list. Enter runs the first row. */
+const SET_HITS = [['wifi wi-fi wireless network internet', 'wifi', 'Wi-Fi'], ['bluetooth headphones pair', 'bt', 'Bluetooth'],
+  ['display brightness night light screen', 'display', 'Display and night light'], ['power battery saver performance', 'perf', 'Power and battery'],
+  ['sound volume audio speaker', 'sound', 'Sound'], ['theme appearance dark light cyberpunk wallpaper quote', 'look', 'Appearance'],
+  ['dock pin', 'dock', 'Dock'], ['install get apps web apps', 'apps', 'Get apps and web apps'], ['update upgrade', 'updates', 'Updates'],
+  ['about version system info', 'about', 'About this computer']];
+function actionRows(raw) {
+  const rows = [], q = raw.toLowerCase();
+  const row = (ic, label, sub, fn) => rows.push({ ic, label, sub, fn });
+  if (raw.startsWith('>')) { const cmd = raw.slice(1).trim(); if (cmd) row('term', 'Run: ' + cmd, 'Opens in a terminal', () => G.call('run', { cmd })); return rows; }
+  if (raw.startsWith('?')) { const t = raw.slice(1).trim(); if (t) row('globe', 'Search the web: ' + t, 'DuckDuckGo', () => G.call('web.search', { q: t })); return rows; }
+  const m = evalMath(raw);
+  if (m !== null) row('eq', '= ' + m.toLocaleString(undefined, { maximumFractionDigits: 10 }), 'Enter copies the result', () => G.call('clip.copy', { text: String(m) }));
+  if (q.length >= 3) {
+    SET_HITS.filter(([words]) => words.split(' ').some(w => w.startsWith(q))).slice(0, 2)
+      .forEach(([, sec, label]) => row('gear', label, 'Grimm Settings', () => G.call('builtin.open', { name: 'settings', section: sec })));
+    if ('lock'.startsWith(q)) row('lock', 'Lock the screen', '', () => G.call('power', { action: 'lock' }));
+    if ('sleep'.startsWith(q) || 'suspend'.startsWith(q)) row('moon', 'Sleep', '', () => G.call('power', { action: 'suspend' }));
+    if ('do not disturb'.startsWith(q) || q === 'dnd' || 'focus'.startsWith(q)) row('belloff', G.S.dnd ? 'Turn off Do Not Disturb' : 'Turn on Do Not Disturb', '', () => G.call('settings.set', { k: 'dnd', v: !G.S.dnd }));
+  }
+  return rows;
+}
 function drawLauncher() {
-  const q = $('#q').value.trim().toLowerCase();
+  const raw = $('#q').value.trim(), q = raw.toLowerCase();
+  $('.lcols').classList.toggle('searching', !!q);
   const apps = ST.apps;
   const present = new Set(apps.flatMap(a => a.cats));
   $('#cats').replaceChildren(...CATS.filter(([id]) => id === 'all' || present.has(id)).map(([id, name]) =>
     h('button', { class: 'lcat', 'aria-pressed': String(id === cat), onclick: () => { cat = id; drawLauncher(); } }, name)));
   const pins = new Set(G.S.pinned);
-  const list = apps.filter(a => q ? (a.name.toLowerCase().includes(q) || a.kw.includes(q)) : (cat === 'all' || a.cats.includes(cat)));
+  const acts = q ? actionRows(raw) : [];
+  const list = /^[>?]/.test(raw) ? [] : apps.filter(a => q ? (a.name.toLowerCase().includes(q) || a.kw.includes(q)) : (cat === 'all' || a.cats.includes(cat)));
   if (q) list.sort((a, b) => a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q) || a.name.localeCompare(b.name));
-  $('#apps').replaceChildren(...(list.length ? list.map((a, i) => {
+  if (q && !acts.length && !list.length) acts.push({ ic: 'globe', label: 'Search the web: ' + raw, sub: 'DuckDuckGo', fn: () => G.call('web.search', { q: raw }) });
+  const actEls = acts.map((r, i) => h('div', { class: 'lapp' + (i === 0 ? ' first' : '') },
+    h('button', { onclick: () => { r.fn(); hide(); }, title: r.label }, icon(r.ic, 'ai'), h('span', null, r.label, r.sub ? h('small', { class: 'lsub', text: r.sub }) : null))));
+  $('#apps').replaceChildren(...actEls, ...list.map((a, i) => {
     const pinned = pins.has(a.key);
-    return h('div', { class: 'lapp' + (q && i === 0 ? ' first' : '') },
+    return h('div', { class: 'lapp' + (q && !acts.length && i === 0 ? ' first' : '') },
       h('button', { onclick: () => launch(a.key), title: a.name }, appImg(a), h('span', { text: a.name })),
       h('button', { class: 'ibtn pinb', 'aria-pressed': String(pinned), 'aria-label': (pinned ? 'Unpin ' : 'Pin ') + a.name + (pinned ? ' from' : ' to') + ' the dock',
         title: pinned ? 'Unpin from dock' : 'Pin to dock', onclick: () => G.call('pin', { key: a.key, on: !pinned }) }, icon('pin')));
-  }) : [h('p', { class: 'note', style: 'padding:8px', text: 'No app matches "' + q + '".' })]));
+  }));
 }
 function launch(key) { G.call('apps.launch', { key }); hide(); }
 $('#q').addEventListener('input', drawLauncher);
@@ -128,6 +158,7 @@ function buildDash() {
   dash.profRow = h('div', { class: 'row qrow', hidden: true }, h('div', null, 'Power mode', h('small', { text: 'Saver makes the battery last longer' }), dash.prof));
   dash.sws = [
     segRow('Night light', 'Warmer screen in the evening', [['off', 'Off'], ['auto', 'Evening'], ['on', 'On']], () => G.S.night, v => G.call('settings.set', { k: 'night', v })),
+    swRow('Do Not Disturb', 'Holds notifications. Battery warnings still show.', () => G.S.dnd, v => G.call('settings.set', { k: 'dnd', v })),
     swRow('Performance Mode', 'For older laptops', () => G.S.perfNow, v => G.call('settings.set', { k: 'perf', v })),
     swRow('Auto theme', 'Light by day, dark by night', () => G.S.auto, v => G.call('settings.set', { k: 'auto', v }))];
   const qs = h('div', { class: 'card' }, h('h3', { text: 'Quick settings' }), dash.netRow, dash.volRow, dash.briRow, dash.profRow, ...dash.sws,

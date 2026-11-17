@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=TradingView
-Comment=Charts in your browser
-Exec=xdg-open https://www.tradingview.com/chart/
-Icon=grimm-tradingview
-Categories=Network;X-Grimm-Trading;
-Keywords=charts;trading;tv;

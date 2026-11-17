@@ -1,7 +1,7 @@
-PRETTY_NAME="Grimm OS 0.1 (Eclipse)"
+PRETTY_NAME="Grimm OS 0.3 (Eclipse)"
 NAME="Grimm OS"
-VERSION_ID="0.1"
-VERSION="0.1 (Eclipse)"
+VERSION_ID="0.3"
+VERSION="0.3 (Eclipse)"
 VERSION_CODENAME=eclipse
 ID=grimm
 ID_LIKE=debian

@@ -47,6 +47,10 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   bt: '<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  belloff: '<path d="M8.5 5.2A6 6 0 0 1 18 11v4M6 11v5l-2 2h13M10 20a2 2 0 0 0 4 0M3 3l18 18"/>',
+  term: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/>',
+  eq: '<path d="M6 9h12M6 15h12"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   leaf: '<path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l7-7"/>',
 };
 (function injectIcons() {
@@ -98,6 +102,20 @@ function throttled(fn) {
   let busy = false, next = null;
   const go = v => { busy = true; Promise.resolve(fn(v)).catch(() => {}).finally(() => { busy = false; if (next !== null) { const n = next; next = null; go(n); } }); };
   return v => { if (busy) next = v; else go(v); };
+}
+/* Safe arithmetic for the launcher: + - * / ^, brackets, and % as "per cent". No eval. */
+function evalMath(src) {
+  const s = src.replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '');
+  if (!/^[\d.+\-*/^%()]+$/.test(s) || !/\d/.test(s) || !/[+\-*/^%()]/.test(s.replace(/^-/, ''))) return null;
+  let i = 0; const peek = () => s[i];
+  const num = () => { const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i)); if (!m) throw 0; i += m[0].length; return parseFloat(m[0]); };
+  const atom = () => { if (peek() === '(') { i++; const v = expr(); if (s[i++] !== ')') throw 0; return v; } return num(); };
+  const post = () => { let v = atom(); while (peek() === '%') { i++; v /= 100; } return v; };
+  const pow = () => { const b = post(); if (peek() === '^') { i++; return Math.pow(b, unary()); } return b; };
+  const unary = () => { if (peek() === '-') { i++; return -unary(); } if (peek() === '+') { i++; return unary(); } return pow(); };
+  const term = () => { let v = unary(); while (peek() === '*' || peek() === '/') { const o = s[i++]; const r = unary(); v = o === '*' ? v * r : v / r; } return v; };
+  const expr = () => { let v = term(); while (peek() === '+' || peek() === '-') { const o = s[i++]; const r = term(); v = o === '+' ? v + r : v - r; } return v; };
+  try { const v = expr(); return i === s.length && isFinite(v) ? parseFloat(v.toPrecision(12)) : null; } catch (e) { return null; }
 }
 function fmtAgo(s) {
   if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago';

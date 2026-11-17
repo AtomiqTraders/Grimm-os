@@ -1,6 +1,11 @@
 # Grimm OS: notes for Claude
 
-Sanskar's own Linux OS. It uses the Linux kernel and Debian 13 ("trixie") packages, so apt works, with a fully custom Grimm desktop and branding on top. The target is old low-spec laptops (4 GB RAM, dual-core, integrated graphics). **Performance comes before decorative effects.**
+A Linux OS that makes old laptops feel fast and calm. It uses the Linux kernel and Debian 13 ("trixie") packages, so apt works, with a fully custom Grimm desktop and branding on top. The target is old low-spec laptops (4 GB RAM, dual-core, integrated graphics). **Performance comes before decorative effects.**
+
+Product principles (Claude directs this project; Sanskar handed it over in 0.3):
+- Nothing runs that the user didn't ask for. Every feature has to justify its RAM and idle CPU.
+- Defaults suit anyone. Personal things (sites, pins, to-dos) are set up by the user in Settings, never shipped in the package.
+- Prefer one general tool over many specific ones (web apps instead of hard-coded site shortcuts; the launcher as a command bar).
 
 ## How it fits together
 - `src/grimm-desktop/` is the tree for the `grimm-desktop` .deb. Its paths mirror where the files install on the system.
@@ -18,7 +23,10 @@ Sanskar's own Linux OS. It uses the Linux kernel and Debian 13 ("trixie") packag
     - power via systemctl and dm-tool; power modes via powerprofilesctl
     - night light via one-shot `redshift -O` (no daemon), checked by the 60 s timer
     - updates via `apt list --upgradable` every 6 h; installs run `grimm-update` in a terminal
-    - notification history via `dunstctl history`
+    - notification history via `dunstctl history`; Do Not Disturb via `dunstctl set-pause-level 50` (critical notifications override at 60)
+    - web apps: `.desktop` files named `grimm-web-*` in `~/.local/share/applications`, category `X-Grimm-Web`
+    - launcher actions: `clip.copy` (Gtk clipboard), `run` (terminal), `web.search`; the sum parser is `evalMath` in common.js (no eval)
+    - End task (`proc.end`) sends SIGTERM to the user's own processes only and refuses anything in `PROTECTED`
     - a `grimmctl` unix socket
   - `usr/share/grimm/shell/` holds the UI pages:
     - `desktop.html`, `overlay.html` and `app.html` (`?app=notes|calc|monitor|settings`)
@@ -39,8 +47,9 @@ Sanskar's own Linux OS. It uses the Linux kernel and Debian 13 ("trixie") packag
 - The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
 - Run scripts with `bash script.sh`, because executable bits can get lost when files are copied.
 
-## Status (0.2)
+## Status (0.3)
 - Tested in an Xvfb plus Openbox session: shell, dock, launcher, dashboard, built-in apps, themes, boot splash, and the .deb install/remove scripts.
+- 0.3 additions (launcher actions, web apps, Do Not Disturb, End task) were checked in Xvfb. Quarter snapping and Do Not Disturb with a real dunst are untested.
 - 0.2 additions were checked in Xvfb against real bluetoothctl, powerprofilesctl and apt. Night light, xss-lock, maim, tap-to-click, BFQ and the Firefox policies still need a real session.
 - Not tested yet:
   - the ISO build

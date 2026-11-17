@@ -1,25 +1,34 @@
-# Grimm OS 0.2 (Eclipse)
+# Grimm OS 0.3 (Eclipse)
 
-Your own Linux OS: the Linux kernel and Debian 13 packages underneath (so `apt` works), and everything you see is Grimm. That covers the boot splash, login screen, desktop, dock, launcher, dashboard, Settings, window theme, installer and the OS name.
+**Grimm OS makes an old laptop feel fast and calm.** Nothing runs that you didn't ask for, every feature has to justify its memory, and the whole desktop idles at well under 1% CPU.
 
-Built for old laptops: 4 GB RAM, dual-core, integrated graphics.
+The Linux kernel and Debian 13 packages are underneath (so `apt` works), and everything you see is Grimm. That covers the boot splash, login screen, desktop, dock, launcher, dashboard, Settings, window theme, installer and the OS name.
+
+Built for 4 GB RAM, dual-core, integrated graphics.
 
 ## What you get
 
 - **Boot splash**: Grimm logo with pulsing dots, plus a password prompt for encrypted disks.
 - **Login screen**: LightDM with the Grimm wallpaper and avatar.
 - **Desktop**: top bar (active app, Wi-Fi, volume, battery, clock), dock, and a clock/CPU/RAM/disk widget.
-- **Launcher** (Super+Space): search, categories (Trading, Development, Internet…), and pin to dock.
+- **Launcher** (Super+Space) is also a command bar:
+  - type an app name to open it; pin apps to the dock from here
+  - type a setting (`wifi`, `bluetooth`, `night`) to jump straight to it
+  - type a sum like `2400*1.5%` and press Enter to copy the answer
+  - type `> command` to run it in a terminal, or `? words` to search the web
+  - `lock`, `sleep` and `dnd` work too
+- **Web apps**: turn any site into a launcher app in Settings → Get apps, with one-click suggestions such as WhatsApp, Discord, Spotify and YouTube. They open as browser tabs, so they cost no extra memory.
+- **Do Not Disturb** (Super+N, or the dashboard): holds notifications back. Battery warnings still get through.
 - **Dashboard** (click the clock): calendar, Wi-Fi, volume, brightness, power mode (Saver / Balanced / Fast), night light, Performance Mode, auto theme, recent notifications, to-do list, and Lock / Sleep / Log out / Restart / Shut down.
-- **Built-in apps**: Notes, Calculator, System Monitor (real CPU/RAM/swap/disk, top programs, battery health), and Grimm Settings (themes, display, power, Wi-Fi, Bluetooth, sound, dock order, Get apps, Updates, About).
+- **Built-in apps**: Notes, Calculator, System Monitor (real CPU/RAM/swap/disk, top programs with End task, battery health), and Grimm Settings (themes, display, power, Wi-Fi, Bluetooth, sound, dock order, Get apps, Updates, About).
 - **Laptop basics**: tap-to-click, lock on lid close and after 10 minutes idle, battery warnings at 15% and 5% (sleeps at 3%), popups for volume and brightness keys, screenshots.
 - **Updates**: security updates install by themselves daily; everything else is offered in Settings → Updates.
 - **Themes**: Dark, Cyberpunk and Light, plus auto theme by time of day.
 - **Performance Mode**: turns itself on with 4 GB RAM or 2 CPU threads. It removes transitions and shadows, uses a pre-rendered wallpaper and refreshes stats less often.
 - **Low-RAM helpers**: zram (compressed swap in RAM) and earlyoom (closes a runaway app before the system freezes), with memory settings tuned for zram.
 - **Old-hardware tuning**: the BFQ scheduler on spinning hard drives, video decoding on the graphics chip (Firefox and mpv), Firefox capped at 4 content processes with tab unloading and uBlock Origin, and thermald for Intel CPUs.
-- **Apps included**: Firefox ESR, PCManFM (files), Xfce Terminal, Mousepad, mpv. TradingView, MyFundedPerps, Railway, Discord (web) and Spotify (web) are browser shortcuts.
-- **Get apps**: Discord, VS Code and Spotify install from Settings → Get apps, using their official sources. On 4 GB of RAM the web versions are the lighter choice.
+- **Apps included**: Firefox ESR, PCManFM (files), Xfce Terminal, Mousepad, mpv.
+- **Get apps**: Discord, VS Code and Spotify install from Settings → Get apps, using their official sources. On 4 GB of RAM a web app is the lighter choice.
 
 ## 1. Build the ISO (on your Ubuntu PC)
 
@@ -33,7 +42,7 @@ cd ~/projects/grimm-os
 bash build.sh
 ```
 
-It takes 20–60 minutes. The result is `dist/grimm-os-0.1-amd64.hybrid.iso`.
+It takes 20–60 minutes. The result is `dist/grimm-os-0.3-amd64.hybrid.iso`.
 
 The build checks every package name against Debian 13 first. If a name is wrong, it stops in the first minute and tells you which one.
 
@@ -43,7 +52,7 @@ Give the VM the same specs as the old laptop, so you see the real experience:
 
 ```bash
 sudo apt install qemu-system-x86 ovmf
-qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -vga std -cdrom dist/grimm-os-0.1-amd64.hybrid.iso
+qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -vga std -cdrom dist/grimm-os-0.3-amd64.hybrid.iso
 ```
 
 VirtualBox or GNOME Boxes also work: 4 GB RAM, 2 CPUs, boot from the ISO.
@@ -53,7 +62,7 @@ The live session logs in automatically as `grimm`. The password is `live`, which
 ## 3. Put it on a USB stick and install
 
 - **Easiest:** copy the ISO onto a [Ventoy](https://www.ventoy.net) USB.
-- **Or:** `sudo dd if=dist/grimm-os-0.1-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync`. Check `sdX` with `lsblk` first, because this erases that drive.
+- **Or:** `sudo dd if=dist/grimm-os-0.3-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync`. Check `sdX` with `lsblk` first, because this erases that drive.
 
 Boot from the USB, try it live, then click **Install Grimm OS**.
 
@@ -71,6 +80,9 @@ Boot from the USB, try it live, then click **Install Grimm OS**.
 | Super+Left / Right | Snap window to half the screen |
 | Super+Up / Down | Maximize / restore |
 | Super+H | Minimize |
+| Super+1 / 2 / 3 / 4 | Snap window to the top-left / top-right / bottom-left / bottom-right quarter |
+| Super+G | Centre the window |
+| Super+N | Do Not Disturb on/off |
 | Print | Screenshot of the whole screen |
 | Shift+Print or Super+Shift+S | Screenshot of an area |
 | Alt+Print | Screenshot of the active window |
@@ -130,7 +142,9 @@ The first build or first boot may need a fix or two. Send me the error or a phot
 **New in 0.2, checked in a virtual X screen against this PC's real Bluetooth, power-profiles-daemon and apt:** Display, Power, Bluetooth and Updates pages, the dashboard additions, battery health, brightness keys, and the notification list.
 **Not tested yet:** pairing a new Bluetooth device, the night light (redshift), xss-lock locking, screenshots (maim), tap-to-click, BFQ, and the Firefox policies, because they need a real Grimm OS session.
 
-**Known limits in 0.2:**
+**New in 0.3, checked in a virtual X screen:** the command-bar launcher (sums, settings, commands, web search, copy to clipboard), adding and removing web apps, Do Not Disturb and its bar icon, End task (including its refusal to end session programs), and the new defaults. **Not tested yet:** the Super+1 to 4 snapping and Do Not Disturb against a real dunst.
+
+**Known limits in 0.3:**
 - Single monitor (the desktop uses the primary screen).
 - X11 only.
 - 64-bit PCs only.

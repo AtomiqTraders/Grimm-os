@@ -53,6 +53,7 @@ body.perf #stage{background:#08070d url(wall-dark.jpg) center/cover no-repeat}
   <span id="title"></span>
   <span class="sp"></span>
   <button id="perfChip" class="chip" hidden title="Turn Performance Mode off">Performance Mode</button>
+  <button id="dndBtn" class="bb" hidden title="Do Not Disturb is on. Click to turn it off." aria-label="Turn off Do Not Disturb"><svg class="ic" aria-hidden="true"><use href="#i-belloff"/></svg></button>
   <button id="netBtn" class="bb" aria-label="Network"></button>
   <button id="volBtn" class="bb" aria-label="Volume"></button>
   <span id="bat" class="bb" hidden></span>
@@ -91,7 +92,7 @@ body.perf #stage{background:#08070d url(wall-dark.jpg) center/cover no-repeat}
     </g>
     <g id="city" hidden></g>
   </svg>
-  <div id="brand"><b>GRIMM OS</b><span>DREAM · FOCUS · EXECUTE</span></div>
+  <div id="brand"><b>GRIMM OS</b></div>
   <aside id="side" aria-label="Clock and system">
     <div class="big" id="sideTime"></div>
     <div class="date" id="sideDate"></div>
@@ -184,6 +185,7 @@ function renderBat(bt) {
 function look(s) {
   applyLook(s); wallFor(s.skinNow);
   $('#perfChip').hidden = !s.perfNow;
+  $('#dndBtn').hidden = !s.dnd;
   $('#quote').textContent = '“' + (s.quote || 'Better things are coming.') + '”';
   if (s.perfNow) { $('#spCpu').setAttribute('points', ''); $('#spRam').setAttribute('points', ''); }
 }
@@ -196,6 +198,7 @@ $('#netBtn').onclick = () => panel('dash');
 $('#volBtn').onclick = () => panel('dash');
 $('#powerBtn').onclick = () => panel('dash');
 $('#perfChip').onclick = () => G.call('settings.set', { k: 'perf', v: false });
+$('#dndBtn').onclick = () => G.call('settings.set', { k: 'dnd', v: false });
 
 G.on('settings', look);
 G.on('dock', renderDock);

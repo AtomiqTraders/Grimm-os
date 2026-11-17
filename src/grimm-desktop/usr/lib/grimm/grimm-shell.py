@@ -13,6 +13,7 @@ import json
 import os
 import pwd
 import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -39,7 +40,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.1.0'
+VERSION = '0.3.0'
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
 RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
@@ -49,26 +50,31 @@ DEBUG = bool(os.environ.get('GRIMM_DEBUG'))
 EXIT_RELOAD = 75
 BAR_H, DOCK_W, GAP = 38, 56, 8
 
-DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'grimm-tradingview.desktop', 'discord.desktop',
-                  'com.spotify.Client.desktop', 'spotify.desktop', 'code.desktop', 'xfce4-terminal.desktop']
+DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'xfce4-terminal.desktop', 'org.xfce.mousepad.desktop',
+                  'grimm:settings']
 BUILTINS = {  # name: (title, theme icon, default size)
     'notes': ('Notes', 'accessories-text-editor', (540, 400)),
     'calc': ('Calculator', 'accessories-calculator', (300, 440)),
     'monitor': ('System Monitor', 'utilities-system-monitor', (500, 560)),
     'settings': ('Grimm Settings', 'preferences-system', (780, 540)),
 }
-CAT_MAP = [('trade', {'X-Grimm-Trading', 'Finance'}), ('dev', {'Development'}),
+CAT_MAP = [('web', {'X-Grimm-Web'}), ('dev', {'Development'}),
            ('media', {'AudioVideo', 'Audio', 'Video', 'Graphics'}), ('internet', {'Network'}),
-           ('office', {'Office'}), ('games', {'Game'}), ('system', {'System', 'Settings'}),
+           ('office', {'Office', 'Finance'}), ('games', {'Game'}), ('system', {'System', 'Settings'}),
            ('util', {'Utility', 'Accessories'})]
 HIDE_IDS = {'install-debian.desktop', 'calamares.desktop', 'debian-xterm.desktop', 'debian-uxterm.desktop',
             'openbox.desktop', 'lxpolkit.desktop', 'pcmanfm-desktop-pref.desktop'}
-SETTING_KEYS = {'skin': str, 'auto': bool, 'perf': bool, 'calm': bool, 'quote': str, 'night': str}
+SETTING_KEYS = {'skin': str, 'auto': bool, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool}
 SETTING_CHOICES = {'skin': ('dark', 'cyber', 'light'), 'night': ('off', 'on', 'auto')}
 NIGHT_K = 4200  # night light colour temperature
 BAT_ALERTS = ((3, 'critical', 'Battery at {}%', 'Grimm OS will sleep in 30 seconds unless you plug in.'),
               (5, 'critical', 'Battery at {}%', 'Plug in now.'),
               (15, 'normal', 'Battery low: {}%', 'Plug in soon.'))
+WEB_PREFIX = 'grimm-web-'
+# End task never touches the session itself: killing these would log you out or break sound
+PROTECTED = {'Xorg', 'openbox', 'lightdm', 'systemd', 'dbus-daemon', 'dbus-broker', 'pipewire', 'pipewire-pulse',
+             'wireplumber', 'dunst', 'lxpolkit', 'xss-lock', 'grimm-shell-loo', 'python3', 'WebKitWebProcess',
+             'WebKitNetworkProcess', 'sh', 'bash', '(sd-pam)', 'gvfsd', 'at-spi-bus-laun', 'at-spi2-registr'}
 MAC_RE = re.compile(r'^[0-9A-F]{2}(:[0-9A-F]{2}){5}$')
 ASYNC = object()
 
@@ -268,13 +274,14 @@ class Shell:
         self.read_volume()
         self.read_bright()
         self.apply_night()
+        GLib.timeout_add_seconds(3, lambda: self.apply_dnd() and False)  # dunst starts alongside the shell
         GLib.timeout_add_seconds(60, self.minute)
 
     # ---------- settings
     def load_settings(self):
         s = load_json('settings.json', {})
         d = {'skin': 'dark', 'auto': False, 'perf': None, 'calm': False, 'quote': 'Better things are coming.',
-             'night': 'off', 'pinned': list(DEFAULT_PINNED)}
+             'night': 'off', 'dnd': False, 'pinned': list(DEFAULT_PINNED)}
         d.update({k: v for k, v in s.items() if k in d})
         for k, ok in SETTING_CHOICES.items():
             if d[k] not in ok:
@@ -331,6 +338,12 @@ class Shell:
         if have('redshift'):
             self.spawn(['redshift', '-m', 'randr', '-P', '-O', str(NIGHT_K)] if want else ['redshift', '-m', 'randr', '-x'])
         return True
+
+    # ---------- Do Not Disturb: dunst holds notifications back until it ends.
+    # Pause level 50, so critical ones (battery) still get through: dunstrc gives them override_pause_level 60.
+    def apply_dnd(self):
+        if have('dunstctl'):
+            self.spawn(['dunstctl', 'set-pause-level', '50' if self.s['dnd'] else '0'])
 
     # ---------- small helpers
     def spawn(self, argv):
@@ -456,7 +469,7 @@ class Shell:
         self.monitors = []
         for d in self.app_dirs():
             try:
-                os.makedirs(d, exist_ok=True) if d.startswith(os.path.expanduser('~')) else None
+                os.makedirs(d, exist_ok=True) if d == os.path.join(GLib.get_user_data_dir(), 'applications') else None
                 m = Gio.File.new_for_path(d).monitor_directory(Gio.FileMonitorFlags.NONE, None)
                 m.connect('changed', self.on_apps_changed)
                 self.monitors.append(m)
@@ -804,6 +817,8 @@ class Shell:
                 view.set_background_color(self.bg_rgba())
         if k == 'night':
             self.apply_night()
+        if k == 'dnd':
+            self.apply_dnd()
         self.save_settings()
 
     def cmd_apps_all(self, a, done, win):
@@ -863,8 +878,7 @@ class Shell:
         os.replace(tmp, os.path.join(CONF_DIR, 'notes.txt'))
 
     def cmd_todos_get(self, a, done, win):
-        return load_json('todos.json', [{'t': 'Finish Grimm OS v2', 'd': False}, {'t': 'Backtest EURUSD', 'd': False},
-                                        {'t': 'Workout', 'd': False}])
+        return load_json('todos.json', [])
 
     def cmd_todos_set(self, a, done, win):
         items = [{'t': str(i.get('t', ''))[:200], 'd': bool(i.get('d'))} for i in (a.get('items') or [])[:200]]
@@ -1008,6 +1022,87 @@ class Shell:
     def cmd_net_radio(self, a, done, win):
         self.run(['nmcli', 'radio', 'wifi', 'on' if a.get('on') else 'off'], lambda c, o: (done(c == 0, o.strip()), self.refresh_net()))
         return ASYNC
+
+    # ---------- web apps: any site as a launcher entry (a .desktop file in ~/.local/share/applications)
+    def web_dir(self):
+        return os.path.join(GLib.get_user_data_dir(), 'applications')
+
+    def cmd_webapps_list(self, a, done, win):
+        return sorted(({'key': k, 'name': v['name'], 'icon': v['icon'], 'url': v['info'].get_string('X-Grimm-Url') or ''}
+                       for k, v in self.apps.items() if k.startswith(WEB_PREFIX) and v['info']), key=lambda x: x['name'].lower())
+
+    def cmd_webapps_add(self, a, done, win):
+        name = ' '.join(str(a.get('name', '')).split())[:40]
+        url = str(a.get('url', '')).strip()
+        if url and '://' not in url:
+            url = 'https://' + url
+        if not name or not re.match(r'^https?://[^\s"\'`$\\]+$', url) or len(url) > 500:
+            raise ValueError('Give it a name and a web address like example.com')
+        slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'app'
+        icon = slug if self.theme.has_icon(slug) else 'web-browser'
+        exec_url = url.replace('%', '%%')  # % is special in desktop-file Exec lines
+        os.makedirs(self.web_dir(), exist_ok=True)
+        path = os.path.join(self.web_dir(), WEB_PREFIX + slug + '.desktop')
+        with open(path + '.tmp', 'w', encoding='utf-8') as f:
+            f.write('[Desktop Entry]\nType=Application\nName=%s\nComment=Opens %s in your browser\nExec=xdg-open "%s"\n'
+                    'Icon=%s\nCategories=Network;X-Grimm-Web;\nX-Grimm-Url=%s\n' % (name, url, exec_url, icon, url))
+        os.replace(path + '.tmp', path)
+        self._rescan()  # right away, so the launcher and this page see it now
+        return {'key': WEB_PREFIX + slug + '.desktop'}
+
+    def cmd_webapps_remove(self, a, done, win):
+        key = str(a.get('key', ''))
+        if not re.match(r'^' + WEB_PREFIX + r'[a-z0-9-]+\.desktop$', key):
+            raise ValueError('Not a web app')
+        try:
+            os.unlink(os.path.join(self.web_dir(), key))
+        except FileNotFoundError:
+            pass
+        self.s['pinned'] = [k for k in self.s['pinned'] if k != key]
+        self.save_settings()
+        self._rescan()
+
+    # ---------- launcher actions
+    def cmd_clip_copy(self, a, done, win):
+        cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        cb.set_text(str(a.get('text', ''))[:10000], -1)
+        cb.store()
+
+    def cmd_run(self, a, done, win):
+        cmd = str(a.get('cmd', '')).strip()
+        if not cmd:
+            raise ValueError('Type a command after >')
+        # keep the window open afterwards so the output can be read
+        self.terminal('sh -c ' + shlex.quote(cmd + '; echo; echo "[finished, press Enter to close]"; read _'))
+
+    def cmd_web_search(self, a, done, win):
+        q = str(a.get('q', '')).strip()
+        if q:
+            Gio.AppInfo.launch_default_for_uri('https://duckduckgo.com/?q=' + GLib.uri_escape_string(q, None, True), None)
+
+    # ---------- End task (System Monitor)
+    def cmd_proc_end(self, a, done, win):
+        name = str(a.get('name', ''))
+        if not name or name in PROTECTED:
+            raise ValueError('Grimm OS will not end ' + (name or 'that') + ': the session needs it.')
+        me, uid, n = os.getpid(), os.getuid(), 0
+        for pid in os.listdir('/proc'):
+            if not pid.isdigit() or int(pid) == me:
+                continue
+            try:
+                with open('/proc/%s/status' % pid) as f:
+                    st = dict(l.split(':', 1) for l in f if ':' in l)
+            except OSError:
+                continue
+            if st.get('Name', '').strip() == name and int(st.get('Uid', '-1').split()[0]) == uid:
+                try:
+                    os.kill(int(pid), signal.SIGTERM)
+                    n += 1
+                except OSError:
+                    pass
+        if not n:
+            raise ValueError('Nothing to end: it is not running as you.')
+        return n
 
     # ---------- screen brightness (brightnessctl, which goes through logind: no root needed)
     def read_bright(self, then=None):
@@ -1328,7 +1423,7 @@ class Shell:
         for pid in os.listdir('/proc'):
             if not pid.isdigit():
                 continue
-            name, kb, ppid = None, 0, 0
+            name, kb, ppid, puid = None, 0, 0, -1
             try:
                 with open('/proc/%s/status' % pid) as f:
                     for line in f:
@@ -1338,13 +1433,16 @@ class Shell:
                             ppid = int(line.split()[1])
                         elif line.startswith('VmRSS:'):
                             kb = int(line.split()[1])
+                        elif line.startswith('Uid:'):
+                            puid = int(line.split()[1])
             except (OSError, ValueError, IndexError):
                 continue
             parent[int(pid)], rss[int(pid)] = ppid, kb
             if kb and name:
-                g = groups.setdefault(name, [0, 0])
+                g = groups.setdefault(name, [0, 0, False])
                 g[0] += kb
                 g[1] += 1
+                g[2] = g[2] or puid == os.getuid()
         me, shell = os.getpid(), 0
         for pid, kb in rss.items():  # this process plus its WebKit children
             p, hops = pid, 0
@@ -1353,7 +1451,7 @@ class Shell:
             if p == me:
                 shell += self.pss_kb(pid, kb)
         top = sorted(groups.items(), key=lambda x: -x[1][0])[:n]
-        return [{'name': k, 'kb': v[0], 'n': v[1]} for k, v in top], shell
+        return [{'name': k, 'kb': v[0], 'n': v[1], 'end': v[2] and k not in PROTECTED} for k, v in top], shell
 
     @staticmethod
     def pss_kb(pid, fallback):
@@ -1457,6 +1555,12 @@ class Shell:
                 self.step_bright(step)
         elif cmd == 'updates':
             self.check_updates()
+        elif cmd == 'dnd':
+            self.s['dnd'] = not self.s['dnd']
+            self.apply_dnd()
+            self.save_settings()
+            if not self.s['dnd']:
+                self.notify('Do Not Disturb is off', '', 'low', 'notifications')
         elif cmd == 'reload':
             self.quit(EXIT_RELOAD)
         elif cmd == 'quit':

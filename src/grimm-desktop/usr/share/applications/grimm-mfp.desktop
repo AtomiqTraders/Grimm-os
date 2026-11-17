@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=MyFundedPerps
-Comment=Prop firm dashboard in your browser
-Exec=xdg-open https://myfundedperpetuals.com/
-Icon=grimm-mfp
-Categories=Network;X-Grimm-Trading;
-Keywords=prop;funded;trading;

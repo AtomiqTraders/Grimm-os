@@ -33,3 +33,6 @@
     appname = "Grimm OSD"
     history_ignore = yes
     timeout = 1.2
+[grimm-critical]
+    msg_urgency = critical
+    override_pause_level = 60

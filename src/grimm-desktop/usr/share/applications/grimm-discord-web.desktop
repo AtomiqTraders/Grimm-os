@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Discord (web)
-Comment=Chat in your browser: much lighter than the desktop app
-Exec=xdg-open https://discord.com/app
-Icon=discord
-Categories=Network;InstantMessaging;
-Keywords=chat;voice;servers;

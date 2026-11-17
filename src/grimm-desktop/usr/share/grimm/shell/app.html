@@ -143,15 +143,24 @@ function monitor() {
   const spC = document.createElementNS(NS, 'polyline'), spR = document.createElementNS(NS, 'polyline');
   const spark = p => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'spark'); s.setAttribute('viewBox', '0 0 100 22'); s.setAttribute('preserveAspectRatio', 'none'); s.append(p); return s; };
   const tC = tile('cpu', 'CPU'), tR = tile('ram', 'Memory'); tC.append(spark(spC)); tR.append(spark(spR));
+  const endMsg = h('p', { class: 'note', style: 'margin-top:8px' });
   const body = h('tbody'), shell = h('b'), up = h('b'), cores = h('b'), batT = h('dt', { text: 'Battery health', hidden: true }), bat = h('dd', { hidden: true });
   root.append(h('div', { class: 'pad' },
     h('div', { class: 'tiles' }, tC, tR, tile('swap', 'Swap'), tile('disk', 'Disk (/)')),
     h('h2', { text: 'Overview' }),
     h('dl', { class: 'kv' }, h('dt', { text: 'Grimm shell memory (PSS)' }), h('dd', null, shell), h('dt', { text: 'Uptime' }), h('dd', null, up), h('dt', { text: 'CPU threads' }), h('dd', null, cores), batT, bat),
     h('h2', { text: 'Using the most memory' }),
-    h('table', { class: 'procs' }, h('thead', null, h('tr', null, h('th', { text: 'Program' }), h('th', { text: 'Processes' }), h('th', { text: 'Memory' }))), body),
+    h('table', { class: 'procs' }, h('thead', null, h('tr', null, h('th', { text: 'Program' }), h('th', { text: 'Processes' }), h('th', { text: 'Memory' }), h('th', { 'aria-label': 'Actions' }))), body),
+    endMsg,
     h('p', { class: 'note', style: 'margin-top:8px', text: 'Memory is resident memory per program, added up across its processes. Shared libraries count once per process, so totals run a little high.' })));
-  const hc = [], hr = []; let t = 0;
+  const hc = [], hr = []; let t = 0, armed = null;
+  /* End asks twice: the first click turns the button red for 4 seconds */
+  const endBtn = p => { const b = h('button', { class: 'btn ghost', style: 'height:24px;font-size:12px', text: armed === p.name ? 'Sure?' : 'End' });
+    if (armed === p.name) b.classList.replace('ghost', 'danger');
+    b.onclick = () => {
+      if (armed !== p.name) { armed = p.name; b.textContent = 'Sure?'; b.classList.replace('ghost', 'danger'); setTimeout(() => { if (armed === p.name) { armed = null; b.textContent = 'End'; b.classList.replace('danger', 'ghost'); } }, 4000); return; }
+      armed = null; G.call('proc.end', { name: p.name }).then(n => { endMsg.textContent = 'Ended ' + p.name + ' (' + n + ' process' + (n === 1 ? '' : 'es') + ').'; poll(); }).catch(e => { endMsg.textContent = e.message; });
+    }; return b; };
   const set = (id, pct, big, small) => { T[id].b.textContent = big; T[id].s.textContent = small; setMeter(T[id].m, pct); };
   function draw(s) {
     const rp = s.mem.total ? s.mem.used / s.mem.total * 100 : 0;
@@ -164,7 +173,7 @@ function monitor() {
     spC.setAttribute('points', sparkPoints(hc, 100)); spR.setAttribute('points', sparkPoints(hr, 100));
     shell.textContent = fmtBytes(s.shellKb); up.textContent = fmtUptime(s.uptime); cores.textContent = s.cores;
     batT.hidden = bat.hidden = !s.batHealth; if (s.batHealth) bat.textContent = batHealthText(s.batHealth);
-    body.replaceChildren(...s.procs.map(p => h('tr', null, h('td', { text: p.name }), h('td', { text: p.n }), h('td', { text: fmtBytes(p.kb) }))));
+    body.replaceChildren(...s.procs.map(p => h('tr', null, h('td', { text: p.name }), h('td', { text: p.n }), h('td', { text: fmtBytes(p.kb) }), h('td', null, p.end ? endBtn(p) : null))));
   }
   function poll() { clearTimeout(t); if (document.hidden) return; G.call('stats', { procs: true }).then(draw).finally(() => { t = setTimeout(poll, 2000); }); }
   document.addEventListener('visibilitychange', poll);
@@ -363,7 +372,26 @@ function settings() {
       syncs = [draw]; draw();
     },
     apps() {
-      head('Get apps', 'Installs from the official sources in a terminal window. You will be asked for your password.');
+      head('Get apps', 'Web apps are the lightest way to use a service: they open as a browser tab and cost no extra memory.');
+      const SUGGEST = [['WhatsApp', 'web.whatsapp.com'], ['Discord', 'discord.com/app'], ['Spotify', 'open.spotify.com'], ['YouTube', 'youtube.com'],
+        ['Gmail', 'mail.google.com'], ['Google Docs', 'docs.google.com'], ['TradingView', 'tradingview.com/chart'], ['GitHub', 'github.com']];
+      const mine = h('div'), sug = h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-top:10px' }), wmsg = h('p', { class: 'note' });
+      const nm = h('input', { id: 'wa-name', class: 'field', placeholder: 'Name', 'aria-label': 'Web app name', style: 'width:130px', maxlength: '40' });
+      const url = h('input', { id: 'wa-url', class: 'field', placeholder: 'example.com', 'aria-label': 'Web address', style: 'flex:1' });
+      const add = (name, u) => G.call('webapps.add', { name, url: u }).then(() => { nm.value = url.value = ''; wmsg.textContent = name + ' is in the launcher now.'; drawWeb(); })
+        .catch(e => { wmsg.textContent = e.message; });
+      main.append(h('h2', { text: 'Web apps' }), mine,
+        h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); add(nm.value.trim(), url.value.trim()); } }, nm, url, h('button', { class: 'btn', type: 'submit', text: 'Add' })),
+        wmsg, sug, h('h2', { text: 'Desktop apps' }), h('p', { class: 'note', text: 'Installed from the official sources in a terminal window. You will be asked for your password.' }));
+      function drawWeb() {
+        G.call('webapps.list').then(list => {
+          const have = new Set(list.map(w => w.name.toLowerCase()));
+          mine.replaceChildren(...list.map(w => h('div', { class: 'pinrow' }, appImg(w), h('span', null, w.name, h('small', { class: 'note', style: 'display:block', text: w.url })),
+            h('button', { class: 'ibtn', 'aria-label': 'Remove ' + w.name, title: 'Remove', onclick: () => G.call('webapps.remove', { key: w.key }).then(drawWeb) }, icon('x')))));
+          sug.replaceChildren(...SUGGEST.filter(([n]) => !have.has(n.toLowerCase())).map(([n, u]) => h('button', { class: 'chip', title: u, onclick: () => add(n, u) }, '+ ' + n)));
+        });
+      }
+      drawWeb();
       const box = h('div'); main.append(box);
       const APPS = [['discord', 'Discord', 'Official .deb from discord.com', ['discord.desktop']],
         ['vscode', 'VS Code', 'Microsoft apt repository, updates with apt', ['code.desktop']],
@@ -373,7 +401,6 @@ function settings() {
         box.replaceChildren(...APPS.map(([id, name, src, keys]) => h('div', { class: 'getrow' }, h('div', null, name, h('small', { text: src })),
           keys.some(k => have.has(k)) ? h('span', { class: 'okc' }, icon('check'), 'Installed')
             : h('button', { class: 'btn', onclick: () => G.call('apps.install', { name: id }) }, icon('dl'), 'Install'))));
-        box.append(h('p', { class: 'note', style: 'margin-top:10px', text: 'Low on memory? Discord (web) and Spotify (web) are already in the launcher. They open as browser tabs and use far less RAM than the desktop apps.' }));
         if (G.S.live) box.append(h('p', { class: 'note', style: 'margin-top:10px', text: 'You are running the live system: anything installed now is gone after a restart. Install Grimm OS first.' }));
       });
       syncs = []; draw(); G.on('apps', () => { if (cur === 'apps') draw(); });
