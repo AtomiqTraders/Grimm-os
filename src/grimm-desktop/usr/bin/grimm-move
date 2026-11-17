@@ -25,7 +25,8 @@ EXCLUDES=(.cache .npm .local/share/Trash node_modules __pycache__ .venv venv
 # Hidden things worth keeping in the default (non --everything) backup
 DOTS=(.ssh .gnupg .gitconfig .config/git .bashrc .bash_aliases .profile .zshrc .vimrc .npmrc .config/gh
       .local/share/fonts .fonts .local/share/applications .mozilla snap/firefox/common/.mozilla
-      .config/BraveSoftware .config/google-chrome .config/chromium .config/Code/User .config/mpv)
+      .config/BraveSoftware .config/google-chrome .config/chromium .config/Code/User .config/mpv
+      .claude .config/Claude/claude_desktop_config.json)  # Claude Code data; the Claude app's own settings file
 
 items() {
   if [ "${EVERYTHING:-0}" = 1 ]; then
