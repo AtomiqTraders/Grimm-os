@@ -1,0 +1,52 @@
+/* Grimm OS lock and login screen (lightdm-gtk-greeter). Adwaita dark underneath, Grimm panels on top.
+   Element names are the greeter's own: #panel_window, #login_window, #content_frame, #buttonbox_frame, #login_button.
+   Colours are Eclipse's (the greeter runs before anyone logs in, so it cannot follow a user's theme). */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+* { font-family: Inter, "Noto Sans", sans-serif; }
+
+#panel_window {
+  background-color: rgba(19, 17, 27, 0.86);
+  border-bottom: 1px solid rgba(44, 40, 64, 0.9);
+  color: #ebe9f3;
+}
+#panel_window menubar { background: transparent; border: 0; box-shadow: none; padding: 2px 6px; }
+#panel_window menubar > menuitem { color: #ebe9f3; padding: 5px 10px; border-radius: 8px; }
+#panel_window menubar > menuitem:hover { background-color: #2c2840; }
+#panel_window label { color: #ebe9f3; }
+
+#login_window { background: transparent; }
+#content_frame {
+  background-color: rgba(19, 17, 27, 0.93);
+  border: 1px solid #2c2840; border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  padding: 24px 28px 12px;
+  color: #ebe9f3;
+}
+#buttonbox_frame {
+  background-color: rgba(19, 17, 27, 0.93);
+  border: 1px solid #2c2840; border-top: 0;
+  border-radius: 0 0 16px 16px;
+  padding: 4px 28px 22px;
+}
+#login_window label { color: #ebe9f3; }
+#login_window entry {
+  min-height: 38px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid #2c2840;
+  background-color: #1b1826; color: #ebe9f3; box-shadow: none;
+}
+#login_window entry:focus { border-color: #8f6ff7; }
+#login_window button { border-radius: 10px; }
+#login_window #login_button {
+  min-height: 36px; padding: 0 20px;
+  background-image: none; background-color: #8f6ff7;
+  color: #ffffff; font-weight: bold; border: 0; box-shadow: none;
+}
+#login_window #login_button:hover { background-color: #a189f9; }
+#login_window #cancel_button { background-image: none; background-color: transparent; border: 1px solid #2c2840; color: #ebe9f3; }
+#greeter_infobar { border-radius: 10px; }
+#login_window combobox button, #login_window #user_combo button {
+  min-height: 34px; border-radius: 10px; background-image: none;
+  background-color: #1b1826; border: 1px solid #2c2840; color: #ebe9f3; box-shadow: none;
+}
+#login_window combobox button:hover { background-color: #2c2840; }
