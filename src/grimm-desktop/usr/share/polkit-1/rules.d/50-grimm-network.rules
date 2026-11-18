@@ -1,6 +1,16 @@
-// Grimm OS: let people at the machine manage Wi-Fi without a password prompt.
+// Grimm OS: the person at the machine (active local session, in the sudo or netdev group) can switch Wi-Fi on and
+// off, scan, connect to networks and save them without a password prompt. Everything else NetworkManager guards
+// (hostname, global DNS, reloading, sleep, hotspots...) keeps its normal password check.
+var GRIMM_NETWORK_ACTIONS = [
+  "org.freedesktop.NetworkManager.network-control",
+  "org.freedesktop.NetworkManager.enable-disable-network",
+  "org.freedesktop.NetworkManager.enable-disable-wifi",
+  "org.freedesktop.NetworkManager.wifi.scan",
+  "org.freedesktop.NetworkManager.settings.modify.own",
+  "org.freedesktop.NetworkManager.settings.modify.system"
+];
 polkit.addRule(function (action, subject) {
-  if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+  if (GRIMM_NETWORK_ACTIONS.indexOf(action.id) >= 0 &&
       subject.local && subject.active &&
       (subject.isInGroup("netdev") || subject.isInGroup("sudo"))) {
     return polkit.Result.YES;

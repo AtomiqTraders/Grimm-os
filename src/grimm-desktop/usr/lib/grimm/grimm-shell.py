@@ -17,6 +17,7 @@ import re
 import shlex
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -42,7 +43,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.6.0'
+VERSION = '0.7.0'
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
 RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
@@ -947,10 +948,20 @@ class Shell:
         ctx.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
         view = WebKit2.WebView(web_context=ctx, user_content_manager=ucm)
         st = view.get_settings()
-        st.set_allow_file_access_from_file_urls(True)
+        # The pages talk to the shell only through the message bridge: they never read other files, open windows,
+        # play media or reach the network (the pages' Content-Security-Policy blocks that too).
+        st.set_allow_file_access_from_file_urls(False)
+        st.set_allow_universal_access_from_file_urls(False)
+        st.set_javascript_can_open_windows_automatically(False)
         st.set_enable_webgl(False)
         st.set_enable_webaudio(False)
         st.set_enable_page_cache(False)
+        for name in ('enable_media', 'enable_media_stream', 'enable_mediasource', 'enable_webrtc', 'enable_encrypted_media',
+                     'enable_html5_database', 'enable_html5_local_storage', 'enable_hyperlink_auditing', 'enable_dns_prefetching'):
+            try:
+                getattr(st, 'set_' + name)(False)
+            except (AttributeError, TypeError):
+                pass  # not in this WebKitGTK version
         st.set_enable_developer_extras(DEBUG)
         st.set_enable_write_console_messages_to_stdout(DEBUG)  # GRIMM_DEBUG=1: page errors go to the shell log
         # GPU compositing costs memory and is flaky on old integrated graphics; the shell
@@ -1058,6 +1069,8 @@ class Shell:
     def open_builtin(self, name, section=None):
         if name not in BUILTINS:
             raise ValueError('No such app')
+        if not (isinstance(section, str) and re.fullmatch(r'[a-z]{1,20}', section)):
+            section = None  # a page name like "wifi", nothing else reaches the page
         if name in self.bwins:
             self.bwins[name].present()
             if section:
@@ -1967,7 +1980,18 @@ class Shell:
 
     # ---------- grimmctl socket (keyboard shortcuts)
     def start_socket(self):
-        os.makedirs(RUNTIME, exist_ok=True)
+        if os.environ.get('XDG_RUNTIME_DIR'):
+            os.makedirs(RUNTIME, exist_ok=True)  # the session's own private folder (/run/user/UID)
+        else:
+            # no session folder: a private one of our own in /tmp, never one somebody else made first
+            try:
+                os.mkdir(RUNTIME, 0o700)
+            except FileExistsError:
+                pass
+            st = os.lstat(RUNTIME)
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
+                log('grimmctl is off:', RUNTIME, 'is not a private folder of this user')
+                return
         try:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             s.settimeout(0.5)
@@ -1982,7 +2006,11 @@ class Shell:
         except FileNotFoundError:
             pass
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.srv.bind(SOCK)
+        mask = os.umask(0o177)  # the socket exists only as rw------- (no moment with looser rights)
+        try:
+            self.srv.bind(SOCK)
+        finally:
+            os.umask(mask)
         os.chmod(SOCK, 0o600)
         self.srv.listen(4)
         self.srv.setblocking(False)

@@ -69,7 +69,19 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
 - The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
 - Run scripts with `bash script.sh`, because executable bits can get lost when files are copied.
 
-## Status (0.6)
+## Security rules (0.7 pass)
+- Every page in the shell's views can message the shell, and the shell can run programs (`run`, `apps.launch`, terminals). So:
+  - the views may only show the three pages in `SHELL_PAGES` (`on_policy`); web and mail links open in the browser, everything else is refused
+  - each page has a Content-Security-Policy: scripts only from files (`desktop.js`, `overlay.js`, `app.js`, `common.js`; no inline `<script>` or `on…=` attributes), images and fonts only from `file:`/`data:`, nothing from the network. Keep page code in the .js files
+  - WebKit settings: no file access from file URLs, no media, WebRTC, storage or automatic windows
+  - never build HTML from strings: `h()` with `text`, `textContent` or text nodes for anything that came from outside (app names, Wi-Fi names, notifications, backups). The icon sprite is the only `insertAdjacentHTML`, from constants
+  - the message bridge drops malformed messages; Settings section names are `[a-z]{1,20}` (`open_builtin`)
+- `grimmctl` socket: `$XDG_RUNTIME_DIR` (0700), or a private `/tmp/grimm-UID` that must be ours, 0700 and not a link; the socket is created 0600 under a tight umask.
+- polkit (`50-grimm-network.rules`): only the NetworkManager actions Wi-Fi needs, for the active local session in sudo/netdev. Hostname, DNS, hotspots and the rest keep their password check.
+- `grimm-move import` restores Wi-Fi as the user into a temp folder first; only plain `type=wifi` keyfiles without VPN/proxy sections go into `/etc/NetworkManager/system-connections` (root, 0600). Backup folder names reach shell commands only as quoted arguments.
+
+## Status (0.7)
+- 0.7 "Corona": the wallpaper-colour palette, spring motion (shell + picom), pill islands, launcher, control-centre dashboard, Settings and apps, round title-bar buttons, card notifications, GTK app theme, greeter, and the security pass above. Built and checked in Xvfb; the first 0.7 ISO build was verified against the programs it ships (picom 12.5, dunst 1.12, WebKitGTK 2.54), which found the picom trigger and dunst syntax problems now fixed. Needs a session on the real laptop: motion smoothness with picom xrender, the greeter, dunst, and Wi-Fi restore.
 - 0.5 booted on the real Inspiron: live session, Wi-Fi and the desktop work. Found on hardware and fixed in 0.6: no SVG icon loader (librsvg2-common, a Recommends) so Papirus icons were blank or blurry; nmcli run with LC_ALL=C garbled emoji SSIDs (now C.UTF-8); dock open/closed too subtle; installer launcher (pkexec, no install-debian) failed silently, now `grimm-installer` uses sudo in the live session and reports errors. Felt not smooth in the live session (running from USB); judge speed after installing.
 - Tested in an Xvfb plus Openbox session: shell, dock, launcher, dashboard, built-in apps, themes, boot splash, and the .deb install/remove scripts.
 - 0.4 (welcome, themes, wallpapers, Move in) was checked in Xvfb. Shell is about 244 MB PSS, idle about 0.7% CPU with a photo wallpaper.

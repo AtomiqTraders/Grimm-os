@@ -119,6 +119,23 @@ export_() {
   say "On Grimm OS, open the Welcome screen (or Settings -> Move in) with this drive plugged in."
 }
 
+# Saved Wi-Fi networks from a backup. The archive comes from a USB drive, so it is opened as you (not root) in a
+# private temporary folder, and only plain Wi-Fi network files go into NetworkManager's folder, owned by root and
+# readable only by root. Anything else in the archive (other folders, links, VPN or proxy settings) is left out.
+restore_wifi() {
+  local tmp f n=0 dest=/etc/NetworkManager/system-connections
+  tmp=$(mktemp -d) || return 1
+  tar -C "$tmp" --no-same-owner --no-same-permissions -xf "$1" 2>/dev/null  # tar refuses unsafe entries; the rest is checked below
+  for f in "$tmp"/*.nmconnection; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    grep -qx 'type=wifi' "$f" || continue
+    grep -qE '^\[(vpn|proxy|vpn-secrets)\]' "$f" && continue
+    sudo install -o root -g root -m 600 "$f" "$dest/" && n=$((n + 1))
+  done
+  rm -rf "$tmp"
+  [ "$n" -gt 0 ] && sudo nmcli connection reload
+}
+
 import_() {
   local dir="${1:-}"
   [ -f "$dir/manifest.json" ] || { say "Usage: grimm-move import DIR   (DIR = a grimm-move-... folder)"; exit 1; }
@@ -135,8 +152,7 @@ import_() {
   if [ "${rc[2]}" -gt 1 ]; then say ""; say "Some files could not be restored (see above)."; else say ""; say "Files are back."; fi
 
   if [ -f "$dir/wifi.tar" ] && [ -d /etc/NetworkManager ] && ask "Restore your saved Wi-Fi networks? (asks for your password)"; then
-    sudo sh -c "tar -C /etc/NetworkManager/system-connections -xf '$dir/wifi.tar' && chown root:root /etc/NetworkManager/system-connections/* && chmod 600 /etc/NetworkManager/system-connections/* && nmcli connection reload" \
-      && say "Wi-Fi networks restored." || say "Could not restore the Wi-Fi networks."
+    restore_wifi "$dir/wifi.tar" && say "Wi-Fi networks restored." || say "Could not restore the Wi-Fi networks."
   fi
 
   if [ -s "$dir/apps-apt.txt" ]; then

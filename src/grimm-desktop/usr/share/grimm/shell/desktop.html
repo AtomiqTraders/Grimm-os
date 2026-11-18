@@ -2,6 +2,7 @@
 <html lang="en" data-mode="dark">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file: data:; font-src file:; base-uri 'none'; form-action 'none'">
 <title>Grimm OS Desktop</title>
 <link rel="stylesheet" href="common.css">
 <style>
@@ -165,135 +166,6 @@ body.ready #side{animation:g-up .6s var(--spring-soft) .18s both}
 </main>
 
 <script src="common.js"></script>
-<script>
-"use strict";
-/* ---------- wallpaper: a photo (cached at screen size by the shell) or the illustrated eclipse, coloured by the palette ---------- */
-function wallFor(s) {
-  const w = s.wall || 'eclipse', st = $('#stage'), art = w === 'art' || !s.wallSrc;
-  st.classList.toggle('art', art); st.classList.toggle('photo', !art);
-  st.style.backgroundImage = art ? '' : 'url("' + s.wallSrc + '")';
-}
-
-/* ---------- clock: one timer per minute ---------- */
-function tick() {
-  const d = new Date();
-  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  $('#clockT').textContent = t;
-  $('#clockD').textContent = d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-  $('#sideTime').textContent = t;
-  const hr = d.getHours();
-  $('#hello').textContent = (hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (userName ? ', ' + userName : '');
-  $('#sideDate').textContent = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-  setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
-}
-
-/* ---------- system stats: 5 s, or 15 s in Performance Mode ---------- */
-const cpuH = [], ramH = []; let statT = 0, covered = false, userName = '';
-const RING = 2 * Math.PI * 27;
-function ring(id, pct, text, tip) {
-  const c = $('#r' + id), p = Math.max(0, Math.min(100, pct));
-  c.style.strokeDasharray = RING.toFixed(1); c.style.strokeDashoffset = (RING * (1 - p / 100)).toFixed(1);
-  c.classList.toggle('hi', p >= 75 && p < 90); c.classList.toggle('max', p >= 90);
-  $('#st' + id).textContent = text; $('#ring' + id).title = tip;
-}
-let swept = false;
-function drawStats(s) {
-  if (!swept) { swept = true; $('#side').classList.add('sweep'); setTimeout(() => $('#side').classList.remove('sweep'), 1200); }
-  const ramPct = s.mem.total ? (s.mem.used / s.mem.total * 100) : 0;
-  ring('Cpu', s.cpu, Math.round(s.cpu) + '%', 'CPU ' + Math.round(s.cpu) + '%');
-  ring('Ram', ramPct, Math.round(ramPct) + '%', 'RAM ' + fmtBytes(s.mem.used) + ' of ' + fmtBytes(s.mem.total));
-  ring('Disk', s.disk.pct, Math.round(s.disk.pct) + '%', 'Disk ' + fmtBytes(s.disk.used) + ' of ' + fmtBytes(s.disk.total));
-}
-/* Which parts of the widget are on (Settings → Appearance). With no stats showing, nothing is polled at all. */
-const widgetParts = () => (G.S && typeof G.S.widget === 'string' ? G.S.widget : 'hello,clock,date,quote,cpu,ram,disk').split(',').filter(Boolean);
-const wantStats = () => widgetParts().some(p => p === 'cpu' || p === 'ram' || p === 'disk');
-function poll() {
-  clearTimeout(statT);
-  if (covered || !wantStats()) return;  // hidden by a maximized window, or no stats shown: no point reading them
-  G.call('stats').then(drawStats).catch(() => {}).finally(() => { statT = setTimeout(poll, G.S.perfNow ? 15000 : 5000); });
-}
-
-/* ---------- dock ---------- */
-let dockKeys = null;  /* what the dock showed last time: anything new pops in */
-function renderDock(items) {
-  const firstOpen = items.findIndex(it => !it.pinned), seen = dockKeys;
-  dockKeys = new Set(items.map(it => it.key));
-  $('#dockApps').replaceChildren(...items.flatMap((it, i) => {
-    const label = it.name + (it.running > 1 ? ' (' + it.running + ' windows)' : it.running ? ' (open)' : '');
-    const b = h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : '') + (seen && !seen.has(it.key) ? ' g-zoom' : ''), title: label, 'aria-label': label,
-      onclick: () => G.call('dock.click', { key: it.key }) }, appImg(it),
-      it.running ? h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(3, it.running) }, () => h('i'))) : null);
-    return i === firstOpen && i > 0 ? [h('i', { class: 'dsep', 'aria-hidden': 'true' }), b] : [b];  /* divider: pinned | open */
-  }));
-}
-
-/* ---------- status icons ---------- */
-function renderNet(n) {
-  const b = $('#netBtn');
-  if (!n || !n.available) { b.hidden = true; return; }
-  b.hidden = false;
-  let ic, label;
-  if (n.state === 'wifi') { ic = wifiIcon(n.signal >= 70 ? 3 : n.signal >= 40 ? 2 : 1); label = 'Wi-Fi: ' + n.name + ' (' + n.signal + '%)'; }
-  else if (n.state === 'wired') { ic = icon('wired'); label = 'Wired: ' + n.name; }
-  else { ic = icon('wifi0'); label = n.wifiOn ? 'Not connected' : 'Wi-Fi is off'; }
-  b.replaceChildren(ic); b.title = label; b.setAttribute('aria-label', label);
-}
-function renderVol(v) {
-  const b = $('#volBtn');
-  if (!v || !v.available) { b.hidden = true; return; }
-  b.hidden = false;
-  const pct = Math.round(v.level * 100);
-  b.replaceChildren(icon(v.muted || pct === 0 ? 'mute' : pct < 50 ? 'volLow' : 'vol'));
-  b.title = v.muted ? 'Muted' : 'Volume ' + pct + '%'; b.setAttribute('aria-label', b.title);
-}
-function renderBat(bt) {
-  const el = $('#bat');
-  if (!bt || bt.level == null) { el.hidden = true; return; }
-  el.hidden = false; el.classList.toggle('low', bt.level <= 15 && !bt.charging); el.classList.toggle('charging', !!bt.charging);
-  const fill = h('i'); fill.style.width = Math.max(6, Math.min(100, bt.level)) + '%';  /* a capsule filled to the level */
-  el.replaceChildren(h('i', { class: 'batcap', 'aria-hidden': 'true' }, fill), bt.level + '%', bt.charging ? icon('bolt') : null);
-  el.title = 'Battery ' + bt.level + '%' + (bt.charging ? ', charging' : '');
-}
-
-function look(s) {
-  applyLook(s); wallFor(s);
-  $('#dndBtn').hidden = !s.dnd;
-  $('#quote').textContent = '“' + (s.quote || 'Better things are coming.') + '”';
-  document.documentElement.style.setProperty('--wblur', s.wallBlur ? 'url("' + s.wallBlur + '")' : 'none');
-  document.body.classList.toggle('glass', !!s.wallBlur && s.wall !== 'art');
-  const on = new Set(widgetParts());
-  document.querySelectorAll('#side [data-w]').forEach(el => { el.hidden = !on.has(el.dataset.w); });
-  $('#side').hidden = !on.size;
-  $('#side .rings').hidden = !['cpu', 'ram', 'disk'].some(p => on.has(p));
-  $('#side blockquote').classList.toggle('first', !['hello', 'clock', 'date'].some(p => on.has(p)));
-  $('#side .rings').classList.toggle('first', !['hello', 'clock', 'date', 'quote'].some(p => on.has(p)));
-  if (wantStats() && !statT) poll(); else if (!wantStats()) { clearTimeout(statT); statT = 0; }
-}
-
-const panel = name => G.call('overlay', { panel: name });
-$('#menuBtn').onclick = () => panel('launcher');
-$('#clockBtn').onclick = () => panel('dash');
-$('#netBtn').onclick = () => panel('dash');
-$('#volBtn').onclick = () => panel('dash');
-$('#powerBtn').onclick = () => panel('dash');
-$('#dndBtn').onclick = () => G.call('settings.set', { k: 'dnd', v: false });
-
-G.on('settings', look);
-G.on('dock', renderDock);
-G.on('title', t => { $('#title').textContent = t || ''; });
-G.on('net', renderNet);
-G.on('volume', renderVol);
-G.on('battery', renderBat);
-G.on('covered', c => { covered = !!c; if (!covered) { swept = false; poll(); } else { clearTimeout(statT); statT = 0; } });
-
-G.call('hello').then(st => {
-  document.body.classList.add('ready');  /* first, so the islands show even if something below fails; it all lands in the same frame */
-  G.S = st.settings; userName = (st.user || '').split(' ')[0]; look(st.settings);
-  renderDock(st.dock); renderNet(st.net); renderVol(st.volume); renderBat(st.battery);
-  $('#title').textContent = st.title || '';
-  covered = !!st.covered;
-  tick(); poll();
-}).catch(e => { $('#title').textContent = e.message; tick(); document.body.classList.add('ready'); });
-</script>
+<script src="desktop.js"></script>
 </body>
 </html>
