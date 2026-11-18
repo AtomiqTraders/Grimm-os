@@ -38,7 +38,7 @@ fun display_password_callback(prompt, bullets) {
   stars = "";
   for (i = 0; i < bullets; i++) stars = stars + "*";
   if (bullets == 0) stars = " ";
-  global.bullet_sprite = Sprite(Image.Text(stars, 0.56, 0.44, 0.97, 1, "Sans 14"));
+  global.bullet_sprite = Sprite(Image.Text(stars, 0.79, 0.67, 1.0, 1, "Sans 14"));
   global.bullet_sprite.SetPosition(cx - global.bullet_sprite.GetImage().GetWidth() / 2, cy + 176, 2);
 }
 fun display_normal_callback() {

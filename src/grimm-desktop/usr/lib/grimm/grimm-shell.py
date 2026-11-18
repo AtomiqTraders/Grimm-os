@@ -529,13 +529,27 @@ class Shell:
         pal = self.palette()
         panel, panel2, line, text, muted, accent, ink, light = (pal[k] for k in
                                                                  ('panel', 'panel2', 'line', 'text', 'muted', 'accent', 'ink', 'light'))
-        cmap = {'#13111b': panel, '#1b1826': panel2, '#2c2840': line, '#3a3550': line, '#4a4560': muted, '#6d6884': muted,
-                '#928da8': muted, '#8f6ff7': accent, '#c9bdf9': accent, '#ebe9f3': text, '#ffffff': ink}
+        cmap = {'#13111b': panel, '#1b1826': panel2, '#2c2840': line, '#3a3550': line, '#24202f': pal['panel3'], '#4a4560': muted, '#6d6884': muted,
+                '#928da8': muted, '#8f6ff7': accent, '#c9bdf9': accent, '#ebe9f3': text, '#ffffff': ink, '#fd7273': pal['bad']}
         recolour = lambda t: re.sub(r'#[0-9a-fA-F]{6}', lambda m: cmap.get(m.group(0).lower(), m.group(0)), t)
         share = os.path.normpath(os.path.join(SHELL_DIR, '..', '..'))
         jobs = [(os.path.join(share, 'themes', 'Grimm', 'openbox-3', 'themerc'),
                  os.path.join(GLib.get_user_data_dir(), 'themes', 'Grimm', 'openbox-3', 'themerc'), ['openbox', '--reconfigure']),
                 (os.path.join(share, 'grimm', 'dunstrc'), os.path.join(CONF_DIR, 'dunstrc'), None)]
+        # the round title-bar buttons live beside the theme that Openbox loads
+        obsrc, obdst = os.path.dirname(jobs[0][0]), os.path.dirname(jobs[0][1])
+        for name in os.listdir(obsrc) if os.path.isdir(obsrc) else ():
+            if name.endswith('.xbm'):
+                try:
+                    with open(os.path.join(obsrc, name), 'rb') as f:
+                        data = f.read()
+                    dst = os.path.join(obdst, name)
+                    if not os.path.exists(dst) or open(dst, 'rb').read() != data:
+                        os.makedirs(obdst, exist_ok=True)
+                        with open(dst, 'wb') as f:
+                            f.write(data)
+                except OSError as e:
+                    log('theme file', name, e)
         for src, dst, after in jobs:
             try:
                 with open(src, encoding='utf-8') as f:
@@ -567,6 +581,7 @@ class Shell:
         light, accent, panel2 = pal['light'], pal['accent'], pal['panel2']
         look = '%s, %s' % ('light' if light else 'dark', self.s['color'] if self.s['color'] != 'wallpaper' else 'colour from the wallpaper')
         tok['look'] = look
+        tok['knob'] = '#ffffff' if light else pal['text']  # switch and slider knobs: white on light themes
         tok['palette'] = ';'.join(
             ['#2a2a35', '#c8304a', '#16935b', '#a86a00', '#2f6fde', accent, '#0f8a80', '#d5dde8',
              '#566377', '#e04a63', '#1fb072', '#c78400', '#4c8dff', accent, '#16a89c', '#ffffff'] if light else

@@ -1,7 +1,9 @@
-# Grimm OS window theme (Openbox). Flat colours only. The title bar is the same colour as the app below it,
-# so window and app read as one surface; a thin accent border marks the active window.
+# Grimm OS window theme (Openbox). The title bar is the colour of the app below it and has no separator, so window
+# and app read as one surface; a thin accent border marks the window in front. The buttons are round (*.xbm: a disc
+# with the glyph cut out): quiet until the mouse is on them, then bright, and the close button turns red.
+# The colours are Grimm's Eclipse palette; the shell writes a copy in your own palette to ~/.local/share/themes/Grimm.
 border.width: 1
-padding.width: 8
+padding.width: 10
 padding.height: 9
 window.handle.width: 0
 window.client.padding.width: 0
@@ -10,8 +12,8 @@ window.active.border.color: #8f6ff7
 window.inactive.border.color: #2c2840
 window.active.client.color: #13111b
 window.inactive.client.color: #13111b
-window.active.title.separator.color: #2c2840
-window.inactive.title.separator.color: #2c2840
+window.active.title.separator.color: #13111b
+window.inactive.title.separator.color: #13111b
 window.active.title.bg: flat solid
 window.active.title.bg.color: #13111b
 window.inactive.title.bg: flat solid
@@ -20,37 +22,40 @@ window.active.label.bg: parentrelative
 window.active.label.text.color: #ebe9f3
 window.inactive.label.bg: parentrelative
 window.inactive.label.text.color: #928da8
-window.label.text.justify: left
-window.active.button.unpressed.bg: flat solid
-window.active.button.unpressed.bg.color: #13111b
-window.active.button.unpressed.image.color: #ebe9f3
-window.active.button.hover.bg: flat solid
-window.active.button.hover.bg.color: #2c2840
-window.active.button.hover.image.color: #ffffff
-window.active.button.pressed.bg: flat solid
-window.active.button.pressed.bg.color: #8f6ff7
-window.active.button.pressed.image.color: #ffffff
-window.active.button.disabled.bg: flat solid
-window.active.button.disabled.bg.color: #13111b
-window.active.button.disabled.image.color: #4a4560
-window.active.button.toggled.bg: flat solid
-window.active.button.toggled.bg.color: #13111b
-window.active.button.toggled.image.color: #8f6ff7
-window.inactive.button.unpressed.bg: flat solid
-window.inactive.button.unpressed.bg.color: #13111b
-window.inactive.button.unpressed.image.color: #6d6884
-window.inactive.button.hover.bg: flat solid
-window.inactive.button.hover.bg.color: #2c2840
+window.label.text.justify: center
+# buttons: no square backgrounds, the disc is the image
+window.active.button.unpressed.bg: parentrelative
+window.active.button.unpressed.image.color: #3a3550
+window.active.button.hover.bg: parentrelative
+window.active.button.hover.image.color: #ebe9f3
+window.active.button.pressed.bg: parentrelative
+window.active.button.pressed.image.color: #8f6ff7
+window.active.button.disabled.bg: parentrelative
+window.active.button.disabled.image.color: #2c2840
+window.active.button.toggled.unpressed.bg: parentrelative
+window.active.button.toggled.unpressed.image.color: #3a3550
+window.active.button.toggled.hover.bg: parentrelative
+window.active.button.toggled.hover.image.color: #ebe9f3
+window.active.button.toggled.pressed.bg: parentrelative
+window.active.button.toggled.pressed.image.color: #8f6ff7
+window.active.button.close.hover.image.color: #fd7273
+window.active.button.close.pressed.image.color: #fd7273
+window.inactive.button.unpressed.bg: parentrelative
+window.inactive.button.unpressed.image.color: #24202f
+window.inactive.button.hover.bg: parentrelative
 window.inactive.button.hover.image.color: #ebe9f3
-window.inactive.button.pressed.bg: flat solid
-window.inactive.button.pressed.bg.color: #8f6ff7
-window.inactive.button.pressed.image.color: #ffffff
-window.inactive.button.disabled.bg: flat solid
-window.inactive.button.disabled.bg.color: #13111b
-window.inactive.button.disabled.image.color: #3a3550
-window.inactive.button.toggled.bg: flat solid
-window.inactive.button.toggled.bg.color: #13111b
-window.inactive.button.toggled.image.color: #8f6ff7
+window.inactive.button.pressed.bg: parentrelative
+window.inactive.button.pressed.image.color: #8f6ff7
+window.inactive.button.disabled.bg: parentrelative
+window.inactive.button.disabled.image.color: #2c2840
+window.inactive.button.toggled.unpressed.bg: parentrelative
+window.inactive.button.toggled.unpressed.image.color: #24202f
+window.inactive.button.toggled.hover.bg: parentrelative
+window.inactive.button.toggled.hover.image.color: #ebe9f3
+window.inactive.button.toggled.pressed.bg: parentrelative
+window.inactive.button.toggled.pressed.image.color: #8f6ff7
+window.inactive.button.close.hover.image.color: #fd7273
+window.inactive.button.close.pressed.image.color: #fd7273
 menu.border.width: 1
 menu.border.color: #2c2840
 menu.separator.color: #2c2840

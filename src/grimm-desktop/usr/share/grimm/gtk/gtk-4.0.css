@@ -13,3 +13,8 @@
 @define-color card_bg_color @@panel2@@;
 @define-color popover_bg_color @@panel2@@;
 @define-color dialog_bg_color @@panel@@;
+/* the Corona shapes on top of libadwaita */
+button.suggested-action, button.default { background-image: linear-gradient(135deg, @@accent@@, @@accent2@@); color: @@ink@@; border-radius: 999px; }
+scale highlight, progressbar progress { background-image: linear-gradient(90deg, @@accent@@, @@accent2@@); }
+entry, spinbutton { border-radius: 10px; }
+popover > contents, popover > arrow { border-radius: 14px; }
