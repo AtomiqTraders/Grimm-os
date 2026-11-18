@@ -1,0 +1,17 @@
+#!/bin/sh
+# Starts the installer (Calamares) as root from the live session.
+# The live user can use sudo without a password; pkexec is the fallback. If it cannot start, say so.
+log="${XDG_CACHE_HOME:-$HOME/.cache}/grimm/installer.log"
+mkdir -p "$(dirname "$log")"
+echo "--- $(date) starting the installer" >> "$log"
+if sudo -n true 2>/dev/null; then
+  sudo -n -E calamares -d >> "$log" 2>&1
+else
+  pkexec env DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" calamares -d >> "$log" 2>&1
+fi
+code=$?
+echo "--- $(date) installer exited with $code" >> "$log"
+if [ "$code" -ne 0 ]; then
+  notify-send -u critical -a "Install Grimm OS" "The installer stopped" \
+    "It exited with an error ($code). Details are in $log" 2>/dev/null
+fi

@@ -30,9 +30,14 @@ body{background:var(--bg);user-select:none}
 .db{position:relative;width:34px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
 .db:hover{background:var(--panel2)}
 .db .ai{width:22px;height:22px}
-.db.on::after{content:"";position:absolute;bottom:1px;left:50%;width:4px;height:3px;margin-left:-2px;border-radius:2px;background:var(--muted)}
+.db .dots{position:absolute;bottom:1px;left:0;right:0;display:flex;justify-content:center;gap:3px}
+.db .dots i{width:5px;height:3px;border-radius:2px;background:var(--text);opacity:.75}
+.db:not(.on) .ai{opacity:.55}
+.db:not(.on):hover .ai{opacity:1}
 .db.cur{background:color-mix(in srgb,var(--accent) 22%,transparent)}
-.db.cur::after{background:var(--accent);width:12px;margin-left:-6px}
+.db.cur .dots{gap:0}
+.db.cur .dots i{width:16px;background:var(--grad);opacity:1}
+.db.cur .dots i+i{display:none}
 .dsep{width:1px;height:18px;background:var(--line);margin:0 3px;flex:none}
 /* ---- Grimm look ---- */
 .isl{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 94%,transparent),color-mix(in srgb,var(--panel) 80%,transparent));box-shadow:var(--hi),var(--lift)}
@@ -213,7 +218,8 @@ function renderDock(items) {
   $('#dockApps').replaceChildren(...items.flatMap((it, i) => {
     const label = it.name + (it.running > 1 ? ' (' + it.running + ' windows)' : it.running ? ' (open)' : '');
     const b = h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : ''), title: label, 'aria-label': label,
-      onclick: () => G.call('dock.click', { key: it.key }) }, appImg(it));
+      onclick: () => G.call('dock.click', { key: it.key }) }, appImg(it),
+      it.running ? h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(3, it.running) }, () => h('i'))) : null);
     return i === firstOpen && i > 0 ? [h('i', { class: 'dsep', 'aria-hidden': 'true' }), b] : [b];  /* divider: pinned | open */
   }));
 }

@@ -54,6 +54,9 @@ button{background:none;border:0;padding:0;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .ai{width:24px;height:24px;flex:none;object-fit:contain}
+.lettr{display:inline-grid;place-items:center;border-radius:28%;background:var(--grad);color:var(--accent-ink);font-weight:700;font-size:.6em;line-height:1}
+.db .lettr{font-size:12px}
+.gapp .lettr{font-size:18px}
 .sp{flex:1}
 .muted{color:var(--muted)}
 .note{color:var(--muted);font-size:12px;margin:0}

@@ -58,7 +58,8 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
 - The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
 - Run scripts with `bash script.sh`, because executable bits can get lost when files are copied.
 
-## Status (0.5)
+## Status (0.6)
+- 0.5 booted on the real Inspiron: live session, Wi-Fi and the desktop work. Found on hardware and fixed in 0.6: no SVG icon loader (librsvg2-common, a Recommends) so Papirus icons were blank or blurry; nmcli run with LC_ALL=C garbled emoji SSIDs (now C.UTF-8); dock open/closed too subtle; installer launcher (pkexec, no install-debian) failed silently, now `grimm-installer` uses sudo in the live session and reports errors. Felt not smooth in the live session (running from USB); judge speed after installing.
 - Tested in an Xvfb plus Openbox session: shell, dock, launcher, dashboard, built-in apps, themes, boot splash, and the .deb install/remove scripts.
 - 0.4 (welcome, themes, wallpapers, Move in) was checked in Xvfb. Shell is about 244 MB PSS, idle about 0.7% CPU with a photo wallpaper.
 - 0.3 additions (launcher actions, web apps, Do Not Disturb, End task) were checked in Xvfb. Quarter snapping and Do Not Disturb with a real dunst are untested.

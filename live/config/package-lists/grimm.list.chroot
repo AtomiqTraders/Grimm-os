@@ -96,6 +96,8 @@ fonts-inter
 fonts-dejavu-core
 fonts-noto-color-emoji
 papirus-icon-theme
+# SVG support for GTK: without it every Papirus icon fails (blank or blurry icons)
+librsvg2-common
 adwaita-icon-theme
 dunst
 libnotify-bin

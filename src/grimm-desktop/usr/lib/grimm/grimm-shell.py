@@ -40,7 +40,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.5.0'
+VERSION = '0.6.0'
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
 RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
@@ -1080,7 +1080,7 @@ class Shell:
         """Run a command without blocking the UI; cb(exit_code, output)."""
         try:
             lau = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)
-            lau.setenv('LC_ALL', 'C', True)
+            lau.setenv('LC_ALL', 'C.UTF-8', True)  # English output, but names keep their emoji and accents (plain C turns them into ?)
             p = lau.spawnv(argv)
         except GLib.Error as e:
             cb(127, e.message)

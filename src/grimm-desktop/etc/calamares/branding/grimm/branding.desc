@@ -11,10 +11,10 @@ navigation: widget
 strings:
     productName:         Grimm OS
     shortProductName:    Grimm OS
-    version:             0.5
-    shortVersion:        0.5
-    versionedName:       Grimm OS 0.5
-    shortVersionedName:  Grimm OS 0.5
+    version:             0.6
+    shortVersion:        0.6
+    versionedName:       Grimm OS 0.6
+    shortVersionedName:  Grimm OS 0.6
     bootloaderEntryName: Grimm OS
     productUrl:          ""
     supportUrl:          ""

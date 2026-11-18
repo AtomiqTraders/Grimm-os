@@ -8,3 +8,5 @@
 /etc/firefox-esr/policies/policies.json
 /etc/apt/apt.conf.d/52grimm-periodic
 /etc/skel/.config/mpv/mpv.conf
+/etc/skel/.config/pcmanfm/default/pcmanfm.conf
+/etc/skel/.config/libfm/libfm.conf

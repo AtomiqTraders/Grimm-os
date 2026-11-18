@@ -72,9 +72,14 @@ function wifiIcon(level) {
   const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '12'); c.setAttribute('cy', '19.5'); c.setAttribute('r', '1'); c.setAttribute('fill', 'currentColor'); s.append(c);
   return s;
 }
+/* App icon, or the app's first letter on an accent tile when it has none (never a bare placeholder) */
+function letterIcon(it) {
+  const name = (it && it.name || '?').replace(/^[^\p{L}\p{N}]+/u, '');
+  return h('span', { class: 'ai lettr', 'aria-hidden': 'true', text: (name[0] || '?').toUpperCase() });
+}
 function appImg(it) {
-  if (it && it.icon) { const i = h('img', { class: 'ai', src: it.icon, alt: '', draggable: 'false' }); i.onerror = () => i.replaceWith(icon('app', 'ai')); return i; }
-  return icon('app', 'ai');
+  if (it && it.icon) { const i = h('img', { class: 'ai', src: it.icon, alt: '', draggable: 'false' }); i.onerror = () => i.replaceWith(letterIcon(it)); return i; }
+  return letterIcon(it);
 }
 function fmtBytes(kb) {
   const gb = kb / 1048576; if (gb >= 1) return gb.toFixed(gb >= 10 ? 0 : 1) + ' GB';

@@ -1,4 +1,4 @@
-# Grimm OS 0.5 (Eclipse)
+# Grimm OS 0.6 (Eclipse)
 
 **Grimm OS makes an old laptop feel fast and calm.** Nothing runs that you didn't ask for, every feature has to justify its memory, and the whole desktop idles at well under 1% CPU.
 
@@ -67,7 +67,7 @@ cd ~/projects/grimm-os
 bash build.sh
 ```
 
-It takes 20–60 minutes. The result is `dist/grimm-os-0.5-amd64.hybrid.iso`.
+It takes 20–60 minutes. The result is `dist/grimm-os-0.6-amd64.hybrid.iso`.
 
 The build checks every package name against Debian 13 first. If a name is wrong, it stops in the first minute and tells you which one.
 
@@ -77,7 +77,7 @@ Give the VM the same specs as the old laptop, so you see the real experience:
 
 ```bash
 sudo apt install qemu-system-x86 ovmf
-qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -vga std -cdrom dist/grimm-os-0.5-amd64.hybrid.iso
+qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -vga std -cdrom dist/grimm-os-0.6-amd64.hybrid.iso
 ```
 
 VirtualBox or GNOME Boxes also work: 4 GB RAM, 2 CPUs, boot from the ISO.
@@ -87,7 +87,7 @@ The live session logs in automatically as `grimm`. The password is `live`, which
 ## 3. Put it on a USB stick and install
 
 - **Easiest:** copy the ISO onto a [Ventoy](https://www.ventoy.net) USB.
-- **Or:** `sudo dd if=dist/grimm-os-0.5-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync`. Check `sdX` with `lsblk` first, because this erases that drive.
+- **Or:** `sudo dd if=dist/grimm-os-0.6-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync`. Check `sdX` with `lsblk` first, because this erases that drive.
 
 Boot from the USB, try it live, then click **Install Grimm OS**.
 

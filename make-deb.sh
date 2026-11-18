@@ -12,7 +12,7 @@ find "$tmp/pkg" -name __pycache__ -prune -exec rm -rf {} +
 find "$tmp/pkg" -type d -exec chmod 755 {} +
 find "$tmp/pkg" -type f -exec chmod 644 {} +
 chmod 755 "$tmp/pkg"/usr/bin/* "$tmp/pkg"/usr/lib/grimm/grimm-shell.py "$tmp/pkg"/usr/lib/grimm/grimm-start \
-  "$tmp/pkg"/usr/lib/grimm/grimm-shell-loop "$tmp/pkg"/usr/lib/grimm/grimm-get-app "$tmp/pkg"/usr/lib/grimm/grimm-update "$tmp/pkg"/usr/bin/grimm-move \
+  "$tmp/pkg"/usr/lib/grimm/grimm-shell-loop "$tmp/pkg"/usr/lib/grimm/grimm-get-app "$tmp/pkg"/usr/lib/grimm/grimm-update "$tmp/pkg"/usr/bin/grimm-move "$tmp/pkg"/usr/lib/grimm/grimm-installer \
   "$tmp/pkg"/DEBIAN/postinst "$tmp/pkg"/DEBIAN/prerm "$tmp/pkg"/DEBIAN/postrm
 size=$(du -sk --exclude=DEBIAN "$tmp/pkg" | cut -f1)
 echo "Installed-Size: $size" >> "$tmp/pkg/DEBIAN/control"
