@@ -89,7 +89,7 @@ body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}
 .tile small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .tmore{width:26px;flex:none;display:grid;place-items:center;color:var(--muted);border-left:1px solid var(--line)}
 .tile .tmore .ic{width:14px;height:14px}
-.tile.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tile.on,body.glass .tile.on{background:var(--grad);border-color:var(--accent);color:var(--accent-ink)}
 .tile.on small,.tile.on .tmore{color:var(--accent-ink);opacity:.85}
 .tile.on .tmore{border-left-color:color-mix(in srgb,var(--accent-ink) 25%,transparent)}
 .srow{display:flex;align-items:center;gap:8px}
