@@ -131,3 +131,17 @@ body.perf *,body.calm *{transition:none!important;animation:none!important}
 .field:focus,input.field:focus{border-color:var(--accent);box-shadow:var(--glow)}
 .chip[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--grad);color:var(--accent-ink)}
 .meter i{background:var(--grad)}
+
+/* ---------- Motion: short, one-shot, never looping. Performance Mode and Reduce motion switch it all off. ---------- */
+:root{--ease:cubic-bezier(.2,.8,.2,1)}
+@keyframes g-in{from{opacity:0;transform:translateY(-8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes g-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes g-fade{from{opacity:0}to{opacity:1}}
+.g-in{animation:g-in .2s var(--ease) both}
+.g-up{animation:g-up .22s var(--ease) both}
+button,.tile,.gapp,.card,.wcard,.tcard,.chip,.db,.lapp,.field,.sw,.sw::after{transition:background-color .15s,border-color .15s,box-shadow .2s,transform .15s var(--ease),opacity .15s,color .15s}
+.btn:not(.ghost):not(.danger):hover,.tcard:hover,.wcard:hover{transform:translateY(-1px)}
+.btn:active,.tile .tmain:active,.gapp>button:active{transform:scale(.97)}
+/* ambient accent light in the corner of panels: static, no blur */
+.ambient{background-image:radial-gradient(120% 60% at 0% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 60%),
+  radial-gradient(90% 50% at 100% 100%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 60%)}

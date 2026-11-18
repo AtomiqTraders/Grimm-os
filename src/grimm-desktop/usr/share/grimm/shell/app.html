@@ -39,7 +39,8 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .procs td:not(:first-child),.procs th:not(:first-child){text-align:right}
 /* settings */
 .set{display:grid;grid-template-columns:200px 1fr;height:100%}
-.set nav{background:var(--panel2);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.set main{background-image:radial-gradient(90% 40% at 100% 0%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 60%)}
+.set nav{background-image:radial-gradient(140% 50% at 0% 0%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 60%);background-color:var(--panel2);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
 .set nav button{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:9px;text-align:left;color:var(--muted)}
 .set nav button:hover{background:var(--line);color:var(--text)}
 .set nav button[aria-current="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--text)}
@@ -253,7 +254,8 @@ function settings(host) {
   const nav = h('nav', { 'aria-label': 'Settings sections' }), main = embed ? host : h('main');
   if (!embed) root.append(h('div', { class: 'set' }, nav, main));
   let cur = embed ? null : G.q.get('section') || 'look';
-  function go(id) { cur = id; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String(b.dataset.id === id))); main.replaceChildren(); main.scrollTop = 0; PAGES[id](); }
+  function go(id) { cur = id; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String(b.dataset.id === id))); main.replaceChildren(); main.scrollTop = 0; PAGES[id]();
+    main.classList.remove('g-up'); void main.offsetWidth; main.classList.add('g-up'); }
   if (!embed) sections.forEach(([id, name, ic]) => nav.append(h('button', { 'data-id': id, onclick: () => go(id) }, icon(ic), name)));
   const head = (t, d) => main.append(h('h1', { text: t }), h('p', { class: 'note', text: d }));
   const set = (k, v) => G.call('settings.set', { k, v });
@@ -281,6 +283,7 @@ function settings(host) {
           set('wall', id);
         } }, pv, h('span', { text: n })); b.pv = pv; return b; });
       const auto = swRow('Auto theme', 'Lake by day (07:00 to 18:00), your dark theme at night', () => G.S.auto, v => set('auto', v));
+      const fx = swRow('Rounded corners, shadows and fades', 'For every window. Uses the graphics chip; turn off if windows flicker.', () => G.S.effects !== false, v => set('effects', v));
       const PARTS = [['hello', 'Greeting'], ['clock', 'Clock'], ['date', 'Date'], ['quote', 'Quote'], ['cpu', 'CPU'], ['ram', 'RAM'], ['disk', 'Disk']];
       const parts = () => (typeof G.S.widget === 'string' ? G.S.widget : PARTS.map(p => p[0]).join(',')).split(',').filter(Boolean);
       let lastParts = parts().length ? parts() : PARTS.map(p => p[0]);
@@ -296,6 +299,7 @@ function settings(host) {
         h('h2', { text: 'Accent colour' }), h('div', { class: 'accs' }, accBtns),
         h('h2', { text: 'Wallpaper' }), h('div', { class: 'wgrid' }, wcards), wmsg,
         h('p', { class: 'note', style: 'margin-top:6px', text: 'Photos by NASA and others, all public domain or CC0. Click Your picture again to change it.' }),
+        h('h2', { text: 'Window effects' }), h('div', null, fx),
         h('h2', { text: 'Home screen widget' }), wShow, h('div', { class: 'wparts' }, wBtns),
         h('p', { class: 'note', style: 'margin-top:8px', text: 'With CPU, RAM and Disk all off, the widget stops reading system stats, so the desktop uses even less power.' }),
         h('h2', { text: 'Desktop quote' }), qform);
@@ -306,7 +310,7 @@ function settings(host) {
           if (c.dataset.id === 'theme') c.pv.src = '../walls/' + G.S.skinNow + '-thumb.jpg';
           else if (c.pv.tagName === 'IMG') c.pv.src = '../walls/' + c.dataset.id + '-thumb.jpg';
           else if (c.dataset.id === 'custom' && G.S.wallUri) c.pv.replaceWith(c.pv = h('img', { alt: '', src: G.S.wallUri })); });
-        auto.sync(); wShow.sync();
+        auto.sync(); wShow.sync(); fx.sync();
         const on = new Set(parts()); if (on.size) lastParts = [...on];
         wBtns.forEach(b => { b.setAttribute('aria-pressed', String(on.has(b.dataset.id))); b.disabled = !on.size; });
       };
@@ -354,7 +358,7 @@ function settings(host) {
     },
     perf() {
       syncs = [];
-      head('Power', 'Battery, power mode and Performance Mode. Grimm OS turns Performance Mode on by itself with 4 GB of RAM or two CPU threads.');
+      head('Power', 'Battery, power mode and Performance Mode. Grimm OS turns Performance Mode on by itself only on very weak machines (2 GB of RAM or two CPU threads).');
       const prof = h('div'), bat = h('div');
       const r = [swRow('Performance Mode', 'No transitions or animations, and system stats update every 15 seconds instead of 5.', () => G.S.perfNow, v => set('perf', v)),
         swRow('Reduce motion', 'Keep the look, drop the transitions', () => G.S.calm, v => set('calm', v))];
@@ -565,7 +569,7 @@ function welcome(st) {
     stepEls.forEach((b, j) => { b.classList.toggle('on', j === i); b.classList.toggle('done', j < i); b.firstChild.textContent = j < i ? '✓' : j + 1; });
     back.hidden = i === 0; skip.hidden = i === STEPS.length - 1;
     next.textContent = i === 0 ? 'Set it up' : i === STEPS.length - 1 ? 'Start using Grimm OS' : 'Next';
-    body.scrollTop = 0;
+    body.scrollTop = 0; body.classList.remove('g-up'); void body.offsetWidth; body.classList.add('g-up');
     if (id === 'hello') {
       body.replaceChildren(h('div', { class: 'hero' },
         h('div', { class: 'banner', style: 'background-image:url(../walls/' + G.S.skinNow + '.jpg)' }, h('b', { text: 'GRIMM OS' })),

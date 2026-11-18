@@ -41,12 +41,23 @@ body{background:linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--pane
 .search{height:44px;border-radius:12px;padding:0 14px;background:color-mix(in srgb,var(--panel2) 85%,transparent)}
 .search:focus-within{box-shadow:var(--glow)}
 .search input{font-size:15px}
-.gapp:hover,.gapp:focus-within{background:color-mix(in srgb,var(--accent) 12%,var(--panel2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+.gapp:hover,.gapp:focus-within{background:color-mix(in srgb,var(--accent) 12%,var(--panel2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);transform:translateY(-2px)}
+.gapp .ai{transition:transform .18s var(--ease)}
+.gapp:hover .ai{transform:scale(1.08)}
+.tile:hover{transform:translateY(-1px)}
+.panel{background-image:radial-gradient(120% 50% at 0% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 60%)}
 .lcat[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--panel2));color:var(--text)}
 .tile{background:linear-gradient(180deg,var(--panel2),color-mix(in srgb,var(--panel2) 75%,var(--panel)));box-shadow:var(--hi)}
 .tile .tmain>.ic{width:32px;height:32px;padding:7px;border-radius:50%;background:color-mix(in srgb,var(--text) 8%,transparent);flex:none}
 .tile.on{background:var(--grad);box-shadow:var(--glow)}
 .tile.on .tmain>.ic{background:rgba(255,255,255,.2)}
+/* Frosted glass: the blurred wallpaper, shifted by this window's position so it lines up with the desktop */
+body.glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 72%,transparent),color-mix(in srgb,var(--panel) 62%,transparent)),
+  var(--wblur) var(--gx,0) var(--gy,0)/var(--gw,100vw) var(--gh,100vh) no-repeat}
+:root[data-skin="lake"] body.glass,:root[data-skin="mist"] body.glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 80%,transparent),color-mix(in srgb,var(--panel) 72%,transparent)),
+  var(--wblur) var(--gx,0) var(--gy,0)/var(--gw,100vw) var(--gh,100vh) no-repeat}
+body.glass .tile,body.glass .card{background:color-mix(in srgb,var(--panel2) 62%,transparent)}
+body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}
 .lsub{display:block;font-size:11px;color:var(--muted)}
 .lapp .pinb{opacity:0}
 .lapp:hover .pinb,.lapp:focus-within .pinb,.pinb[aria-pressed="true"]{opacity:1}
@@ -152,7 +163,7 @@ function drawLauncher() {
   const pinBtn = a => { const pinned = pins.has(a.key); return h('button', { class: 'ibtn pinb', 'aria-pressed': String(pinned), 'aria-label': (pinned ? 'Unpin ' : 'Pin ') + a.name + (pinned ? ' from' : ' to') + ' the dock',
     title: pinned ? 'Unpin from dock' : 'Pin to dock', onclick: () => G.call('pin', { key: a.key, on: !pinned }) }, icon('pin')); };
   if (!q) {  /* browsing: a grid of big icons */
-    $('#apps').replaceChildren(...frEl, h('div', { class: 'agrid' }, list.map(a => h('div', { class: 'gapp' },
+    $('#apps').replaceChildren(...frEl, h('div', { class: 'agrid' }, list.map((a, i) => h('div', { class: 'gapp g-up', style: i < 24 ? 'animation-delay:' + (i * 14) + 'ms' : null },
       h('button', { onclick: () => launch(a.key), title: a.name }, appImg(a), h('span', { text: a.name })), pinBtn(a)))));
     return;
   }
@@ -318,8 +329,19 @@ function drawVol(v) {
 }
 
 /* ---------- panel switching (the helper shows/hides this window) ---------- */
+function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }  /* restart a one-shot animation */
+function glassFor(s) {
+  const r = document.documentElement.style;
+  r.setProperty('--wblur', s && s.wallBlur ? 'url("' + s.wallBlur + '")' : 'none');
+  document.body.classList.toggle('glass', !!(s && s.wallBlur && (s.wall || 'theme') !== 'art'));
+}
+G.on('geom', g => { const r = document.documentElement.style;
+  r.setProperty('--gx', -g.x + 'px'); r.setProperty('--gy', -g.y + 'px'); r.setProperty('--gw', g.sw + 'px'); r.setProperty('--gh', g.sh + 'px'); });
 function show(name) {
   $('#launcher').hidden = name !== 'launcher'; $('#dash').hidden = name !== 'dash';
+  const p = name === 'launcher' ? $('#launcher') : name === 'dash' ? $('#dash') : null;  /* glide in */
+  if (p) { p.classList.remove('g-in'); void p.offsetWidth; p.classList.add('g-in'); }
+  replay($(name === 'dash' ? '#dash' : '#launcher'), 'g-in');
   if (name === 'launcher') {
     $('#q').value = ''; cat = 'all'; drawLauncher(); $('#apps').scrollTop = 0; $('#q').focus();
     G.call('apps.frequent').then(f => { freq = f; if (!$('#q').value) drawLauncher(); }).catch(() => {});
@@ -336,13 +358,14 @@ function show(name) {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 G.on('panel', show);
 G.on('apps', a => { ST.apps = a; if (!$('#launcher').hidden) drawLauncher(); });
+G.on('settings', s => glassFor(s));
 G.on('settings', () => { if (dash.sws) dash.sws.forEach(r => r.sync()); if (!$('#launcher').hidden) drawLauncher(); });
 G.on('net', drawNet);
 G.on('volume', drawVol);
 G.on('bright', drawBright);
 
 G.call('hello').then(st => {
-  ST = st; G.S = st.settings; applyLook(st.settings);
+  ST = st; G.S = st.settings; applyLook(st.settings); glassFor(st.settings);
   $('#uname').textContent = st.user || 'Grimm'; $('#ava').textContent = (st.user || 'G').slice(0, 1).toUpperCase();
   buildDash(); drawNet(st.net); drawVol(st.volume); drawBright(st.bright);
   show(G.q.get('panel') || 'launcher');

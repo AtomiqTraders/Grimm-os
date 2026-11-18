@@ -29,6 +29,8 @@ body{background:var(--bg);user-select:none}
 #dockApps::-webkit-scrollbar{display:none}
 .db{position:relative;width:34px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
 .db:hover{background:var(--panel2)}
+.db .ai{transition:transform .16s var(--ease),opacity .15s}
+.db:hover .ai{transform:translateY(-1px) scale(1.12)}
 .db .ai{width:22px;height:22px}
 .db .dots{position:absolute;bottom:1px;left:0;right:0;display:flex;justify-content:center;gap:3px}
 .db .dots i{width:5px;height:3px;border-radius:2px;background:var(--text);opacity:.75}
@@ -58,10 +60,17 @@ body{background:var(--bg);user-select:none}
 .ring svg{display:block;width:60px;height:60px;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:6}
 .ring .rt{stroke:color-mix(in srgb,var(--line) 90%,transparent)}
-.ring .rv{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:169.6;stroke-dashoffset:169.6}
+.ring .rv{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:169.6;stroke-dashoffset:169.6;transition:stroke-dashoffset .6s var(--ease)}
 .ring .rv.hi{stroke:var(--warn)}
 .ring .rv.max{stroke:var(--bad)}
 .ring b{position:absolute;left:0;top:0;width:60px;height:60px;display:grid;place-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+/* Frosted glass: a tint over a pre-blurred copy of the wallpaper, pinned to the screen so it lines up exactly */
+body.glass .isl,body.glass #side{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 52%,transparent),color-mix(in srgb,var(--panel) 40%,transparent)),var(--wblur) center/cover fixed;
+  border-color:color-mix(in srgb,#ffffff 12%,transparent)}
+:root[data-skin="lake"] body.glass .isl,:root[data-skin="lake"] body.glass #side,
+:root[data-skin="mist"] body.glass .isl,:root[data-skin="mist"] body.glass #side{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 66%,transparent),color-mix(in srgb,var(--panel) 54%,transparent)),var(--wblur) center/cover fixed}
 .ring span{display:block;margin-top:5px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 
 #side{position:absolute;right:16px;top:62px;width:224px;padding:16px;border:1px solid var(--line);border-radius:14px}
@@ -255,6 +264,8 @@ function look(s) {
   applyLook(s); wallFor(s);
   $('#dndBtn').hidden = !s.dnd;
   $('#quote').textContent = '“' + (s.quote || 'Better things are coming.') + '”';
+  document.documentElement.style.setProperty('--wblur', s.wallBlur ? 'url("' + s.wallBlur + '")' : 'none');
+  document.body.classList.toggle('glass', !!s.wallBlur && (s.wall || 'theme') !== 'art');
   const on = new Set(widgetParts());
   document.querySelectorAll('#side [data-w]').forEach(el => { el.hidden = !on.has(el.dataset.w); });
   $('#side').hidden = !on.size;

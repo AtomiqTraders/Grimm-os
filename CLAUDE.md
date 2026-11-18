@@ -1,9 +1,9 @@
 # Grimm OS: notes for Claude
 
-A Linux OS that makes old laptops feel fast and calm. It uses the Linux kernel and Debian 13 ("trixie") packages, so apt works, with a fully custom Grimm desktop and branding on top. The target is old low-spec laptops (4 GB RAM, dual-core, integrated graphics). **Performance comes before decorative effects.**
+A Linux OS that makes older laptops look and feel premium. It uses the Linux kernel and Debian 13 ("trixie") packages, so apt works, with a fully custom Grimm desktop and branding on top. The reference machine is a 4 GB, 2-core/4-thread Intel laptop with HD 520 graphics: it handles motion, a compositor and effects. **Look and feel come first; performance is a budget to spend well, not a reason to be plain.** (Sanskar, after testing 0.5: the UI was too basic, and "low spec" was being taken too seriously.)
 
 Product principles (Claude directs this project; Sanskar handed it over in 0.3):
-- Nothing runs that the user didn't ask for. Every feature has to justify its RAM and idle CPU.
+- Nothing runs in the background that the user didn't ask for. Idle CPU stays near zero; motion and effects happen when the user does something.
 - Defaults suit anyone. Personal things (sites, pins, to-dos) are set up by the user in Settings, never shipped in the package.
 - Prefer one general tool over many specific ones (web apps instead of hard-coded site shortcuts; the launcher as a command bar).
 
@@ -51,9 +51,9 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
 - System tuning lives in the .deb: `/usr/lib/sysctl.d/90-grimm.conf`, `/usr/lib/udev/rules.d/60-grimm-iosched.rules` (BFQ on HDDs), the Firefox policies in `/etc/firefox-esr/policies/`, and the touchpad config in `/etc/X11/xorg.conf.d/`.
 
 ## Rules
-- No blur, backdrop filters or always-running animation loops. Keep idle polling minimal and event driven where possible.
-- Performance Mode (`perfNow`) must keep working: no transitions or animations, a JPEG instead of the SVG art, and 15 s stat polling. Static shadows and glows stay on: measured at no idle-CPU difference, and it is on by default on 4 GB machines, so it must not strip the look.
-- Visual language: floating islands, accent gradient (`--grad`), corona glow (`--glow`) on active things, layered panels (`--hi`, `--lift`), ring gauges. No blur, no backdrop-filter, no animation loops.
+- No always-running animation loops and no CSS backdrop-filter in WebKit (CPU-rendered). One-shot motion (opening, hovering, switching) is welcome. Keep idle polling minimal and event driven.
+- Performance Mode (`perfNow`) is opt-in, never automatic on the reference machine (only below ~2.5 GB RAM or 2 threads). It drops transitions and animations and polls stats every 15 s.
+- Visual language: floating islands with frosted glass (a pre-blurred copy of the wallpaper, so it costs nothing at runtime), accent gradient (`--grad`), corona glow (`--glow`) on active things, layered panels (`--hi`, `--lift`), ring gauges, short motion. Window effects (rounded corners, shadows, fades) come from the picom compositor, on by default with a switch in Settings.
 - Every new setting goes through `SETTING_KEYS` in grimm-shell.py and is broadcast as the `settings` event.
 - The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
 - Run scripts with `bash script.sh`, because executable bits can get lost when files are copied.

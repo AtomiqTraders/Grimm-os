@@ -106,6 +106,8 @@ brightnessctl
 xdg-utils
 xdg-user-dirs
 xss-lock
+# window effects: rounded corners, shadows, fades (switchable in Settings)
+picom
 maim
 xclip
 redshift

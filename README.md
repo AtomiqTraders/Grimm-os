@@ -27,7 +27,7 @@ Built for 4 GB RAM, dual-core, integrated graphics.
 - **Built-in apps**: Notes, Calculator, System Monitor (real CPU/RAM/swap/disk, top programs with End task, battery health), and Grimm Settings (themes, display, power, Wi-Fi, Bluetooth, sound, dock order, Get apps, Updates, About).
 - **Laptop basics**: tap-to-click, lock on lid close and after 10 minutes idle, battery warnings at 15% and 5% (sleeps at 3%), popups for volume and brightness keys, screenshots.
 - **Updates**: security updates install by themselves daily; everything else is offered in Settings → Updates.
-- **Performance Mode**: turns itself on with 4 GB RAM or 2 CPU threads. It removes transitions and shadows, uses a pre-rendered wallpaper and refreshes stats less often.
+- **Performance Mode**: turns itself on only with 2 GB RAM or 2 CPU threads. It removes transitions and shadows, uses a pre-rendered wallpaper and refreshes stats less often.
 - **Low-RAM helpers**: zram (compressed swap in RAM) and earlyoom (closes a runaway app before the system freezes), with memory settings tuned for zram.
 - **Old-hardware tuning**: the BFQ scheduler on spinning hard drives, video decoding on the graphics chip (Firefox and mpv), Firefox capped at 4 content processes with tab unloading and uBlock Origin, and thermald for Intel CPUs.
 - **Apps included**: Firefox ESR, PCManFM (files), Xfce Terminal, Mousepad, mpv.

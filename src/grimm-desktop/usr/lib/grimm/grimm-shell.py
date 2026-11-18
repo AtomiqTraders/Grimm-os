@@ -81,7 +81,7 @@ OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # names befor
 ACCENTS = ('', '#8f6ff7', '#4c8dff', '#2ec4b6', '#3ddc97', '#ff9d3d', '#ff5d73', '#ff4fa3')  # '' = the theme's own
 WALLS = ('theme', 'art', 'custom') + tuple(SKINS)  # theme = the photo that belongs to the current theme
 SETTING_KEYS = {'skin': str, 'auto': bool, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
-                'accent': str, 'wall': str, 'widget': str}
+                'accent': str, 'wall': str, 'widget': str, 'effects': bool}
 WIDGET_PARTS = ('hello', 'clock', 'date', 'quote', 'cpu', 'ram', 'disk')  # the desktop widget; '' hides it
 SETTING_CHOICES = {'skin': tuple(SKINS), 'night': ('off', 'on', 'auto'), 'accent': ACCENTS, 'wall': WALLS}
 NIGHT_K = 4200  # night light colour temperature
@@ -273,7 +273,8 @@ class Shell:
         self.ov_panel, self.ov_hidden_at, self.ov_last = None, 0.0, None
         self.apps_timer = self.net_timer = 0
         self.mem_total = meminfo().get('MemTotal', 0)
-        self.low_spec = self.mem_total <= int(4.5 * 1048576) or (os.cpu_count() or 4) <= 2
+        # Only really weak machines get Performance Mode by itself; a 4 GB, 4-thread laptop handles short animations fine
+        self.low_spec = self.mem_total <= int(2.5 * 1048576) or (os.cpu_count() or 4) <= 2
         self.s = self.load_settings()
         self.usage = load_json('usage.json', {})
         self.theme = Gtk.IconTheme.get_default()
@@ -294,6 +295,8 @@ class Shell:
         self.read_bright()
         self.apply_night()
         self.apply_theme_files()
+        self.picom, self.picom_backend = None, 'glx'
+        GLib.timeout_add_seconds(1, lambda: self.apply_effects() and False)
         GLib.timeout_add_seconds(3, lambda: self.apply_dnd() and False)  # dunst starts alongside the shell
         GLib.timeout_add_seconds(60, self.minute)
         if not os.path.exists(os.path.join(CONF_DIR, 'welcome-done')):
@@ -303,7 +306,7 @@ class Shell:
     def load_settings(self):
         s = load_json('settings.json', {})
         d = {'skin': 'eclipse', 'auto': False, 'perf': None, 'calm': False, 'quote': 'Better things are coming.',
-             'night': 'off', 'dnd': False, 'accent': '', 'wall': 'theme', 'widget': ','.join(WIDGET_PARTS),
+             'night': 'off', 'dnd': False, 'accent': '', 'wall': 'theme', 'widget': ','.join(WIDGET_PARTS), 'effects': True,
              'pinned': list(DEFAULT_PINNED)}
         d.update({k: v for k, v in s.items() if k in d})
         d['skin'] = OLD_SKINS.get(d['skin'], d['skin'])
@@ -329,11 +332,12 @@ class Shell:
         if os.path.exists(custom):
             wall_uri = GLib.filename_to_uri(custom, None) + '?' + str(int(os.path.getmtime(custom)))
         return dict(self.s, skinNow=self.skin_now(), perfNow=perf, nightNow=self.night_now(), lowSpec=self.low_spec, live=LIVE,
-                    wallUri=wall_uri, wallSrc=self.wall_src(), lightNow=SKINS[self.skin_now()][1])
+                    wallUri=wall_uri, wallSrc=self.wall_src(), wallBlur=self.wall_blur, lightNow=SKINS[self.skin_now()][1])
 
     def wall_src(self):
         """The desktop photo, scaled and cropped once to the exact desktop size and cached, so WebKit never has to
         rescale it when the clock or stats widget repaints over it."""
+        self.wall_blur = ''
         w = self.s['wall']
         if w == 'art':
             return ''
@@ -349,7 +353,8 @@ class Shell:
         cache_dir = os.path.join(GLib.get_user_cache_dir(), 'grimm')
         name = 'wall-%s-%d-%dx%d.jpg' % (os.path.basename(src)[:-4], int(os.path.getmtime(src)), tw, th)
         out = os.path.join(cache_dir, name)
-        if not os.path.exists(out):
+        blur = os.path.join(cache_dir, 'wall-blur-' + name[5:])
+        if not os.path.exists(out) or not os.path.exists(blur):
             try:
                 from gi.repository import GdkPixbuf
                 pb = GdkPixbuf.Pixbuf.new_from_file(src)
@@ -357,13 +362,21 @@ class Shell:
                 sw, sh = max(tw, round(pb.get_width() * sc)), max(th, round(pb.get_height() * sc))
                 pb = pb.scale_simple(sw, sh, GdkPixbuf.InterpType.BILINEAR).new_subpixbuf((sw - tw) // 2, (sh - th) // 2, tw, th)
                 os.makedirs(cache_dir, exist_ok=True)
-                for old in os.listdir(cache_dir):  # one cached wallpaper at a time
-                    if old.startswith('wall-') and old != name:
+                for old in os.listdir(cache_dir):  # one cached wallpaper (and its blur) at a time
+                    if old.startswith('wall-') and old not in (name, os.path.basename(blur)):
                         os.unlink(os.path.join(cache_dir, old))
                 pb.savev(out, 'jpeg', ['quality'], ['88'])
+                # Frosted glass for the islands, widget and panels: blurred once here (shrink a lot, grow back
+                # smoothly in two steps), so the glass costs nothing at runtime. No CSS backdrop-filter.
+                hyper = GdkPixbuf.InterpType.HYPER
+                small = pb.scale_simple(max(1, tw // 10), max(1, th // 10), hyper).scale_simple(max(1, tw // 40), max(1, th // 40), hyper)
+                small.scale_simple(max(1, tw // 10), max(1, th // 10), GdkPixbuf.InterpType.BILINEAR) \
+                     .scale_simple(tw, th, GdkPixbuf.InterpType.BILINEAR).savev(blur, 'jpeg', ['quality'], ['82'])
             except Exception as e:
                 log('wallpaper scaling failed:', e)
                 return GLib.filename_to_uri(src, None)
+        if os.path.exists(blur):
+            self.wall_blur = GLib.filename_to_uri(blur, None)
         return GLib.filename_to_uri(out, None)
 
     def save_settings(self):
@@ -407,6 +420,37 @@ class Shell:
         if have('redshift'):
             self.spawn(['redshift', '-m', 'randr', '-P', '-O', str(NIGHT_K)] if want else ['redshift', '-m', 'randr', '-x'])
         return True
+
+    # ---------- window effects (picom): rounded corners, shadows, fades
+    def apply_effects(self):
+        want = bool(self.s['effects']) and have('picom') and bool(os.environ.get('DISPLAY'))
+        if want and not self.picom:
+            conf = os.path.normpath(os.path.join(SHELL_DIR, '..', 'picom.conf'))
+            try:
+                self.picom = Gio.Subprocess.new(['picom', '--config', conf, '--backend', self.picom_backend],
+                                                Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
+            except GLib.Error as e:
+                log('picom:', e.message)
+                return
+            started = time.monotonic()
+
+            def ended(proc, res):
+                try:
+                    proc.wait_finish(res)
+                except GLib.Error:
+                    pass
+                if proc is not self.picom:
+                    return
+                self.picom = None
+                # glx needs a working graphics driver; if it gives up at once, fall back to the CPU backend
+                if self.s['effects'] and self.picom_backend == 'glx' and time.monotonic() - started < 5:
+                    log('picom glx backend failed, trying xrender')
+                    self.picom_backend = 'xrender'
+                    self.apply_effects()
+            self.picom.wait_async(None, ended)
+        elif not want and self.picom:
+            p, self.picom = self.picom, None
+            p.send_signal(signal.SIGTERM)
 
     # ---------- Do Not Disturb: dunst holds notifications back until it ends.
     # Pause level 50, so critical ones (battery) still get through: dunstrc gives them override_pause_level 60.
@@ -875,6 +919,8 @@ class Shell:
         self.ov_panel = self.ov_last = panel
         self.ov.resize(w, h)
         self.ov.move(x, y)
+        r = self.monitor_rect()
+        self.emit('overlay', 'geom', {'x': x - r.x, 'y': y - r.y, 'sw': r.width, 'sh': r.height})
         self.emit('overlay', 'panel', panel)
         self.ov.show()
         self.ov.move(x, y)
@@ -993,6 +1039,8 @@ class Shell:
             self.apply_theme_files()
         if k == 'dnd':
             self.apply_dnd()
+        if k == 'effects':
+            self.apply_effects()
         self.save_settings()
 
     def cmd_apps_all(self, a, done, win):
@@ -1879,6 +1927,8 @@ class Shell:
             pass
         if getattr(self, 'nm_proc', None):
             self.nm_proc.force_exit()
+        if getattr(self, 'picom', None):
+            self.picom.send_signal(signal.SIGTERM)
 
 
 def main():
