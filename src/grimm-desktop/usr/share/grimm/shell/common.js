@@ -94,6 +94,8 @@ function sparkPoints(arr, max) {
   const hi = max || Math.max(...arr, 1);
   return arr.map((v, i) => (i * 100 / (n - 1)).toFixed(1) + ',' + (21 - Math.min(1, v / hi) * 19).toFixed(1)).join(' ');
 }
+/* restart a one-shot animation class (g-pop, g-stagger, ...) */
+function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 function setMeter(el, pct) {
   el.style.transform = 'scaleX(' + Math.max(0, Math.min(1, pct / 100)) + ')';
   el.className = pct >= 90 ? 'max' : pct >= 75 ? 'hi' : '';

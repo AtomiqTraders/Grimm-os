@@ -9,6 +9,7 @@ Idle cost is kept low: no polling loops except a 60 s battery/theme/night-light 
 (plus an `apt list` every 6 hours). Window and network changes are event driven
 (X11 property events, `nmcli monitor`).
 """
+import hashlib
 import json
 import os
 import pwd
@@ -270,6 +271,9 @@ class Shell:
         self.usage = load_json('usage.json', {})
         self.theme = Gtk.IconTheme.get_default()
 
+        # The shell's own motion follows Grimm's Calm setting, not GTK's: WebKit reports "prefers-reduced-motion"
+        # whenever gtk-enable-animations is off, which would switch every transition in the pages off with it.
+        Gtk.Settings.get_default().set_property('gtk-enable-animations', True)
         self.start_socket()
         self.scan_apps()
         self.watch_app_dirs()
@@ -364,9 +368,21 @@ class Shell:
 
     def look_changed(self):
         """Mode, colour or wallpaper changed: recolour the window backgrounds, then the system's own theme files."""
-        for view in self.views.values():
-            view.set_background_color(self.bg_rgba())
+        for wid, view in self.views.items():
+            view.set_background_color(self.bg_rgba(wid))
+        self.window_css()
         self.apply_theme_files()
+
+    def window_css(self):
+        """The colour the shell's own windows show for the moment before their page paints: the palette's, not
+        whatever GTK theme file was there when the shell started (and is rewritten under it by apply_app_theme)."""
+        pal = self.palette()
+        if not getattr(self, 'win_css', None):
+            self.win_css = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.win_css,
+                                                     Gtk.STYLE_PROVIDER_PRIORITY_USER + 10)
+        self.win_css.load_from_data(('window.grimm-shell { background: %s; }\nwindow.grimm-desk { background: %s; }\n'
+                                     % (pal['panel'], pal['bg'])).encode())
 
     def settings_state(self):
         perf = self.s['perf'] if self.s['perf'] is not None else self.low_spec
@@ -562,7 +578,8 @@ class Shell:
         settings_ini = ('# Grimm OS: written by the Grimm shell to match your theme (%s). It is replaced when you change the theme.\n'
                         '# To keep your own settings instead, delete this first line.\n[Settings]\ngtk-theme-name=Adwaita\n'
                         'gtk-application-prefer-dark-theme=%d\ngtk-icon-theme-name=%s\ngtk-font-name=Inter 10\n'
-                        'gtk-enable-animations=0\ngtk-overlay-scrolling=0\n') % (look, 0 if light else 1, 'Papirus-Light' if light else 'Papirus-Dark')
+                        'gtk-enable-animations=%d\ngtk-overlay-scrolling=0\n') % (look, 0 if light else 1, 'Papirus-Light' if light else 'Papirus-Dark',
+                                                                     0 if self.s['calm'] else 1)
         jobs = [(os.path.join(conf, 'gtk-3.0', 'gtk.css'), 'gtk-3.0.css', None),
                 (os.path.join(conf, 'gtk-4.0', 'gtk.css'), 'gtk-4.0.css', None),
                 (os.path.join(conf, 'xfce4', 'terminal', 'terminalrc'), 'terminalrc', None),
@@ -653,19 +670,38 @@ class Shell:
                 out.append(d)
         return out
 
-    def icon_uri(self, gicon=None, name=None, size=48):
+    def icon_uri(self, gicon=None, name=None, size=64):
+        """A PNG of an app icon at one size. Theme icons are mostly SVG, which WebKit would draw again every time
+        a panel opens; GTK renders each one once and it is kept in ~/.cache/grimm/icons."""
         try:
             if gicon is None and name:
                 gicon = Gio.ThemedIcon.new(name)
+            if gicon is None:
+                return ''
+            info = None
             if isinstance(gicon, Gio.FileIcon):
-                return gicon.get_file().get_uri()
-            if gicon is not None:
+                path = gicon.get_file().get_path()
+                if not path:
+                    return gicon.get_file().get_uri()
+            else:
                 info = self.theme.lookup_by_gicon(gicon, size, Gtk.IconLookupFlags.FORCE_SIZE)
-                if info and info.get_filename():
-                    return GLib.filename_to_uri(info.get_filename(), None)
+                path = info.get_filename() if info else None
+                if not path:
+                    return ''
+            key = hashlib.sha1(('%s|%d|%d' % (path, os.stat(path).st_mtime_ns, size)).encode()).hexdigest()
+            out = os.path.join(GLib.get_user_cache_dir(), 'grimm', 'icons', key + '.png')
+            if not os.path.exists(out):
+                try:
+                    from gi.repository import GdkPixbuf
+                    pb = info.load_icon() if info else GdkPixbuf.Pixbuf.new_from_file_at_size(path, size, size)
+                    os.makedirs(os.path.dirname(out), exist_ok=True)
+                    pb.savev(out + '.tmp', 'png', [], [])
+                    os.replace(out + '.tmp', out)
+                except Exception:
+                    return GLib.filename_to_uri(path, None)  # could not render it: let WebKit try the original
+            return GLib.filename_to_uri(out, None)
         except Exception:
-            pass
-        return ''
+            return ''
 
     def scan_apps(self):
         found = {}
@@ -836,9 +872,10 @@ class Shell:
         mon = disp.get_primary_monitor() or disp.get_monitor(0)
         return mon.get_geometry()
 
-    def bg_rgba(self):
+    def bg_rgba(self, win_id='desktop'):
+        """The page background a view shows before it paints: the wallpaper's base under the desktop, panels elsewhere."""
         c = Gdk.RGBA()
-        c.parse(self.palette()['bg'])
+        c.parse(self.palette()['bg' if win_id == 'desktop' else 'panel'])
         return c
 
     def page_uri(self, page, **q):
@@ -847,7 +884,7 @@ class Shell:
             '%s=%s' % (k, GLib.uri_escape_string(str(v), None, True)) for k, v in q.items())
 
     def setup_view(self, view, win_id):
-        view.set_background_color(self.bg_rgba())
+        view.set_background_color(self.bg_rgba(win_id))
         view.connect('decide-policy', self.on_policy)
         if not DEBUG:
             view.connect('context-menu', lambda *a: True)
@@ -889,6 +926,7 @@ class Shell:
         st.set_enable_webaudio(False)
         st.set_enable_page_cache(False)
         st.set_enable_developer_extras(DEBUG)
+        st.set_enable_write_console_messages_to_stdout(DEBUG)  # GRIMM_DEBUG=1: page errors go to the shell log
         # GPU compositing costs memory and is flaky on old integrated graphics; the shell
         # is mostly static, so CPU painting is the better default. GRIMM_GPU=1 turns it on.
         try:
@@ -898,7 +936,9 @@ class Shell:
             pass
         self.setup_view(view, 'desktop')
         self.desk_view = view
+        self.window_css()
         win = Gtk.Window(title='Grimm Desktop')
+        win.get_style_context().add_class('grimm-desk')
         win.set_wmclass('grimm-desktop', 'Grimm')
         win.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
         win.set_decorated(False)
@@ -926,6 +966,7 @@ class Shell:
 
     def build_overlay(self):
         win = Gtk.Window(title='Grimm')
+        win.get_style_context().add_class('grimm-shell')
         win.set_wmclass('grimm-overlay', 'Grimm')
         win.set_decorated(False)
         win.set_keep_above(True)
@@ -967,8 +1008,10 @@ class Shell:
         self.ov.move(x, y)
         r = self.monitor_rect()
         self.emit('overlay', 'geom', {'x': x - r.x, 'y': y - r.y, 'sw': r.width, 'sh': r.height})
+        # build the page first, then map: the window grows out of its island (picom) with its content already
+        # drawn, instead of an empty panel that fills in afterwards
+        self.emit('overlay', 'panel', panel)
         self.ov.show()
-        self.emit('overlay', 'panel', panel)  # switch the page once the window is on screen
         self.ov.move(x, y)
         self.ov.present()
         gw = self.ov.get_window()
@@ -996,6 +1039,7 @@ class Shell:
             return
         title, ico, (w, h) = BUILTINS[name]
         win = Gtk.Window(title=title)
+        win.get_style_context().add_class('grimm-shell')
         win.set_wmclass('grimm-' + name, 'Grimm')
         win.set_icon_name(ico)
         r = self.monitor_rect()
@@ -1081,6 +1125,8 @@ class Shell:
         if k in ('mode', 'color', 'wall'):
             self._last_light = self.light_now()
             self.look_changed()
+        if k == 'calm':
+            self.apply_app_theme(self.palette())  # GTK apps calm down too
         if k == 'dnd':
             self.apply_dnd()
         if k == 'effects':

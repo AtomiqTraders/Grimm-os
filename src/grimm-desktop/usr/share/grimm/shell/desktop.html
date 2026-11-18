@@ -15,7 +15,8 @@ body{background:var(--bg);user-select:none}
   background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
 #islApps{max-width:calc(50% - 120px)}
 #islRight{margin-left:auto}
-#clockBtn{position:absolute;left:50%;transform:translateX(-50%);padding:0 16px;gap:9px;font-variant-numeric:tabular-nums}
+#clockBtn{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;padding:0 16px;gap:9px;font-variant-numeric:tabular-nums}
+#clockBtn:active{transform:scale(.97);transition-duration:var(--t-fast)}
 #clockBtn:hover{background:color-mix(in srgb,var(--panel2) 95%,transparent)}
 #clockT{font-weight:700;font-size:15px}
 #clockD{color:var(--muted);font-size:13px}
@@ -29,7 +30,7 @@ body{background:var(--bg);user-select:none}
 #dockApps::-webkit-scrollbar{display:none}
 .db{position:relative;width:34px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
 .db:hover{background:var(--panel2)}
-.db .ai{transition:transform .16s var(--ease),opacity .15s}
+.db .ai{transition:transform var(--t-spring) var(--spring),opacity var(--t) var(--ease)}
 .db:hover .ai{transform:translateY(-1px) scale(1.12)}
 .db .ai{width:22px;height:22px}
 .db .dots{position:absolute;bottom:1px;left:0;right:0;display:flex;justify-content:center;gap:3px}
@@ -60,7 +61,10 @@ body{background:var(--bg);user-select:none}
 .ring svg{display:block;width:60px;height:60px;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:6}
 .ring .rt{stroke:color-mix(in srgb,var(--line) 90%,transparent)}
-.ring .rv{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:169.6;stroke-dashoffset:169.6;transition:stroke-dashoffset .6s var(--ease)}
+.ring .rv{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:169.6;stroke-dashoffset:169.6}
+/* the gauges sweep up when the widget appears; the updates every few seconds after that just change (no motion
+   nobody asked for: animating each update cost about 6% of a core at idle) */
+#side.sweep .ring .rv{transition:stroke-dashoffset .9s var(--spring-soft)}
 .ring .rv.hi{stroke:var(--warn)}
 .ring .rv.max{stroke:var(--bad)}
 .ring b{position:absolute;left:0;top:0;width:60px;height:60px;display:grid;place-items:center;font-size:13px;font-variant-numeric:tabular-nums}
@@ -73,6 +77,12 @@ body.glass .isl,body.glass #side{
 .ring span{display:block;margin-top:5px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 
 #side{position:absolute;right:16px;top:62px;width:224px;padding:16px;border:1px solid var(--line);border-radius:14px}
+/* the session arrives: islands drop in one after another, then the widget rises (once, when the desktop loads) */
+body:not(.ready) #top,body:not(.ready) #side{visibility:hidden}
+body.ready #top .isl{animation:g-drop var(--t-soft) var(--spring-soft) both}
+body.ready #clockBtn{animation-delay:.06s}
+body.ready #islRight{animation-delay:.12s}
+body.ready #side{animation:g-up .6s var(--spring-soft) .18s both}
 #clock{font-variant-numeric:tabular-nums}
 #bat{font-variant-numeric:tabular-nums;font-size:13px}
 #bat.low{color:var(--bad)}
@@ -191,7 +201,9 @@ function ring(id, pct, text, tip) {
   c.classList.toggle('hi', p >= 75 && p < 90); c.classList.toggle('max', p >= 90);
   $('#st' + id).textContent = text; $('#ring' + id).title = tip;
 }
+let swept = false;
 function drawStats(s) {
+  if (!swept) { swept = true; $('#side').classList.add('sweep'); setTimeout(() => $('#side').classList.remove('sweep'), 1200); }
   const ramPct = s.mem.total ? (s.mem.used / s.mem.total * 100) : 0;
   ring('Cpu', s.cpu, Math.round(s.cpu) + '%', 'CPU ' + Math.round(s.cpu) + '%');
   ring('Ram', ramPct, Math.round(ramPct) + '%', 'RAM ' + fmtBytes(s.mem.used) + ' of ' + fmtBytes(s.mem.total));
@@ -207,11 +219,13 @@ function poll() {
 }
 
 /* ---------- dock ---------- */
+let dockKeys = null;  /* what the dock showed last time: anything new pops in */
 function renderDock(items) {
-  const firstOpen = items.findIndex(it => !it.pinned);
+  const firstOpen = items.findIndex(it => !it.pinned), seen = dockKeys;
+  dockKeys = new Set(items.map(it => it.key));
   $('#dockApps').replaceChildren(...items.flatMap((it, i) => {
     const label = it.name + (it.running > 1 ? ' (' + it.running + ' windows)' : it.running ? ' (open)' : '');
-    const b = h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : ''), title: label, 'aria-label': label,
+    const b = h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : '') + (seen && !seen.has(it.key) ? ' g-zoom' : ''), title: label, 'aria-label': label,
       onclick: () => G.call('dock.click', { key: it.key }) }, appImg(it),
       it.running ? h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(3, it.running) }, () => h('i'))) : null);
     return i === firstOpen && i > 0 ? [h('i', { class: 'dsep', 'aria-hidden': 'true' }), b] : [b];  /* divider: pinned | open */
@@ -250,7 +264,7 @@ function look(s) {
   $('#dndBtn').hidden = !s.dnd;
   $('#quote').textContent = '“' + (s.quote || 'Better things are coming.') + '”';
   document.documentElement.style.setProperty('--wblur', s.wallBlur ? 'url("' + s.wallBlur + '")' : 'none');
-  document.body.classList.toggle('glass', !!s.wallBlur && (s.wall || 'theme') !== 'art');
+  document.body.classList.toggle('glass', !!s.wallBlur && s.wall !== 'art');
   const on = new Set(widgetParts());
   document.querySelectorAll('#side [data-w]').forEach(el => { el.hidden = !on.has(el.dataset.w); });
   $('#side').hidden = !on.size;
@@ -274,15 +288,16 @@ G.on('title', t => { $('#title').textContent = t || ''; });
 G.on('net', renderNet);
 G.on('volume', renderVol);
 G.on('battery', renderBat);
-G.on('covered', c => { covered = !!c; if (!covered) poll(); else { clearTimeout(statT); statT = 0; } });
+G.on('covered', c => { covered = !!c; if (!covered) { swept = false; poll(); } else { clearTimeout(statT); statT = 0; } });
 
 G.call('hello').then(st => {
+  document.body.classList.add('ready');  /* first, so the islands show even if something below fails; it all lands in the same frame */
   G.S = st.settings; userName = (st.user || '').split(' ')[0]; look(st.settings);
   renderDock(st.dock); renderNet(st.net); renderVol(st.volume); renderBat(st.battery);
   $('#title').textContent = st.title || '';
   covered = !!st.covered;
   tick(); poll();
-}).catch(e => { $('#title').textContent = e.message; tick(); });
+}).catch(e => { $('#title').textContent = e.message; tick(); document.body.classList.add('ready'); });
 </script>
 </body>
 </html>

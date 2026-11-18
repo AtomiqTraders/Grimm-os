@@ -42,14 +42,18 @@ body{background:linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--pane
 .search:focus-within{box-shadow:var(--glow)}
 .search input{font-size:15px}
 .gapp:hover,.gapp:focus-within{background:color-mix(in srgb,var(--accent) 12%,var(--panel2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);transform:translateY(-2px)}
-.gapp .ai{transition:transform .18s var(--ease)}
+.gapp .ai{transition:transform var(--t-spring) var(--spring)}
 .gapp:hover .ai{transform:scale(1.08)}
 .tile:hover{transform:translateY(-1px)}
 .panel{background-image:radial-gradient(120% 50% at 0% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 60%)}
 .lcat[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--panel2));color:var(--text)}
 .tile{background:linear-gradient(180deg,var(--panel2),color-mix(in srgb,var(--panel2) 75%,var(--panel)));box-shadow:var(--hi)}
 .tile .tmain>.ic{width:32px;height:32px;padding:7px;border-radius:50%;background:color-mix(in srgb,var(--text) 8%,transparent);flex:none}
-.tile.on{background:var(--grad);box-shadow:var(--glow)}
+.tile.on{box-shadow:var(--glow)}
+/* on: the accent gradient fades in underneath (a background image cannot fade by itself) */
+.tile{position:relative;isolation:isolate}
+.tile::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--grad);opacity:0;z-index:-1;transition:opacity var(--t) var(--ease)}
+.tile.on::before{opacity:1}
 .tile.on .tmain>.ic{background:rgba(255,255,255,.2)}
 /* Frosted glass: the blurred wallpaper, shifted by this window's position so it lines up with the desktop */
 body.glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 72%,transparent),color-mix(in srgb,var(--panel) 62%,transparent)),
@@ -89,7 +93,7 @@ body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}
 .tile small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .tmore{width:26px;flex:none;display:grid;place-items:center;color:var(--muted);border-left:1px solid var(--line)}
 .tile .tmore .ic{width:14px;height:14px}
-.tile.on,body.glass .tile.on{background:var(--grad);border-color:var(--accent);color:var(--accent-ink)}
+.tile.on,body.glass .tile.on{border-color:var(--accent);color:var(--accent-ink)}
 .tile.on small,.tile.on .tmore{color:var(--accent-ink);opacity:.85}
 .tile.on .tmore{border-left-color:color-mix(in srgb,var(--accent-ink) 25%,transparent)}
 .srow{display:flex;align-items:center;gap:8px}
@@ -122,6 +126,7 @@ body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}
 <script>
 "use strict";
 let ST = null, cat = 'all', freq = [];
+const tiles = new Map();  /* app key (+ pinned) -> its tile in the grid */
 const CATS = [['all','All Apps'],['grimm','Grimm'],['web','Web apps'],['dev','Development'],['internet','Internet'],['media','Multimedia'],['office','Office'],['games','Games'],['util','Utilities'],['system','System']];
 const hide = () => G.call('overlay', { panel: null });
 
@@ -129,7 +134,7 @@ const hide = () => G.call('overlay', { panel: null });
 /* Typed shortcuts that live above the app list. Enter runs the first row. */
 const SET_HITS = [['wifi wi-fi wireless network internet', 'wifi', 'Wi-Fi'], ['bluetooth headphones pair', 'bt', 'Bluetooth'],
   ['display brightness night light screen', 'display', 'Display and night light'], ['power battery saver performance', 'perf', 'Power and battery'],
-  ['sound volume audio speaker', 'sound', 'Sound'], ['theme appearance dark light cyberpunk wallpaper quote', 'look', 'Appearance'],
+  ['sound volume audio speaker', 'sound', 'Sound'], ['appearance theme dark light colour color accent wallpaper widget quote', 'look', 'Appearance'],
   ['dock pin', 'dock', 'Dock'], ['install get apps web apps', 'apps', 'Get apps and web apps'], ['update upgrade', 'updates', 'Updates'],
   ['about version system info', 'about', 'About this computer']];
 function actionRows(raw) {
@@ -168,9 +173,15 @@ function drawLauncher() {
     h('button', { title: a.name, onclick: () => launch(a.key) }, appImg(a), h('span', { text: a.name })))), h('div', { class: 'lhead', text: 'All apps' })] : [];
   const pinBtn = a => { const pinned = pins.has(a.key); return h('button', { class: 'ibtn pinb', 'aria-pressed': String(pinned), 'aria-label': (pinned ? 'Unpin ' : 'Pin ') + a.name + (pinned ? ' from' : ' to') + ' the dock',
     title: pinned ? 'Unpin from dock' : 'Pin to dock', onclick: () => G.call('pin', { key: a.key, on: !pinned }) }, icon('pin')); };
-  if (!q) {  /* browsing: a grid of big icons */
-    $('#apps').replaceChildren(...frEl, h('div', { class: 'agrid' }, list.map((a, i) => h('div', { class: 'gapp g-up', style: i < 24 ? 'animation-delay:' + (i * 14) + 'ms' : null },
-      h('button', { onclick: () => launch(a.key), title: a.name }, appImg(a), h('span', { text: a.name })), pinBtn(a)))));
+  if (!q) {  /* browsing: a grid of big icons. Tiles are kept between draws so their icons never reload (no blinking). */
+    if (tiles.apps !== apps) { tiles.clear(); tiles.apps = apps; }
+    const tileFor = a => {
+      const k = a.key + (pins.has(a.key) ? '|p' : '');
+      if (!tiles.has(k)) tiles.set(k, h('div', { class: 'gapp' },
+        h('button', { onclick: () => launch(a.key), title: a.name }, appImg(a), h('span', { text: a.name })), pinBtn(a)));
+      return tiles.get(k);
+    };
+    $('#apps').replaceChildren(...frEl, h('div', { class: 'agrid' }, list.map(tileFor)));
     rows = [];
     return;
   }
@@ -233,10 +244,13 @@ function buildDash() {
     h('button', { class: 'ibtn', title: 'Lock', 'aria-label': 'Lock the screen', onclick: () => { G.call('power', { action: 'lock' }); hide(); } }, icon('lock')));
   /* quick-settings tiles: the big part toggles, the arrow opens the full settings page */
   const tile = (ic, label, toggle, section) => {
-    const sub = h('small'), main = h('button', { class: 'tmain', onclick: toggle }, icon(ic), h('span', null, h('b', { text: label }), sub));
+    const sub = h('small'), main = h('button', { class: 'tmain', onclick: () => { t.asked = Date.now(); toggle(); } }, icon(ic), h('span', null, h('b', { text: label }), sub));
     const t = h('div', { class: 'tile' }, main, section ? h('button', { class: 'tmore', title: label + ' settings', 'aria-label': label + ' settings',
       onclick: () => { G.call('builtin.open', { name: 'settings', section }); hide(); } }, icon('right')) : null);
-    t.set = (on, text) => { t.classList.toggle('on', !!on); main.setAttribute('aria-pressed', String(!!on)); sub.textContent = text; };
+    t.set = (on, text) => {
+      if (t.classList.contains('on') !== !!on && Date.now() - (t.asked || 0) < 4000) { t.asked = 0; replay(t, 'g-pop'); }  /* the change you asked for */
+      t.classList.toggle('on', !!on); main.setAttribute('aria-pressed', String(!!on)); sub.textContent = text;
+    };
     return t;
   };
   dash.tWifi = tile('wifi', 'Wi-Fi', () => netNow && G.call('net.radio', { on: !netNow.wifiOn }), 'wifi');
@@ -348,22 +362,18 @@ function drawVol(v) {
 }
 
 /* ---------- panel switching (the helper shows/hides this window) ---------- */
-function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }  /* restart a one-shot animation */
 function glassFor(s) {
   const r = document.documentElement.style;
   r.setProperty('--wblur', s && s.wallBlur ? 'url("' + s.wallBlur + '")' : 'none');
-  document.body.classList.toggle('glass', !!(s && s.wallBlur && (s.wall || 'theme') !== 'art'));
+  document.body.classList.toggle('glass', !!(s && s.wallBlur && s.wall !== 'art'));
 }
 G.on('geom', g => { const r = document.documentElement.style;
   r.setProperty('--gx', -g.x + 'px'); r.setProperty('--gy', -g.y + 'px'); r.setProperty('--gw', g.sw + 'px'); r.setProperty('--gh', g.sh + 'px'); });
 function show(name) {
-  $('#launcher').hidden = name !== 'launcher'; $('#dash').hidden = name !== 'dash';
-  const p = name === 'launcher' ? $('#launcher') : name === 'dash' ? $('#dash') : null;  /* glide in */
-  if (p) { p.classList.remove('g-in'); void p.offsetWidth; p.classList.add('g-in'); }
-  replay($(name === 'dash' ? '#dash' : '#launcher'), 'g-in');
+  $('#launcher').hidden = name !== 'launcher'; $('#dash').hidden = name !== 'dash';  /* the window itself grows in (picom) */
   if (name === 'launcher') {
     $('#q').value = ''; cat = 'all'; drawLauncher(); $('#apps').scrollTop = 0; $('#q').focus();
-    G.call('apps.frequent').then(f => { freq = f; if (!$('#q').value) drawLauncher(); }).catch(() => {});
+    G.call('apps.frequent').then(f => { if (String(f) === String(freq)) return; freq = f; if (!$('#q').value) drawLauncher(); }).catch(() => {});
   }
   if (name === 'dash') {
     calOff = 0; drawCal(); G.call('todos.get').then(t => { todos = t; drawTodos(); }); G.call('vol.get').then(drawVol).catch(() => {});
@@ -375,6 +385,8 @@ function show(name) {
   }
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+/* the page is built before the window maps, so the search box gets its focus when the window does */
+addEventListener('focus', () => { if (!$('#launcher').hidden && !$('#apps').contains(document.activeElement)) $('#q').focus(); });
 G.on('panel', show);
 G.on('apps', a => { ST.apps = a; if (!$('#launcher').hidden) drawLauncher(); });
 G.on('settings', s => glassFor(s));

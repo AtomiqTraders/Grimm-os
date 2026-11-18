@@ -48,8 +48,8 @@ button{background:none;border:0;padding:0;cursor:default}
 .row:first-child{border-top:0}
 .row>div{flex:1;min-width:0}
 .row small{display:block;color:var(--muted);font-size:12px}
-.sw{width:40px;height:22px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background-color .12s}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--text);transition:transform .12s}
+.sw{width:40px;height:22px;border-radius:99px;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:99px;background:var(--text)}
 .sw[aria-checked="true"]{background:var(--accent)}
 .sw[aria-checked="true"]::after{transform:translateX(18px);background:var(--accent-ink)}
 .seg{display:inline-flex;flex:none!important;border:1px solid var(--line);border-radius:7px;overflow:hidden}
@@ -76,8 +76,8 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
 
 /* Performance Mode and reduced motion: no transitions or animations.
    Static shadows and glows stay: measured at no idle-CPU difference (0.70% vs 0.58%, noise), they only repaint on change. */
-body.perf *,body.calm *{transition:none!important;animation:none!important}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+body.perf *,body.perf *::before,body.perf *::after,body.calm *,body.calm *::before,body.calm *::after{transition:none!important;animation:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* Accent-tinted surfaces (no blur, no shadows: just colour) */
 .tint{background:color-mix(in srgb,var(--accent) 16%,var(--panel2))}
@@ -100,16 +100,46 @@ body.perf *,body.calm *{transition:none!important;animation:none!important}
 .chip[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--grad);color:var(--accent-ink)}
 .meter i{background:var(--grad)}
 
-/* ---------- Motion: short, one-shot, never looping. Performance Mode and Reduce motion switch it all off. ---------- */
-:root{--ease:cubic-bezier(.2,.8,.2,1)}
+/* ---------- Motion ----------
+   One-shot, never looping. Things arrive on a spring (quick start, settled in under half a second) and leave on a
+   short ease-in; pressing is instant and the release springs back. Windows, the launcher and the dashboard get the
+   same curves from picom (picom.conf). Performance Mode, Calm and Reduce motion switch all of it off.
+   --spring: damping 0.72, about 4% overshoot (switches, toggles, presses, pops)
+   --spring-soft: damping 0.9, no visible overshoot (pages, panels, sliding indicators) */
+:root{
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-in:cubic-bezier(.4,0,1,1);
+  --spring:cubic-bezier(.34,1.3,.64,1); --spring-soft:cubic-bezier(.22,1,.36,1);
+  --t-fast:.1s; --t:.2s; --t-spring:.45s; --t-soft:.5s;
+}
+@supports (transition-timing-function:linear(0,1)){
+  :root{
+    --spring:linear(0,.091,.285,.498,.687,.833,.933,.994,1.026,1.037,1.037,1.031,1.023,1.015,1.009,1.004,1.001,.999,.999,.999,1);
+    --spring-soft:linear(0,.086,.261,.446,.608,.736,.83,.895,.938,.966,.983,.992,.998,1,1.001,1.002,1);
+  }
+}
 @keyframes g-in{from{opacity:0;transform:translateY(-8px) scale(.985)}to{opacity:1;transform:none}}
-@keyframes g-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes g-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes g-fade{from{opacity:0}to{opacity:1}}
-.g-in{animation:g-in .2s var(--ease) both}
-.g-up{animation:g-up .22s var(--ease) both}
-button,.tile,.gapp,.card,.wcard,.chip,.db,.lapp,.field,.sw,.sw::after{transition:background-color .15s,border-color .15s,box-shadow .2s,transform .15s var(--ease),opacity .15s,color .15s}
+@keyframes g-pop{from{transform:scale(.93)}to{transform:none}}
+@keyframes g-drop{from{opacity:0;transform:translateY(-16px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes g-zoom{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
+.g-in{animation:g-in var(--t-soft) var(--spring-soft) both}
+.g-up{animation:g-up var(--t-soft) var(--spring-soft) both}
+.g-pop{animation:g-pop var(--t-spring) var(--spring)}
+.g-zoom{animation:g-zoom var(--t-spring) var(--spring) both}
+/* a page's sections rise in one after another */
+.g-stagger>*{animation:g-up var(--t-soft) var(--spring-soft) both}
+.g-stagger>:nth-child(2){animation-delay:.03s}.g-stagger>:nth-child(3){animation-delay:.06s}.g-stagger>:nth-child(4){animation-delay:.09s}
+.g-stagger>:nth-child(5){animation-delay:.12s}.g-stagger>:nth-child(6){animation-delay:.15s}.g-stagger>:nth-child(7){animation-delay:.18s}
+.g-stagger>:nth-child(n+8){animation-delay:.21s}
+button,.tile,.gapp,.card,.wcard,.mcard,.chip,.db,.lapp,.field,.sw{transition:background-color var(--t) var(--ease),border-color var(--t) var(--ease),
+  box-shadow var(--t) var(--ease),transform var(--t-spring) var(--spring),opacity var(--t) var(--ease),color var(--t) var(--ease)}
 .btn:not(.ghost):not(.danger):hover{transform:translateY(-1px)}
-.btn:active,.tile .tmain:active,.gapp>button:active{transform:scale(.97)}
+.btn:active,.ibtn:active,.chip:active,.seg button:active,.tile .tmain:active,.tile .tmore:active,.gapp>button:active,.lapp>button:active,.db:active,.bb:active,.acc:active,.mcard:active,.wcard:active{transform:scale(.95);transition-duration:var(--t-fast)}
+/* switch: the thumb springs across and stretches while held, like a drop of liquid */
+.sw::after{transition:transform var(--t-spring) var(--spring),width var(--t) var(--ease),background-color var(--t) var(--ease)}
+.sw:active::after{width:21px}
+.sw[aria-checked="true"]:active::after{transform:translateX(13px)}
 /* ambient accent light in the corner of panels: static, no blur */
 .ambient{background-image:radial-gradient(120% 60% at 0% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 60%),
   radial-gradient(90% 50% at 100% 100%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 60%)}
@@ -129,7 +159,7 @@ input[type=range]:focus-visible{outline:none}
 .sw:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
 /* Tooltip: inverted bubble with an arrow, fades and zooms in from 95% */
 .g-tip{position:fixed;z-index:1000;max-width:260px;padding:6px 12px;border-radius:7px;background:var(--text);color:var(--bg);
-  font-size:12px;line-height:1.35;pointer-events:none;animation:g-tip .14s var(--ease) both}
+  font-size:12px;line-height:1.35;pointer-events:none;animation:g-tip .2s var(--spring-soft) both}
 .g-tip::after{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;margin-left:-5px;background:inherit;border-radius:2px;transform:rotate(45deg)}
 .g-tip.below::after{top:-4px}
 .g-tip.above::after{bottom:-4px}
@@ -137,22 +167,23 @@ input[type=range]:focus-visible{outline:none}
 /* Toasts (Sonner): stacked at the bottom, slide up, fade away */
 .g-toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:900;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
 .g-toast{display:flex;align-items:center;gap:10px;min-width:220px;max-width:min(420px,90vw);padding:11px 16px;border-radius:12px;
-  background:var(--panel2);border:1px solid var(--line);box-shadow:var(--hi),var(--lift);font-size:13px;animation:g-toast-in .26s var(--ease) both}
+  background:var(--panel2);border:1px solid var(--line);box-shadow:var(--hi),var(--lift);font-size:13px;animation:g-toast-in var(--t-spring) var(--spring) both}
 .g-toast .ic{width:18px;height:18px;color:var(--accent)}
 .g-toast.bad .ic{color:var(--bad)}
-.g-toast.out{animation:g-toast-out .2s ease both}
-@keyframes g-toast-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.g-toast.out{animation:g-toast-out .18s var(--ease-in) both}
+@keyframes g-toast-in{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes g-toast-out{to{opacity:0;transform:translateY(8px) scale(.97)}}
 /* Alert dialog: dimmed backdrop fades in, the panel zooms in from 95% */
 .g-dlg-bg{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px;animation:g-fade .16s ease both}
 .g-dlg{width:100%;max-width:400px;display:grid;gap:16px;padding:22px;border-radius:14px;background:var(--panel);border:1px solid var(--line);
-  box-shadow:var(--hi),0 20px 50px rgba(0,0,0,.5);animation:g-dlg .2s var(--ease) both}
+  box-shadow:var(--hi),0 20px 50px rgba(0,0,0,.5);animation:g-dlg var(--t-spring) var(--spring) both}
 .g-dlg h2{margin:0;font-size:17px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text)}
 .g-dlg p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
 .g-dlg .acts{display:flex;justify-content:flex-end;gap:8px}
-.g-dlg-bg.out{animation:g-fade .14s ease reverse both}
-@keyframes g-dlg{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+.g-dlg-bg.out{animation:g-fade .14s var(--ease-in) reverse both}
+.g-dlg-bg.out .g-dlg{animation:g-dlg .14s var(--ease-in) reverse both}
+@keyframes g-dlg{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 /* Calendar: rounded day cells with hover, today in the accent gradient */
-.cal td{border-radius:7px;transition:background-color .12s}
+.cal td{border-radius:7px;transition:background-color var(--t) var(--ease)}
 .cal td:not(:empty):hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
 .cal .today,.cal .today:hover{background:var(--grad);color:var(--accent-ink)}
