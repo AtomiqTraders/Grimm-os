@@ -25,3 +25,5 @@ live/*.packages
 live/chroot.packages.*
 live/binary.modified_timestamps
 live/build.log
+# dev tooling (shadcn MCP); never part of the OS build
+node_modules/
