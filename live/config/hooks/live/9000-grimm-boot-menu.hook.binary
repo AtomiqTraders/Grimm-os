@@ -1,0 +1,11 @@
+#!/bin/sh
+# Name the boot menu entries after Grimm OS. live-build writes "Live system ..." into the GRUB and isolinux menus
+# itself (not from the templates build.sh patches), so rename them here, after the menus exist and before the ISO
+# is made. Runs in the binary directory.
+set -e
+for f in boot/grub/grub.cfg isolinux/*.cfg; do
+  [ -f "$f" ] || continue
+  sed -i -e 's/\(Live system\|Grimm OS\) (amd64 fail-safe mode)/Grimm OS (safe graphics)/g' \
+         -e 's/\(Live system\|Grimm OS\) (amd64)/Try Grimm OS/g' \
+         -e 's/Live system/Grimm OS/g' "$f"
+done
