@@ -156,16 +156,14 @@ const G = (() => {
     on(name, f) { (ls[name] || (ls[name] = [])).push(f); },
   };
 })();
-/* Accent colours you can pick on top of any theme, with the text colour that reads on each */
-const ACCENT_INK = { '#8f6ff7': '#ffffff', '#4c8dff': '#ffffff', '#2ec4b6': '#03201c', '#3ddc97': '#04140c',
-  '#ff9d3d': '#1a0c00', '#ff5d73': '#ffffff', '#ff4fa3': '#22000f' };
-const THEMES = [['eclipse', 'Eclipse'], ['aurora', 'Aurora'], ['ember', 'Ember'], ['neon', 'Neon'], ['lake', 'Lake'], ['mist', 'Mist']];
+/* Colours: the shell sends the whole palette (settings.pal, from grimm_palette.py); every token becomes a CSS variable */
+const PAL_VARS = { ink: 'accent-ink' };
 function applyLook(s) {
   if (!s) return;
   const r = document.documentElement;
-  if (r.dataset.skin !== s.skinNow) r.dataset.skin = s.skinNow;
-  if (s.accent && ACCENT_INK[s.accent]) { r.style.setProperty('--accent', s.accent); r.style.setProperty('--accent-ink', ACCENT_INK[s.accent]); }
-  else { r.style.removeProperty('--accent'); r.style.removeProperty('--accent-ink'); }
+  if (s.pal) for (const k in s.pal) if (typeof s.pal[k] === 'string') r.style.setProperty('--' + (PAL_VARS[k] || k), s.pal[k]);
+  const mode = s.lightNow ? 'light' : 'dark';
+  if (r.dataset.mode !== mode) r.dataset.mode = mode;
   document.body.classList.toggle('perf', !!s.perfNow);
   document.body.classList.toggle('calm', !!s.calm);
 }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="eclipse">
+<html lang="en" data-mode="dark">
 <head>
 <meta charset="utf-8">
 <title>Grimm OS Overlay</title>
@@ -54,7 +54,7 @@ body{background:linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--pane
 /* Frosted glass: the blurred wallpaper, shifted by this window's position so it lines up with the desktop */
 body.glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 72%,transparent),color-mix(in srgb,var(--panel) 62%,transparent)),
   var(--wblur) var(--gx,0) var(--gy,0)/var(--gw,100vw) var(--gh,100vh) no-repeat}
-:root[data-skin="lake"] body.glass,:root[data-skin="mist"] body.glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 80%,transparent),color-mix(in srgb,var(--panel) 72%,transparent)),
+:root[data-mode="light"] body.glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 80%,transparent),color-mix(in srgb,var(--panel) 72%,transparent)),
   var(--wblur) var(--gx,0) var(--gy,0)/var(--gw,100vw) var(--gh,100vh) no-repeat}
 body.glass .tile,body.glass .card{background:color-mix(in srgb,var(--panel2) 62%,transparent)}
 body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}

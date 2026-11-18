@@ -1,50 +1,18 @@
 /* Grimm OS shell: shared tokens and components.
    Opaque panels only: no blur, no backdrop filters, no always-running animation. */
-/* Themes. Eclipse is the default; each theme also names the SVG-art colours (--sky1 … --cloud). */
+/* Colours come from the shell's palette engine (grimm_palette.py): one source colour, from the wallpaper or
+   picked in Settings, becomes every token below. common.js sets them from settings.pal; these defaults are the
+   Eclipse wallpaper in dark mode, so the very first frame already looks right. */
 :root{
   color-scheme:dark;
-  --bg:#08070d; --panel:#13111b; --panel2:#1b1826; --line:#2c2840;
-  --text:#ebe9f3; --muted:#928da8; --accent:#8f6ff7; --accent-ink:#ffffff;
-  --good:#3ccf8e; --warn:#f2b84b; --bad:#ff5d73;
-  --sky1:#040409; --sky2:#2b2a38; --ridge:#1b1b25; --mtn:#0b0b11; --snow:#cfcfdc;
-  --ring:#f3f1ff; --disc:#040407; --cloud:#3a3948;
+  --bg:#0b0812; --panel:#14101b; --panel2:#1d1925; --panel3:#282432; --line:#363141; --text:#ece9f2; --muted:#aea6be;
+  --accent:#c9acff; --accent2:#fa8ecd; --accent-ink:#25163b; --container:#402b5f; --oncontainer:#e9deff;
+  --good:#71d790; --warn:#f7c15f; --bad:#fd7273;
+  --sky1:#05030a; --sky2:#322744; --ridge:#1d1727; --mtn:#07040c; --snow:#e2d9f5; --ring:#f4efff; --disc:#030207; --cloud:#40394d;
   --ui:Inter,"Noto Sans","DejaVu Sans",system-ui,sans-serif;
   --mono:"DejaVu Sans Mono","Noto Sans Mono",ui-monospace,monospace;
 }
-:root[data-skin="aurora"]{
-  --bg:#060b0d; --panel:#0c1517; --panel2:#122023; --line:#1f3438;
-  --text:#e4f2ef; --muted:#84a39f; --accent:#3ddc97; --accent-ink:#04140c;
-  --sky1:#03080b; --sky2:#0f3a35; --ridge:#0d1f22; --mtn:#061012; --snow:#bff5df;
-  --ring:#7fffc4; --disc:#020809; --cloud:#1d4a44;
-}
-:root[data-skin="ember"]{
-  --bg:#0c0907; --panel:#16100c; --panel2:#1f1711; --line:#36281d;
-  --text:#f4ece4; --muted:#ab988a; --accent:#ff9d3d; --accent-ink:#1a0c00;
-  --sky1:#0a0604; --sky2:#3d2414; --ridge:#22160e; --mtn:#100a06; --snow:#ffd9a8;
-  --ring:#ffc27a; --disc:#080504; --cloud:#4d3020;
-}
-:root[data-skin="neon"]{
-  --bg:#070818; --panel:#0f1130; --panel2:#181b47; --line:#30347a;
-  --text:#e8f0ff; --muted:#939cd2; --accent:#ff4fa3; --accent-ink:#22000f;
-  --sky1:#080528; --sky2:#451a74; --ridge:#151a52; --mtn:#090b26; --snow:#29e0ff;
-  --ring:#ff9fd0; --disc:#12063a; --cloud:#3a2a7a;
-}
-:root[data-skin="lake"]{
-  color-scheme:light;
-  --bg:#e9edf3; --panel:#ffffff; --panel2:#f2f5f9; --line:#d5dde8;
-  --text:#142030; --muted:#566377; --accent:#2f6fde; --accent-ink:#ffffff;
-  --good:#16935b; --warn:#a86a00; --bad:#c8304a;
-  --sky1:#c4d3e6; --sky2:#f4f7fb; --ridge:#9fb0c6; --mtn:#41506a; --snow:#ffffff;
-  --ring:#ffffff; --disc:#aebdd1; --cloud:#ffffff;
-}
-:root[data-skin="mist"]{
-  color-scheme:light;
-  --bg:#efeae8; --panel:#fffdfc; --panel2:#f7f2f0; --line:#e2d8d4;
-  --text:#2a1f1d; --muted:#76655f; --accent:#c2456b; --accent-ink:#ffffff;
-  --good:#16935b; --warn:#a86a00; --bad:#c8304a;
-  --sky1:#d9cfd3; --sky2:#f8f4f3; --ridge:#b6a6aa; --mtn:#5c4a4f; --snow:#ffffff;
-  --ring:#ffffff; --disc:#c9b8bd; --cloud:#ffffff;
-}
+:root[data-mode="light"]{color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -117,12 +85,12 @@ body.perf *,body.calm *{transition:none!important;animation:none!important}
 /* ---------- Grimm look: corona glow, accent gradients, layered panels ----------
    All static (no blur, no animation loops), so they stay on in Performance Mode too. */
 :root{
-  --grad:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 60%,#ffffff));
+  --grad:linear-gradient(135deg,var(--accent),var(--accent2));
   --glow:0 0 0 1px color-mix(in srgb,var(--accent) 65%,transparent),0 0 20px color-mix(in srgb,var(--accent) 38%,transparent);
   --hi:inset 0 1px 0 rgba(255,255,255,.06);
   --lift:0 10px 28px rgba(0,0,0,.38);
 }
-:root[data-skin="lake"],:root[data-skin="mist"]{--hi:inset 0 1px 0 rgba(255,255,255,.9);--lift:0 10px 26px rgba(20,30,50,.14)}
+:root[data-mode="light"]{--hi:inset 0 1px 0 rgba(255,255,255,.9);--lift:0 10px 26px rgba(20,30,50,.14)}
 .btn:not(.ghost):not(.danger){background:var(--grad);box-shadow:var(--hi)}
 .btn:not(.ghost):not(.danger):hover{box-shadow:var(--glow)}
 .btn.ghost{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
@@ -139,8 +107,8 @@ body.perf *,body.calm *{transition:none!important;animation:none!important}
 @keyframes g-fade{from{opacity:0}to{opacity:1}}
 .g-in{animation:g-in .2s var(--ease) both}
 .g-up{animation:g-up .22s var(--ease) both}
-button,.tile,.gapp,.card,.wcard,.tcard,.chip,.db,.lapp,.field,.sw,.sw::after{transition:background-color .15s,border-color .15s,box-shadow .2s,transform .15s var(--ease),opacity .15s,color .15s}
-.btn:not(.ghost):not(.danger):hover,.tcard:hover,.wcard:hover{transform:translateY(-1px)}
+button,.tile,.gapp,.card,.wcard,.chip,.db,.lapp,.field,.sw,.sw::after{transition:background-color .15s,border-color .15s,box-shadow .2s,transform .15s var(--ease),opacity .15s,color .15s}
+.btn:not(.ghost):not(.danger):hover{transform:translateY(-1px)}
 .btn:active,.tile .tmain:active,.gapp>button:active{transform:scale(.97)}
 /* ambient accent light in the corner of panels: static, no blur */
 .ambient{background-image:radial-gradient(120% 60% at 0% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 60%),

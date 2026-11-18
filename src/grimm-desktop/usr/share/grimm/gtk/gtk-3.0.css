@@ -1,4 +1,4 @@
-/* Grimm OS: written by the Grimm shell to match your theme (@@skin@@). It is replaced when you change the theme.
+/* Grimm OS: written by the Grimm shell to match your theme (@@look@@). It is replaced when you change the theme.
    To keep your own file instead, delete this first line. */
 /* Adwaita underneath; these rules recolour the parts you see in every app. Colours: Grimm theme tokens. */
 @define-color theme_bg_color @@panel@@;

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="eclipse">
+<html lang="en" data-mode="dark">
 <head>
 <meta charset="utf-8">
 <title>Grimm OS Desktop</title>
@@ -68,8 +68,7 @@ body{background:var(--bg);user-select:none}
 body.glass .isl,body.glass #side{
   background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 52%,transparent),color-mix(in srgb,var(--panel) 40%,transparent)),var(--wblur) center/cover fixed;
   border-color:color-mix(in srgb,#ffffff 12%,transparent)}
-:root[data-skin="lake"] body.glass .isl,:root[data-skin="lake"] body.glass #side,
-:root[data-skin="mist"] body.glass .isl,:root[data-skin="mist"] body.glass #side{
+:root[data-mode="light"] body.glass .isl,:root[data-mode="light"] body.glass #side{
   background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 66%,transparent),color-mix(in srgb,var(--panel) 54%,transparent)),var(--wblur) center/cover fixed}
 .ring span{display:block;margin-top:5px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 
@@ -94,8 +93,7 @@ body.perf .spark{display:none}
 #stage{background:var(--bg) center/cover no-repeat}
 #stage.photo #wall,#stage.photo #brand,body.perf #wall{display:none}
 body.perf #stage.art{background-image:url(wall-dark.jpg)}
-:root[data-skin="neon"] body.perf #stage.art{background-image:url(wall-cyber.jpg)}
-:root[data-skin="lake"] body.perf #stage.art,:root[data-skin="mist"] body.perf #stage.art{background-image:url(wall-light.jpg)}
+:root[data-mode="light"] body.perf #stage.art{background-image:url(wall-light.jpg)}
 #hello{color:var(--muted);font-size:13px;margin-bottom:6px}
 #side blockquote.first{border-top:0;margin-top:0;padding-top:0}
 #side blockquote.last{border-bottom:0;padding-bottom:0;margin-bottom:0}
@@ -144,7 +142,6 @@ body.perf #stage.art{background-image:url(wall-dark.jpg)}
       <polygon style="fill:var(--disc)" points="880,900 1010,760 1080,702 1132,690 1180,740 1270,800 1400,900"/>
       <path style="fill:var(--disc)" d="M1108,694 L1116,652 Q1122,636 1128,652 L1138,694 Z"/><circle style="fill:var(--disc)" cx="1122" cy="638" r="7"/>
     </g>
-    <g id="city" hidden></g>
   </svg>
   <div id="brand"><b>GRIMM OS</b></div>
   <aside id="side" aria-label="Clock and system">
@@ -165,23 +162,11 @@ body.perf #stage.art{background-image:url(wall-dark.jpg)}
 <script src="common.js"></script>
 <script>
 "use strict";
-/* ---------- wallpaper: city skyline is only built when Cyberpunk is first used ---------- */
-let cityBuilt = false;
+/* ---------- wallpaper: a photo (cached at screen size by the shell) or the illustrated eclipse, coloured by the palette ---------- */
 function wallFor(s) {
-  const w = s.wall || 'theme', st = $('#stage'), art = w === 'art' || (w === 'custom' && !s.wallUri);
+  const w = s.wall || 'eclipse', st = $('#stage'), art = w === 'art' || !s.wallSrc;
   st.classList.toggle('art', art); st.classList.toggle('photo', !art);
-  st.style.backgroundImage = art ? '' : 'url("' + (s.wallSrc || (w === 'custom' ? s.wallUri : '../walls/' + (w === 'theme' ? s.skinNow : w) + '.jpg')) + '")';
-  if (art) artFor(s.skinNow);
-}
-function artFor(skin) {
-  if (skin === 'neon' && !cityBuilt) {
-    cityBuilt = true; const g = $('#city'); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const B = [[0,560,90],[90,480,70],[160,600,110],[270,420,80],[350,540,100],[450,360,60],[510,500,120],[630,440,70],[700,580,90],[790,330,70],[860,520,110],[970,400,80],[1050,560,100],[1150,460,70],[1220,340,90],[1310,540,110],[1420,470,80],[1500,580,100]];
-    const add = (x, y, w, ht, fill, op) => { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', ht); r.style.fill = fill; if (op) r.setAttribute('opacity', op); g.append(r); };
-    B.forEach(([x, y, w], i) => { add(x, y, w - 4, 900 - y, i % 2 ? 'var(--mtn)' : 'var(--ridge)');
-      for (let n = 0; n < 4; n++) add(x + 8 + Math.floor(rnd() * (w - 28)), y + 16 + Math.floor(rnd() * 220), 8, 5, n % 2 ? 'var(--snow)' : 'var(--ring)', .8); });
-  }
-  $('#city').toggleAttribute('hidden', skin !== 'neon'); $('#mtn').style.display = skin === 'neon' ? 'none' : '';
+  st.style.backgroundImage = art ? '' : 'url("' + s.wallSrc + '")';
 }
 
 /* ---------- clock: one timer per minute ---------- */

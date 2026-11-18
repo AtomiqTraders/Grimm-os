@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="eclipse">
+<html lang="en" data-mode="dark">
 <head>
 <meta charset="utf-8">
 <title>Grimm App</title>
@@ -50,7 +50,6 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .set main div:has(> .row),.set main dl.kv{box-shadow:var(--hi)}
 .keys .eq{background:var(--grad);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 35%,transparent)}
 .cval{background:linear-gradient(180deg,var(--text) 40%,color-mix(in srgb,var(--accent) 65%,var(--text)));-webkit-background-clip:text;background-clip:text;color:transparent}
-.tcard[aria-pressed="true"],.wcard[aria-pressed="true"]{box-shadow:var(--glow)}
 .feat .ic{width:34px;height:34px;padding:8px;border-radius:10px;background:var(--grad);color:var(--accent-ink);box-shadow:0 0 16px color-mix(in srgb,var(--accent) 35%,transparent)}
 .banner{height:170px;box-shadow:var(--lift)}
 .step.on i{box-shadow:0 0 10px color-mix(in srgb,var(--accent) 45%,transparent)}
@@ -65,24 +64,29 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .set main dl.kv,.wel main dl.kv{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .set main h2,.wel main h2{margin-top:24px}
 .set main>p.note,.wel main>p.note{margin-bottom:16px}
-.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.tcard{border:2px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;background:var(--panel2)}
-.tcard[aria-pressed="true"]{border-color:var(--accent)}
-.tcard img{display:block;width:100%;height:76px;object-fit:cover}
-.tcard div{display:flex;align-items:center;gap:5px;padding:7px 9px;font-size:13px}
-.tcard div span:first-child{flex:1}
-.dot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 1px rgba(128,128,128,.45)}
-.accs{display:flex;gap:12px;flex-wrap:wrap;padding:4px 2px}
-.acc{width:28px;height:28px;border-radius:50%;outline:2px solid transparent;outline-offset:3px}
-.acc[aria-pressed="true"]{outline-color:var(--text)}
-.acc.own{background:conic-gradient(var(--accent) 0 50%,var(--panel2) 0)!important;box-shadow:inset 0 0 0 1px var(--line)}
-.wgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.wcard{border:2px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px;color:var(--muted);background:var(--panel2);text-align:center}
-.wcard[aria-pressed="true"]{border-color:var(--accent);color:var(--text)}
-.wcard img,.wcard .art,.wcard .pick{display:block;width:100%;height:54px;object-fit:cover}
+/* appearance: style previews (a little window over your wallpaper), colour swatches, wallpaper grid */
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:2px 0 4px}
+.wgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px}
+.mcard,.wcard{display:flex;flex-direction:column;align-items:stretch;gap:7px;font-size:13px;color:var(--muted);min-width:0;text-align:center}
+.mcard>i,.wcard>i,.wcard>img{display:block;width:100%;aspect-ratio:16/10;border-radius:12px;border:2px solid var(--line);overflow:hidden;position:relative;
+  background:var(--wthumb) center/cover var(--panel);transition:border-color .15s,box-shadow .2s,transform .2s var(--ease)}
+.wcard>img{object-fit:cover;background:var(--panel)}
+.mcard:hover>i,.wcard:hover>i,.wcard:hover>img{transform:translateY(-2px)}
+.mcard[aria-pressed="true"],.wcard[aria-pressed="true"]{color:var(--text)}
+.mcard[aria-pressed="true"]>i,.wcard[aria-pressed="true"]>i,.wcard[aria-pressed="true"]>img{border-color:var(--accent);box-shadow:var(--glow)}
 .wcard .art{background:radial-gradient(circle at 50% 46%,var(--disc) 0 15%,var(--ring) 16% 18%,transparent 19%),linear-gradient(var(--sky1),var(--sky2))}
-.wcard .pick{display:grid;place-items:center;background:var(--panel)}
-.wcard span{display:block;padding:4px}
+.wcard .pick{display:grid;place-items:center;color:var(--muted);background:var(--panel)}
+.mwin{position:absolute;left:16%;right:16%;top:24%;bottom:-10px;border-radius:9px;background:var(--mp);padding:11px 12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.mwin b{display:block;width:46%;height:7px;border-radius:4px;background:linear-gradient(90deg,var(--ma),var(--ma2))}
+.mwin s{display:block;height:5px;border-radius:3px;background:var(--mt);opacity:.3;margin-top:7px}
+.mwin s+s{width:68%}
+.mwin.half{clip-path:polygon(64% 0,100% 0,100% 100%,36% 100%)}
+.accs{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:6px 4px 2px}
+.acc{width:30px;height:30px;border-radius:50%;background:var(--c,var(--accent));outline:2px solid transparent;outline-offset:3px;transition:transform .15s var(--ease),outline-color .15s}
+.acc:hover{transform:scale(1.1)}
+.acc[aria-pressed="true"]{outline-color:var(--c,var(--accent))}
+.acc.own{background:var(--wthumb) center/cover var(--panel);box-shadow:inset 0 0 0 4px var(--c,var(--accent))}
+.cname{margin:8px 4px 0;font-size:12px;color:var(--muted)}
 .wparts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .wpart{color:var(--muted);border-color:var(--line);padding:4px 12px;font-size:13px}
 .wpart[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -243,6 +247,15 @@ function monitor() {
   poll();
 }
 
+/* The current wallpaper as a CSS background: a bundled photo, your own picture, or the illustrated eclipse */
+const PHOTOS = ['eclipse', 'aurora', 'ember', 'neon', 'lake', 'mist'];
+function wallBg(thumb) {
+  const w = G.S.wall || 'eclipse';
+  if (PHOTOS.includes(w)) return 'url("../walls/' + w + (thumb ? '-thumb' : '') + '.jpg")';
+  if (w === 'custom' && G.S.wallUri) return 'url("' + G.S.wallUri + '")';
+  return 'radial-gradient(circle at 50% 46%,var(--disc) 0 15%,var(--ring) 16% 18%,transparent 19%),linear-gradient(var(--sky1),var(--sky2))';
+}
+
 /* ---------- Settings ---------- */
 /* Settings. With a host element it runs embedded (the Welcome screen shows its pages one at a time) and returns go(). */
 function settings(host) {
@@ -264,23 +277,21 @@ function settings(host) {
   const PAGES = {
     look() {
       syncs = [];
-      head('Appearance', 'Pick a theme, then make it yours with an accent colour and a wallpaper. Apps, window borders, notifications and the terminal follow it too (an app that is already open picks it up next time you open it).');
-      const SW = { eclipse: ['#08070d', '#1b1826', '#8f6ff7'], aurora: ['#060b0d', '#122023', '#3ddc97'], ember: ['#0c0907', '#1f1711', '#ff9d3d'],
-        neon: ['#070818', '#181b47', '#ff4fa3'], lake: ['#e9edf3', '#ffffff', '#2f6fde'], mist: ['#efeae8', '#fffdfc', '#c2456b'] };
-      const cards = THEMES.map(([id, n]) => h('button', { class: 'tcard', 'data-id': id, onclick: () => set('skin', id) },
-        h('img', { src: '../walls/' + id + '-thumb.jpg', alt: '' }), h('div', null, h('span', { text: n }), SW[id].map(c => h('i', { class: 'dot', style: 'background:' + c })))));
-      const accs = Object.keys(ACCENT_INK);
-      const accBtns = [h('button', { class: 'acc own', 'data-v': '', title: "The theme's own colour", 'aria-label': "Theme's own accent", onclick: () => set('accent', '') })]
-        .concat(accs.map(c => h('button', { class: 'acc', 'data-v': c, style: 'background:' + c, 'aria-label': 'Accent ' + c, onclick: () => set('accent', c) })));
-      const walls = [['theme', 'Matches theme'], ...THEMES, ['art', 'Grimm art'], ['custom', 'Your picture']];
+      head('Appearance', 'One colour, taken from your wallpaper or picked by you, styles everything: the desktop, apps, window borders, notifications and the terminal. An app that is already open picks it up the next time you open it.');
+      const win = (m, half) => h('i', { class: 'mwin' + (half ? ' half' : ''), 'data-m': m }, h('b'), h('s'), h('s'));
+      const mcards = [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Auto']].map(([id, n]) => h('button', { class: 'mcard', 'data-v': id, onclick: () => set('mode', id) },
+        h('i', null, id === 'auto' ? [win('light'), win('dark', true)] : win(id)), h('span', { text: n })));
+      const COLORS = [['wallpaper', 'From your wallpaper'], ['violet', 'Violet'], ['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['pink', 'Pink']];
+      const cname = h('p', { class: 'cname' });
+      const cBtns = COLORS.map(([id, n]) => h('button', { class: 'acc' + (id === 'wallpaper' ? ' own' : ''), 'data-v': id, title: n, 'aria-label': n, onclick: () => set('color', id) }));
+      const walls = [...PHOTOS.map(id => [id, id[0].toUpperCase() + id.slice(1)]), ['art', 'Grimm art'], ['custom', 'Your picture']];
       const wmsg = h('p', { class: 'note' });
       const wcards = walls.map(([id, n]) => {
-        const pv = id === 'art' ? h('i', { class: 'art' }) : id === 'custom' ? h('i', { class: 'pick' }, icon('dl')) : h('img', { alt: '' });
+        const pv = id === 'art' ? h('i', { class: 'art' }) : id === 'custom' ? h('i', { class: 'pick' }, icon('dl')) : h('img', { alt: '', src: '../walls/' + id + '-thumb.jpg' });
         const b = h('button', { class: 'wcard', 'data-id': id, onclick: () => {
           if (id === 'custom' && (!G.S.wallUri || G.S.wall === 'custom')) { wmsg.textContent = 'Choose a picture…'; G.call('wall.pick').then(() => { wmsg.textContent = ''; }).catch(e => { wmsg.textContent = e.message === 'cancelled' ? '' : e.message; }); return; }
           set('wall', id);
         } }, pv, h('span', { text: n })); b.pv = pv; return b; });
-      const auto = swRow('Auto theme', 'Lake by day (07:00 to 18:00), your dark theme at night', () => G.S.auto, v => set('auto', v));
       const fx = swRow('Rounded corners, shadows and fades', 'For every window. Uses the graphics chip; turn off if windows flicker.', () => G.S.effects !== false, v => set('effects', v));
       const PARTS = [['hello', 'Greeting'], ['clock', 'Clock'], ['date', 'Date'], ['quote', 'Quote'], ['cpu', 'CPU'], ['ram', 'RAM'], ['disk', 'Disk']];
       const parts = () => (typeof G.S.widget === 'string' ? G.S.widget : PARTS.map(p => p[0]).join(',')).split(',').filter(Boolean);
@@ -293,8 +304,9 @@ function settings(host) {
       } }, n));
       const quote = h('input', { id: 'quote', class: 'field', style: 'flex:1', maxlength: '80', 'aria-label': 'Desktop quote' }); quote.value = G.S.quote || '';
       const qform = h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); set('quote', quote.value.trim() || 'Better things are coming.'); } }, quote, h('button', { class: 'btn', type: 'submit', text: 'Save' }));
-      main.append(h('h2', { text: 'Theme' }), h('div', { class: 'tgrid' }, cards), h('div', null, auto),
-        h('h2', { text: 'Accent colour' }), h('div', { class: 'accs' }, accBtns),
+      main.append(h('h2', { text: 'Style' }), h('div', { class: 'mgrid' }, mcards),
+        h('p', { class: 'note', style: 'margin-top:8px', text: 'Auto is light by day (07:00 to 18:00) and dark at night.' }),
+        h('h2', { text: 'Colour' }), h('div', { class: 'accs' }, cBtns), cname,
         h('h2', { text: 'Wallpaper' }), h('div', { class: 'wgrid' }, wcards), wmsg,
         h('p', { class: 'note', style: 'margin-top:6px', text: 'Photos by NASA and others, all public domain or CC0. Click Your picture again to change it.' }),
         h('h2', { text: 'Window effects' }), h('div', null, fx),
@@ -302,13 +314,16 @@ function settings(host) {
         h('p', { class: 'note', style: 'margin-top:8px', text: 'With CPU, RAM and Disk all off, the widget stops reading system stats, so the desktop uses even less power.' }),
         h('h2', { text: 'Desktop quote' }), qform);
       const sync = () => {
-        cards.forEach(c => c.setAttribute('aria-pressed', String(G.S.skin === c.dataset.id)));
-        accBtns.forEach(b => b.setAttribute('aria-pressed', String((G.S.accent || '') === b.dataset.v)));
-        wcards.forEach(c => { c.setAttribute('aria-pressed', String((G.S.wall || 'theme') === c.dataset.id));
-          if (c.dataset.id === 'theme') c.pv.src = '../walls/' + G.S.skinNow + '-thumb.jpg';
-          else if (c.pv.tagName === 'IMG') c.pv.src = '../walls/' + c.dataset.id + '-thumb.jpg';
-          else if (c.dataset.id === 'custom' && G.S.wallUri) c.pv.replaceWith(c.pv = h('img', { alt: '', src: G.S.wallUri })); });
-        auto.sync(); wShow.sync(); fx.sync();
+        const modes = G.S.modes || {}, sw = G.S.swatches || {}, color = G.S.color || 'wallpaper';
+        main.style.setProperty('--wthumb', wallBg(true));
+        mcards.forEach(c => c.setAttribute('aria-pressed', String((G.S.mode || 'dark') === c.dataset.v)));
+        main.querySelectorAll('.mwin').forEach(x => { const m = modes[x.dataset.m]; if (!m) return;
+          x.style.setProperty('--mp', m.panel); x.style.setProperty('--mt', m.text); x.style.setProperty('--ma', m.accent); x.style.setProperty('--ma2', m.accent2); });
+        cBtns.forEach(b => { if (sw[b.dataset.v]) b.style.setProperty('--c', sw[b.dataset.v]); b.setAttribute('aria-pressed', String(color === b.dataset.v)); });
+        cname.textContent = (COLORS.find(c => c[0] === color) || COLORS[0])[1];
+        wcards.forEach(c => { c.setAttribute('aria-pressed', String((G.S.wall || 'eclipse') === c.dataset.id));
+          if (c.dataset.id === 'custom' && G.S.wallUri && c.pv.src !== G.S.wallUri) c.pv.replaceWith(c.pv = h('img', { alt: '', src: G.S.wallUri })); });
+        wShow.sync(); fx.sync();
         const on = new Set(parts()); if (on.size) lastParts = [...on];
         wBtns.forEach(b => { b.setAttribute('aria-pressed', String(on.has(b.dataset.id))); b.disabled = !on.size; });
       };
@@ -575,13 +590,13 @@ function welcome(st) {
     body.scrollTop = 0; body.classList.remove('g-up'); void body.offsetWidth; body.classList.add('g-up');
     if (id === 'hello') {
       body.replaceChildren(h('div', { class: 'hero' },
-        h('div', { class: 'banner', style: 'background-image:url(../walls/' + G.S.skinNow + '.jpg)' }, h('b', { text: 'GRIMM OS' })),
+        h('div', { class: 'banner', style: 'background-image:' + wallBg() }, h('b', { text: 'GRIMM OS' })),
         h('h1', { text: 'Welcome' + (name ? ', ' + name : '') + '.' }),
         h('p', { class: 'note', style: 'font-size:14px', text: 'A few quick steps and this computer is set up the way you like it. Everything here can be changed later in Grimm Settings.' }),
         h('div', { class: 'feats' },
           h('div', { class: 'feat' }, icon('bolt'), h('b', { text: 'Fast' }), 'Built for 4 GB laptops. The desktop idles at under 1% CPU.'),
           h('div', { class: 'feat' }, icon('moon'), h('b', { text: 'Calm' }), 'Nothing runs that you did not ask for. No ads, no nagging.'),
-          h('div', { class: 'feat' }, icon('spark'), h('b', { text: 'Yours' }), 'Six themes, any accent, your files from your old computer.'))));
+          h('div', { class: 'feat' }, icon('spark'), h('b', { text: 'Yours' }), 'Colours that follow your wallpaper, and your files from your old computer.'))));
     } else if (id === 'done') {
       const K = [['Super + Space', 'Launcher: apps, settings, sums, > commands'], ['Super + D', 'Dashboard: Wi-Fi, sound, brightness, power'], ['Super + N', 'Do Not Disturb'],
         ['Super + ← / →', 'Snap a window to half the screen'], ['Super + 1 2 3 4', 'Snap to a quarter'], ['Print', 'Screenshot (Shift + Print for an area)'], ['Ctrl + Shift + Esc', 'System Monitor']];

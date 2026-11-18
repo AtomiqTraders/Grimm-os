@@ -27,6 +27,7 @@ if not os.environ.get('GRIMM_GPU'):
     os.environ.setdefault('WEBKIT_DISABLE_COMPOSITING_MODE', '1')
     os.environ.setdefault('GDK_GL', 'disable')
 
+import grimm_palette as P  # noqa: E402  (next to this file)
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
@@ -65,25 +66,14 @@ CAT_MAP = [('web', {'X-Grimm-Web'}), ('dev', {'Development'}),
            ('util', {'Utility', 'Accessories'})]
 HIDE_IDS = {'install-debian.desktop', 'calamares.desktop', 'debian-xterm.desktop', 'debian-uxterm.desktop',
             'openbox.desktop', 'lxpolkit.desktop', 'pcmanfm-desktop-pref.desktop'}
-SKINS = {'eclipse': ('#08070d', False), 'aurora': ('#060b0d', False), 'ember': ('#0c0907', False),  # id: (background, light?)
-         'neon': ('#070818', False), 'lake': ('#e9edf3', True), 'mist': ('#efeae8', True)}
-# panel, panel2, line, text, muted, accent, accent text: the same values as common.css, for the window theme and dunst
-SKIN_COLORS = {
-    'eclipse': ('#13111b', '#1b1826', '#2c2840', '#ebe9f3', '#928da8', '#8f6ff7', '#ffffff'),
-    'aurora': ('#0c1517', '#122023', '#1f3438', '#e4f2ef', '#84a39f', '#3ddc97', '#04140c'),
-    'ember': ('#16100c', '#1f1711', '#36281d', '#f4ece4', '#ab988a', '#ff9d3d', '#1a0c00'),
-    'neon': ('#0f1130', '#181b47', '#30347a', '#e8f0ff', '#939cd2', '#ff4fa3', '#22000f'),
-    'lake': ('#ffffff', '#f2f5f9', '#d5dde8', '#142030', '#566377', '#2f6fde', '#ffffff'),
-    'mist': ('#fffdfc', '#f7f2f0', '#e2d8d4', '#2a1f1d', '#76655f', '#c2456b', '#ffffff')}
-ACCENT_INK = {'#8f6ff7': '#ffffff', '#4c8dff': '#ffffff', '#2ec4b6': '#03201c', '#3ddc97': '#04140c',
-              '#ff9d3d': '#1a0c00', '#ff5d73': '#ffffff', '#ff4fa3': '#22000f'}
-OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # names before 0.4
-ACCENTS = ('', '#8f6ff7', '#4c8dff', '#2ec4b6', '#3ddc97', '#ff9d3d', '#ff5d73', '#ff4fa3')  # '' = the theme's own
-WALLS = ('theme', 'art', 'custom') + tuple(SKINS)  # theme = the photo that belongs to the current theme
-SETTING_KEYS = {'skin': str, 'auto': bool, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
-                'accent': str, 'wall': str, 'widget': str, 'effects': bool}
+WALLPAPERS = ('eclipse', 'aurora', 'ember', 'neon', 'lake', 'mist')  # bundled photos, usr/share/grimm/walls
+WALLS = WALLPAPERS + ('art', 'custom')
+OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # theme names before 0.4
+SETTING_KEYS = {'mode': str, 'color': str, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
+                'wall': str, 'widget': str, 'effects': bool}
 WIDGET_PARTS = ('hello', 'clock', 'date', 'quote', 'cpu', 'ram', 'disk')  # the desktop widget; '' hides it
-SETTING_CHOICES = {'skin': tuple(SKINS), 'night': ('off', 'on', 'auto'), 'accent': ACCENTS, 'wall': WALLS}
+SETTING_CHOICES = {'mode': ('dark', 'light', 'auto'), 'color': ('wallpaper',) + tuple(P.PRESETS),
+                   'night': ('off', 'on', 'auto'), 'wall': WALLS}
 NIGHT_K = 4200  # night light colour temperature
 BAT_ALERTS = ((3, 'critical', 'Battery at {}%', 'Grimm OS will sleep in 30 seconds unless you plug in.'),
               (5, 'critical', 'Battery at {}%', 'Plug in now.'),
@@ -307,26 +297,76 @@ class Shell:
 
     # ---------- settings
     def load_settings(self):
-        s = load_json('settings.json', {})
-        d = {'skin': 'eclipse', 'auto': False, 'perf': None, 'calm': False, 'quote': 'Better things are coming.',
-             'night': 'off', 'dnd': False, 'accent': '', 'wall': 'theme', 'widget': ','.join(WIDGET_PARTS), 'effects': True,
-             'pinned': list(DEFAULT_PINNED)}
-        d.update({k: v for k, v in s.items() if k in d})
-        d['skin'] = OLD_SKINS.get(d['skin'], d['skin'])
+        raw = load_json('settings.json', {})
+        d = {'mode': 'dark', 'color': 'wallpaper', 'wall': 'eclipse', 'perf': None, 'calm': False,
+             'quote': 'Better things are coming.', 'night': 'off', 'dnd': False, 'widget': ','.join(WIDGET_PARTS),
+             'effects': True, 'pinned': list(DEFAULT_PINNED)}
+        d.update({k: v for k, v in raw.items() if k in d})
+        if 'mode' not in raw and 'skin' in raw:
+            # 0.4 to 0.6: a 'skin' theme, an optional fixed 'accent' and 'auto' theme. Keep what the person saw.
+            skin = OLD_SKINS.get(raw['skin'], raw['skin'])
+            d['mode'] = 'auto' if raw.get('auto') else 'light' if skin in ('lake', 'mist') else 'dark'
+            if raw.get('wall', 'theme') == 'theme':
+                d['wall'] = skin if skin in WALLPAPERS else 'eclipse'
+            if raw.get('accent'):
+                hue = P.hex_to_oklch(raw['accent'])[2]
+                d['color'] = min(P.PRESETS, key=lambda n: min(abs(P.PRESETS[n][0] - hue), 360 - abs(P.PRESETS[n][0] - hue)))
         for k, ok in SETTING_CHOICES.items():
             if d[k] not in ok:
                 d[k] = ok[0]
         return d
 
-    def skin_now(self):
-        """With auto theme: a light theme from 07:00 to 18:00 and a dark one otherwise, keeping the user's pick
-        whenever it already fits the time of day."""
-        skin = self.s['skin']
-        if self.s['auto']:
-            day = 7 <= time.localtime().tm_hour < 18
-            if SKINS[skin][1] != day:
-                return 'lake' if day else 'eclipse'
-        return skin
+    def light_now(self):
+        """Light or dark right now: 'auto' is light from 07:00 to 18:00."""
+        m = self.s['mode']
+        return m == 'light' or (m == 'auto' and 7 <= time.localtime().tm_hour < 18)
+
+    def color_source(self):
+        """(hue, chroma) everything is built from: a fixed colour, or the wallpaper's."""
+        return P.PRESETS[self.s['color']] if self.s['color'] in P.PRESETS else self.wall_source()
+
+    def palette(self):
+        """The colours of everything (grimm_palette.scheme), from the wallpaper's colour or a fixed one."""
+        src = self.color_source()
+        key = (src, self.light_now())
+        if getattr(self, '_pal_key', None) != key:
+            self._pal_key, self._pal = key, P.scheme(src[0], src[1], key[1])
+        return self._pal
+
+    def wall_source(self):
+        w = self.s['wall']
+        if w in P.WALL_SOURCES:
+            return P.WALL_SOURCES[w]
+        if w == 'custom':
+            path = os.path.join(CONF_DIR, 'wall-custom.jpg')
+            try:
+                key = (path, os.path.getmtime(path))
+            except OSError:
+                return P.DEFAULT_SOURCE
+            if getattr(self, '_src_key', None) != key:
+                try:
+                    from gi.repository import GdkPixbuf
+                    self._src = P.source_from_file(path, GdkPixbuf) or P.DEFAULT_SOURCE
+                except Exception as e:
+                    log('could not read the colour of the wallpaper:', e)
+                    self._src = P.DEFAULT_SOURCE
+                self._src_key = key
+            return self._src
+        return P.DEFAULT_SOURCE
+
+    def swatches(self):
+        """Accent of each colour choice in the current mode, for the pickers in Settings."""
+        light = self.light_now()
+        out = {n: P.scheme(h, c, light)['accent'] for n, (h, c) in P.PRESETS.items()}
+        ws = self.wall_source()
+        out['wallpaper'] = P.scheme(ws[0], ws[1], light)['accent']
+        return out
+
+    def look_changed(self):
+        """Mode, colour or wallpaper changed: recolour the window backgrounds, then the system's own theme files."""
+        for view in self.views.values():
+            view.set_background_color(self.bg_rgba())
+        self.apply_theme_files()
 
     def settings_state(self):
         perf = self.s['perf'] if self.s['perf'] is not None else self.low_spec
@@ -334,8 +374,13 @@ class Shell:
         wall_uri = ''
         if os.path.exists(custom):
             wall_uri = GLib.filename_to_uri(custom, None) + '?' + str(int(os.path.getmtime(custom)))
-        return dict(self.s, skinNow=self.skin_now(), perfNow=perf, nightNow=self.night_now(), lowSpec=self.low_spec, live=LIVE,
-                    wallUri=wall_uri, wallSrc=self.wall_src(), wallBlur=self.wall_blur, lightNow=SKINS[self.skin_now()][1])
+        pal, src = self.palette(), self.color_source()
+        # a few colours of both styles, for the Dark / Light / Auto previews in Settings
+        modes = {m: {k: P.scheme(src[0], src[1], m == 'light')[k] for k in ('panel', 'panel3', 'text', 'accent', 'accent2')}
+                 for m in ('dark', 'light')}
+        return dict(self.s, perfNow=perf, nightNow=self.night_now(), lowSpec=self.low_spec, live=LIVE,
+                    wallUri=wall_uri, wallSrc=self.wall_src(), wallBlur=self.wall_blur, lightNow=pal['light'],
+                    pal=pal, swatches=self.swatches(), modes=modes)
 
     def wall_src(self):
         """The desktop photo, scaled and cropped once to the exact desktop size and cached, so WebKit never has to
@@ -345,7 +390,7 @@ class Shell:
         if w == 'art':
             return ''
         src = os.path.join(CONF_DIR, 'wall-custom.jpg') if w == 'custom' else \
-            os.path.normpath(os.path.join(SHELL_DIR, '..', 'walls', (self.skin_now() if w == 'theme' else w) + '.jpg'))
+            os.path.normpath(os.path.join(SHELL_DIR, '..', 'walls', w + '.jpg'))
         if not os.path.exists(src):
             return ''
         try:
@@ -389,12 +434,12 @@ class Shell:
     def minute(self):
         self.mins += 1
         changed = self.apply_night()
-        if self.s['auto']:
-            now = self.skin_now()
-            if now != getattr(self, '_last_skin', None):
-                self._last_skin = now
+        if self.s['mode'] == 'auto':
+            now = self.light_now()
+            if now != getattr(self, '_last_light', now):
                 changed = True
-                self.apply_theme_files()
+                self.look_changed()
+            self._last_light = now
         if changed:
             self.broadcast('settings', self.settings_state())
         bat = self.read_battery()
@@ -465,13 +510,11 @@ class Shell:
     def apply_theme_files(self):
         """Recolour the Openbox window theme and the dunst notifications from the shipped (Eclipse) files.
         Written to the user's own folders, only when something changed."""
-        skin = self.skin_now()
-        panel, panel2, line, text, muted, accent, ink = SKIN_COLORS[skin]
-        if self.s['accent'] in ACCENT_INK:
-            accent, ink = self.s['accent'], ACCENT_INK[self.s['accent']]
-        light = SKINS[skin][1]
+        pal = self.palette()
+        panel, panel2, line, text, muted, accent, ink, light = (pal[k] for k in
+                                                                 ('panel', 'panel2', 'line', 'text', 'muted', 'accent', 'ink', 'light'))
         cmap = {'#13111b': panel, '#1b1826': panel2, '#2c2840': line, '#3a3550': line, '#4a4560': muted, '#6d6884': muted,
-                '#928da8': muted, '#8f6ff7': accent, '#c9bdf9': accent, '#ebe9f3': text, '#ffffff': text if light else '#ffffff'}
+                '#928da8': muted, '#8f6ff7': accent, '#c9bdf9': accent, '#ebe9f3': text, '#ffffff': ink}
         recolour = lambda t: re.sub(r'#[0-9a-fA-F]{6}', lambda m: cmap.get(m.group(0).lower(), m.group(0)), t)
         share = os.path.normpath(os.path.join(SHELL_DIR, '..', '..'))
         jobs = [(os.path.join(share, 'themes', 'Grimm', 'openbox-3', 'themerc'),
@@ -498,16 +541,16 @@ class Shell:
                 self.spawn(after)
             elif dst.endswith('dunstrc') and have('dunstctl'):
                 self.spawn(['dunstctl', 'reload', dst])
-        self.apply_app_theme(skin, panel, panel2, line, text, muted, accent, ink, light)
+        self.apply_app_theme(pal)
 
-    def apply_app_theme(self, skin, panel, panel2, line, text, muted, accent, ink, light):
+    def apply_app_theme(self, pal):
         """Apps follow the theme too: GTK 3 and GTK 4 colours, the GTK settings (dark or light, icons) and the
         terminal's colours. Files the user edited themselves (no Grimm first line) are left alone.
         Apps pick it up when they next open; the terminal updates at once."""
-        bg = SKINS[skin][0]
-        bad = '#c8304a' if light else '#ff5d73'
-        tok = {'skin': skin, 'bg': bg, 'panel': panel, 'panel2': panel2, 'line': line, 'text': text, 'muted': muted,
-               'accent': accent, 'ink': ink, 'bad': bad}
+        tok = {k: v for k, v in pal.items() if isinstance(v, str)}
+        light, accent, panel2 = pal['light'], pal['accent'], pal['panel2']
+        look = '%s, %s' % ('light' if light else 'dark', self.s['color'] if self.s['color'] != 'wallpaper' else 'colour from the wallpaper')
+        tok['look'] = look
         tok['palette'] = ';'.join(
             ['#2a2a35', '#c8304a', '#16935b', '#a86a00', '#2f6fde', accent, '#0f8a80', '#d5dde8',
              '#566377', '#e04a63', '#1fb072', '#c78400', '#4c8dff', accent, '#16a89c', '#ffffff'] if light else
@@ -519,7 +562,7 @@ class Shell:
         settings_ini = ('# Grimm OS: written by the Grimm shell to match your theme (%s). It is replaced when you change the theme.\n'
                         '# To keep your own settings instead, delete this first line.\n[Settings]\ngtk-theme-name=Adwaita\n'
                         'gtk-application-prefer-dark-theme=%d\ngtk-icon-theme-name=%s\ngtk-font-name=Inter 10\n'
-                        'gtk-enable-animations=0\ngtk-overlay-scrolling=0\n') % (skin, 0 if light else 1, 'Papirus-Light' if light else 'Papirus-Dark')
+                        'gtk-enable-animations=0\ngtk-overlay-scrolling=0\n') % (look, 0 if light else 1, 'Papirus-Light' if light else 'Papirus-Dark')
         jobs = [(os.path.join(conf, 'gtk-3.0', 'gtk.css'), 'gtk-3.0.css', None),
                 (os.path.join(conf, 'gtk-4.0', 'gtk.css'), 'gtk-4.0.css', None),
                 (os.path.join(conf, 'xfce4', 'terminal', 'terminalrc'), 'terminalrc', None),
@@ -795,7 +838,7 @@ class Shell:
 
     def bg_rgba(self):
         c = Gdk.RGBA()
-        c.parse(SKINS[self.skin_now()][0])
+        c.parse(self.palette()['bg'])
         return c
 
     def page_uri(self, page, **q):
@@ -1033,13 +1076,11 @@ class Shell:
         if k == 'widget':  # keep the parts in their fixed order, drop anything unknown
             v = ','.join(p for p in WIDGET_PARTS if p in v.split(','))
         self.s[k] = v[:80] if isinstance(v, str) else v
-        if k == 'skin':
-            for view in self.views.values():
-                view.set_background_color(self.bg_rgba())
         if k == 'night':
             self.apply_night()
-        if k in ('skin', 'accent', 'auto'):
-            self.apply_theme_files()
+        if k in ('mode', 'color', 'wall'):
+            self._last_light = self.light_now()
+            self.look_changed()
         if k == 'dnd':
             self.apply_dnd()
         if k == 'effects':
@@ -1280,6 +1321,7 @@ class Shell:
                 done(False, 'Could not use that picture: %s' % e)
                 return
             self.s['wall'] = 'custom'
+            self.look_changed()  # the picture's own colour may change the whole palette
             self.save_settings()
             done(True)
         dlg.connect('response', resp)
