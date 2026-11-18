@@ -48,7 +48,7 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
     - The JS calls the host with `G.call(cmd, args)` and receives pushes through `G.on(event, fn)`.
   - Session flow: `grimm-session` → Openbox (`usr/share/grimm/openbox/rc.xml`) → `grimm-start` → `grimm-shell-loop`. The loop restarts the shell after a crash; exit code 75 means reload.
   - Openbox `<margins>` keep app windows below the islands (top 54 px = 8 + 38 + 8, nothing on the sides). Change them together with `BAR_H` in grimm-shell.py and the CSS in desktop.html.
-  - Design identity: floating islands, not a top bar plus side dock, so Grimm does not look like Ubuntu. Rounded windows and shadows come from picom.
+  - Design identity: floating islands, not a top bar plus side dock, so Grimm does not look like Ubuntu. Islands are frosted-glass pills; the dock shows every icon in full colour, open apps in a faint capsule with a glowing dot per window, the app in front in the accent capsule with a bar. Shapes use the radius scale in common.css (`--r-s` 8, `--r-m` 12, `--r-l` 16, `--r-xl` 22, `--r-pill`). Rounded windows and shadows come from picom.
 - `live/` is the live-build config for the ISO: the package list, a chroot hook, and auto scripts.
 - `build.sh` runs `make-deb.sh` and then live-build inside a `debian:trixie` Docker container. `container-build.sh` ends with a self-check (live user setup, installer tools, GRUB pool, grimm-desktop) and fails the build if anything is missing.
 - Recommends are off in the ISO, so anything a component only *recommends* must be listed explicitly. That is how `user-setup` (live login) and the GRUB pool (`grimm.list.binary`) were missed in the first ISO.

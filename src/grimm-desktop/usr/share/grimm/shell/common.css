@@ -9,6 +9,8 @@
   --accent:#c9acff; --accent2:#fa8ecd; --accent-ink:#25163b; --container:#402b5f; --oncontainer:#e9deff;
   --good:#71d790; --warn:#f7c15f; --bad:#fd7273;
   --sky1:#05030a; --sky2:#322744; --ridge:#1d1727; --mtn:#07040c; --snow:#e2d9f5; --ring:#f4efff; --disc:#030207; --cloud:#40394d;
+  /* shape: one radius scale and a 4 px spacing grid everywhere */
+  --r-s:8px; --r-m:12px; --r-l:16px; --r-xl:22px; --r-pill:999px;
   --ui:Inter,"Noto Sans","DejaVu Sans",system-ui,sans-serif;
   --mono:"DejaVu Sans Mono","Noto Sans Mono",ui-monospace,monospace;
 }

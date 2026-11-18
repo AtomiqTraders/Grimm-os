@@ -8,107 +8,102 @@
 /* The desktop layer: one full-screen wallpaper with three floating islands on top.
    Openbox keeps the top 54 px (8 + 38 + 8) free for them; change rc.xml <margins> and BAR_H together. */
 body{background:var(--bg);user-select:none}
-#stage{position:absolute;inset:0;overflow:hidden}
+
+/* ---------- wallpaper: a photo (JPEG, painted once) or the SVG art; Performance Mode swaps the art for a JPEG ---------- */
+#stage{position:absolute;inset:0;overflow:hidden;background:var(--bg) center/cover no-repeat}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.42))}
+#wall{position:absolute;inset:0;width:100%;height:100%;display:block}
+#brand{position:absolute;left:0;right:0;top:60%;text-align:center;pointer-events:none}
+#brand b{display:block;font-weight:300;font-size:clamp(18px,2.4vw,30px);letter-spacing:.55em;padding-left:.55em}
+#stage.photo #wall,#stage.photo #brand,body.perf #wall{display:none}
+body.perf #stage.art{background-image:url(wall-dark.jpg)}
+:root[data-mode="light"] body.perf #stage.art{background-image:url(wall-light.jpg)}
+
+/* ---------- islands: frosted-glass pills floating over the wallpaper ---------- */
 #top{position:absolute;top:8px;left:8px;right:8px;height:38px;display:flex;align-items:center;z-index:2;pointer-events:none}
 #top>*{pointer-events:auto}
-.isl{height:38px;display:flex;align-items:center;gap:2px;padding:0 5px;border-radius:13px;min-width:0;
-  background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
-#islApps{max-width:calc(50% - 120px)}
-#islRight{margin-left:auto}
-#clockBtn{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;padding:0 16px;gap:9px;font-variant-numeric:tabular-nums}
-#clockBtn:active{transform:scale(.97);transition-duration:var(--t-fast)}
-#clockBtn:hover{background:color-mix(in srgb,var(--panel2) 95%,transparent)}
-#clockT{font-weight:700;font-size:15px}
-#clockD{color:var(--muted);font-size:13px}
-.bb{display:flex;align-items:center;gap:7px;height:30px;padding:0 8px;border-radius:9px;white-space:nowrap}
-.bb:hover{background:var(--panel2)}
+.isl,#side{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 94%,transparent),color-mix(in srgb,var(--panel) 82%,transparent));
+  border:1px solid color-mix(in srgb,var(--text) 10%,transparent);box-shadow:var(--hi),var(--lift)}
+/* frosted glass: a tint over a pre-blurred copy of the wallpaper, pinned to the screen so it lines up exactly */
+body.glass .isl,body.glass #side{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 54%,transparent),color-mix(in srgb,var(--panel) 40%,transparent)),var(--wblur) center/cover fixed}
+:root[data-mode="light"] body.glass .isl,:root[data-mode="light"] body.glass #side{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 68%,transparent),color-mix(in srgb,var(--panel) 56%,transparent)),var(--wblur) center/cover fixed}
+.isl{height:38px;display:flex;align-items:center;gap:2px;padding:0 4px;border-radius:var(--r-pill);min-width:0}
+#islApps{max-width:calc(50% - 130px)}
+#islRight{margin-left:auto;padding:0 4px 0 6px}
+.bb{display:flex;align-items:center;gap:7px;height:30px;padding:0 9px;border-radius:var(--r-pill);white-space:nowrap}
+.bb:hover,.db:hover,#clockBtn:hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
 .bb .ic{width:17px;height:17px}
-#menuBtn{padding:0 7px}
-#menuBtn .ic{width:21px;height:21px;color:var(--accent);stroke-width:2.6}
-.vsep{width:1px;height:18px;background:var(--line);margin:0 4px;flex:none}
+.vsep,.dsep{width:1px;height:18px;background:color-mix(in srgb,var(--text) 14%,transparent);margin:0 4px;flex:none}
+
+/* the G: opens the launcher; glows a little more under the mouse */
+#menuBtn{width:30px;height:30px;padding:0;justify-content:center;border-radius:50%;background:var(--grad);
+  box-shadow:0 0 14px color-mix(in srgb,var(--accent) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.25)}
+#menuBtn .ic{width:19px;height:19px;color:var(--accent-ink);stroke-width:2.6}
+#menuBtn:hover{background:var(--grad);box-shadow:var(--glow);transform:scale(1.06)}
+
+/* dock: every icon in full colour. Open apps sit in a faint capsule with a glowing dot per window (up to three);
+   the app in front gets the accent capsule and a bar. Pinned apps that are closed are just the icon. */
 #dockApps{display:flex;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0}
 #dockApps::-webkit-scrollbar{display:none}
-.db{position:relative;width:34px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
-.db:hover{background:var(--panel2)}
-.db .ai{transition:transform var(--t-spring) var(--spring),opacity var(--t) var(--ease)}
-.db:hover .ai{transform:translateY(-1px) scale(1.12)}
-.db .ai{width:22px;height:22px}
+.db{position:relative;width:34px;height:30px;border-radius:var(--r-m);display:grid;place-items:center;flex:none}
+.db .ai{width:22px;height:22px;transition:transform var(--t-spring) var(--spring)}
+.db:hover .ai{transform:translateY(-2px) scale(1.12)}
 .db .dots{position:absolute;bottom:1px;left:0;right:0;display:flex;justify-content:center;gap:3px}
-.db .dots i{width:5px;height:3px;border-radius:2px;background:var(--text);opacity:.75}
-.db:not(.on) .ai{opacity:.55}
-.db:not(.on):hover .ai{opacity:1}
-.db.cur{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.db.on{background:color-mix(in srgb,var(--text) 8%,transparent)}
+.db .dots i{width:4px;height:3px;border-radius:2px;background:var(--accent);box-shadow:0 0 5px var(--accent);transition:width var(--t-spring) var(--spring)}
+.db.cur{background:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
 .db.cur .dots{gap:0}
-.db.cur .dots i{width:16px;background:var(--grad);opacity:1}
+.db.cur .dots i{width:14px;background:var(--grad);opacity:1}
 .db.cur .dots i+i{display:none}
-.dsep{width:1px;height:18px;background:var(--line);margin:0 3px;flex:none}
-/* ---- Grimm look ---- */
-.isl{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 94%,transparent),color-mix(in srgb,var(--panel) 80%,transparent));box-shadow:var(--hi),var(--lift)}
-#menuBtn{width:30px;height:30px;padding:0;justify-content:center;border-radius:10px;background:var(--grad);box-shadow:0 0 14px color-mix(in srgb,var(--accent) 45%,transparent)}
-#menuBtn .ic{width:19px;height:19px;color:var(--accent-ink)}
-#menuBtn:hover{background:var(--grad);box-shadow:var(--glow)}
-.db.cur{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent),0 0 14px color-mix(in srgb,var(--accent) 30%,transparent)}
-#clockT{font-size:16px;letter-spacing:.02em}
-#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.42))}
-#side{z-index:1;background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 90%,transparent),color-mix(in srgb,var(--panel) 76%,transparent));box-shadow:var(--hi),var(--lift);border-top:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
-#side::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:2px;border-radius:2px;background:var(--grad)}
-#hello{text-transform:uppercase;letter-spacing:.1em;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#side .big{font-size:64px;font-weight:200;line-height:1;margin:2px 0 4px;letter-spacing:-.03em;
+
+/* clock: centred between the other two */
+#clockBtn{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;padding:0 18px;gap:10px;font-variant-numeric:tabular-nums}
+#clockBtn:active{transform:scale(.97);transition-duration:var(--t-fast)}
+#clockT{font-weight:700;font-size:15px;letter-spacing:.01em}
+#clockD{color:var(--muted);font-size:13px}
+
+/* status: network, sound, battery as one group; power on its own */
+#bat{font-variant-numeric:tabular-nums;font-size:13px;gap:6px}
+.batcap{position:relative;width:22px;height:11px;border:1.5px solid currentColor;border-radius:4px;flex:none;opacity:.9}
+.batcap::after{content:"";position:absolute;right:-4px;top:2.5px;width:2px;height:3px;border-radius:0 2px 2px 0;background:currentColor}
+.batcap i{position:absolute;left:1.5px;top:1.5px;bottom:1.5px;border-radius:1.5px;background:currentColor;max-width:calc(100% - 3px)}
+#bat.charging .batcap i{background:var(--good)}
+#bat.low{color:var(--bad)}
+#bat .ic{width:14px;height:14px;margin-left:-3px;stroke-width:2.2;color:var(--good)}
+
+/* ---------- glance widget: greeting, the time, the date, a line to live by, and three gauges ---------- */
+#side{position:absolute;right:16px;top:62px;width:236px;padding:18px 18px 16px;border-radius:var(--r-xl);z-index:1;overflow:hidden}
+#side::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 70% at 0% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%)}
+#hello{position:relative;color:var(--muted);font-size:13px;font-weight:500;margin-bottom:4px}
+#side .big{position:relative;font-size:52px;font-weight:200;line-height:1;margin:2px 0 6px;letter-spacing:-.035em;font-variant-numeric:tabular-nums;
   background:linear-gradient(180deg,var(--text) 35%,color-mix(in srgb,var(--accent) 70%,var(--text)));-webkit-background-clip:text;background-clip:text;color:transparent}
-#side .date{font-size:13px}
-.rings{display:flex;justify-content:space-between;margin-top:14px}
-.ring{position:relative;width:60px;text-align:center}
-.ring svg{display:block;width:60px;height:60px;transform:rotate(-90deg)}
+#side .date{position:relative;color:var(--muted);font-size:13px}
+#side blockquote{position:relative;margin:16px 0 0;padding:14px 0 0;border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent);font-style:italic;font-size:13.5px;line-height:1.45}
+#side cite{display:block;text-align:right;color:var(--muted);font-size:12px;margin-top:4px;font-style:normal}
+#side blockquote.first{border-top:0;margin-top:0;padding-top:0}
+.rings{position:relative;display:flex;justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
+.rings.first{border-top:0;margin-top:0;padding-top:0}
+.ring{position:relative;width:58px;text-align:center}
+.ring svg{display:block;width:58px;height:58px;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:6}
-.ring .rt{stroke:color-mix(in srgb,var(--line) 90%,transparent)}
+.ring .rt{stroke:color-mix(in srgb,var(--text) 12%,transparent)}
 .ring .rv{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:169.6;stroke-dashoffset:169.6}
+.ring .rv.hi{stroke:var(--warn)}
+.ring .rv.max{stroke:var(--bad)}
+.ring b{position:absolute;left:0;top:0;width:58px;height:58px;display:grid;place-items:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.ring span{display:block;margin-top:6px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 /* the gauges sweep up when the widget appears; the updates every few seconds after that just change (no motion
    nobody asked for: animating each update cost about 6% of a core at idle) */
 #side.sweep .ring .rv{transition:stroke-dashoffset .9s var(--spring-soft)}
-.ring .rv.hi{stroke:var(--warn)}
-.ring .rv.max{stroke:var(--bad)}
-.ring b{position:absolute;left:0;top:0;width:60px;height:60px;display:grid;place-items:center;font-size:13px;font-variant-numeric:tabular-nums}
-/* Frosted glass: a tint over a pre-blurred copy of the wallpaper, pinned to the screen so it lines up exactly */
-body.glass .isl,body.glass #side{
-  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 52%,transparent),color-mix(in srgb,var(--panel) 40%,transparent)),var(--wblur) center/cover fixed;
-  border-color:color-mix(in srgb,#ffffff 12%,transparent)}
-:root[data-mode="light"] body.glass .isl,:root[data-mode="light"] body.glass #side{
-  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 66%,transparent),color-mix(in srgb,var(--panel) 54%,transparent)),var(--wblur) center/cover fixed}
-.ring span{display:block;margin-top:5px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 
-#side{position:absolute;right:16px;top:62px;width:224px;padding:16px;border:1px solid var(--line);border-radius:14px}
 /* the session arrives: islands drop in one after another, then the widget rises (once, when the desktop loads) */
 body:not(.ready) #top,body:not(.ready) #side{visibility:hidden}
 body.ready #top .isl{animation:g-drop var(--t-soft) var(--spring-soft) both}
 body.ready #clockBtn{animation-delay:.06s}
 body.ready #islRight{animation-delay:.12s}
 body.ready #side{animation:g-up .6s var(--spring-soft) .18s both}
-#clock{font-variant-numeric:tabular-nums}
-#bat{font-variant-numeric:tabular-nums;font-size:13px}
-#bat.low{color:var(--bad)}
-#wall{position:absolute;inset:0;width:100%;height:100%;display:block}
-#brand{position:absolute;left:0;right:0;top:60%;text-align:center;pointer-events:none}
-#brand b{display:block;font-weight:300;font-size:clamp(18px,2.4vw,30px);letter-spacing:.55em;padding-left:.55em}
-#brand span{display:block;margin-top:8px;font-size:10px;letter-spacing:.4em;color:var(--muted)}
-#side .big{font-size:36px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
-#side .date{color:var(--muted);margin-top:6px}
-#side blockquote{margin:14px 0 4px;padding:12px 0;border-block:1px solid var(--line);font-style:italic}
-#side cite{display:block;text-align:right;color:var(--muted);font-size:12px;margin-top:6px;font-style:normal}
-.stat{margin-top:10px}
-.stat div{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums}
-.stat span{color:var(--muted)}
-.stat .meter{margin-top:6px}
-body.perf .spark{display:none}
-/* Wallpaper: a photo (JPEG, painted once) or the SVG art. Performance Mode swaps the art for a pre-rendered JPEG. */
-#stage{background:var(--bg) center/cover no-repeat}
-#stage.photo #wall,#stage.photo #brand,body.perf #wall{display:none}
-body.perf #stage.art{background-image:url(wall-dark.jpg)}
-:root[data-mode="light"] body.perf #stage.art{background-image:url(wall-light.jpg)}
-#hello{color:var(--muted);font-size:13px;margin-bottom:6px}
-#side blockquote.first{border-top:0;margin-top:0;padding-top:0}
-#side blockquote.last{border-bottom:0;padding-bottom:0;margin-bottom:0}
-#side{border-top:3px solid var(--accent);background:color-mix(in srgb,var(--panel) 84%,transparent);border-color:color-mix(in srgb,var(--line) 70%,transparent)}
-#side .big{font-size:46px;font-weight:200;letter-spacing:-.02em}
 </style>
 </head>
 <body data-tips="native">
@@ -254,8 +249,9 @@ function renderVol(v) {
 function renderBat(bt) {
   const el = $('#bat');
   if (!bt || bt.level == null) { el.hidden = true; return; }
-  el.hidden = false; el.classList.toggle('low', bt.level <= 15 && !bt.charging);
-  el.replaceChildren(icon(bt.charging ? 'bolt' : 'bat'), bt.level + '%');
+  el.hidden = false; el.classList.toggle('low', bt.level <= 15 && !bt.charging); el.classList.toggle('charging', !!bt.charging);
+  const fill = h('i'); fill.style.width = Math.max(6, Math.min(100, bt.level)) + '%';  /* a capsule filled to the level */
+  el.replaceChildren(h('i', { class: 'batcap', 'aria-hidden': 'true' }, fill), bt.level + '%', bt.charging ? icon('bolt') : null);
   el.title = 'Battery ' + bt.level + '%' + (bt.charging ? ', charging' : '');
 }
 
@@ -268,9 +264,9 @@ function look(s) {
   const on = new Set(widgetParts());
   document.querySelectorAll('#side [data-w]').forEach(el => { el.hidden = !on.has(el.dataset.w); });
   $('#side').hidden = !on.size;
-  $('#side blockquote').classList.toggle('last', !['cpu', 'ram', 'disk'].some(p => on.has(p)));
   $('#side .rings').hidden = !['cpu', 'ram', 'disk'].some(p => on.has(p));
   $('#side blockquote').classList.toggle('first', !['hello', 'clock', 'date'].some(p => on.has(p)));
+  $('#side .rings').classList.toggle('first', !['hello', 'clock', 'date', 'quote'].some(p => on.has(p)));
   if (wantStats() && !statT) poll(); else if (!wantStats()) { clearTimeout(statT); statT = 0; }
 }
 
