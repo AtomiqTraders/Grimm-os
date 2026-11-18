@@ -37,33 +37,41 @@ button{background:none;border:0;padding:0;cursor:default}
 .note{color:var(--muted);font-size:12px;margin:0}
 .err{color:var(--bad);font-size:12px;margin:0}
 
-.btn{height:30px;padding:0 12px;border-radius:6px;background:var(--accent);color:var(--accent-ink);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+/* buttons are pills: filled (accent gradient) for the main action, tonal for the rest */
+.btn{height:32px;padding:0 16px;border-radius:var(--r-pill);background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:13px;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn .ic{width:16px;height:16px}
 .btn:disabled{opacity:.5}
-.btn.ghost{background:none;border:1px solid var(--line);color:var(--text);font-weight:400}
-.btn.ghost:hover{background:var(--line)}
+.btn.ghost{background:color-mix(in srgb,var(--text) 8%,transparent);border:0;color:var(--text);font-weight:500}
+.btn.ghost:hover{background:color-mix(in srgb,var(--text) 14%,transparent)}
 .btn.danger{background:var(--bad);color:#fff}
-.ibtn{width:28px;height:28px;border-radius:6px;display:inline-grid;place-items:center;color:var(--muted)}
-.ibtn:hover{background:var(--line);color:var(--text)}
+.ibtn{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;color:var(--muted)}
+.ibtn:hover{background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--text)}
 .ibtn .ic{width:16px;height:16px}
-.field{height:30px;min-width:0;padding:0 8px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.field{height:34px;min-width:0;padding:0 12px;background:color-mix(in srgb,var(--text) 5%,var(--panel));border:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-radius:var(--r-m)}
+.field::placeholder{color:var(--muted)}
 .field:focus{border-color:var(--accent);outline:0}
-.chip{background:none;font-size:12px;padding:2px 8px;border:1px solid var(--accent);border-radius:99px;color:var(--accent);white-space:nowrap}
-.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+.chip{background:none;font-size:12px;padding:3px 10px;border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:var(--r-pill);color:var(--accent);white-space:nowrap}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-l);padding:12px}
 .card h3{margin:0 0 10px;font-size:13px;font-weight:600}
 
 .row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
 .row>div{flex:1;min-width:0}
 .row small{display:block;color:var(--muted);font-size:12px}
-.sw{width:40px;height:22px;border-radius:99px;background:var(--line);position:relative;flex:none}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:99px;background:var(--text)}
+.sw{width:44px;height:24px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 18%,transparent);position:relative;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:var(--r-pill);background:var(--text)}
 .sw[aria-checked="true"]{background:var(--accent)}
-.sw[aria-checked="true"]::after{transform:translateX(18px);background:var(--accent-ink)}
-.seg{display:inline-flex;flex:none!important;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-.seg button{padding:4px 10px;font-size:12px;color:var(--muted);border-left:1px solid var(--line)}
-.seg button:first-child{border-left:0}
-.seg button:hover{background:var(--line);color:var(--text)}
-.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.sw[aria-checked="true"]::after{transform:translateX(20px);background:var(--accent-ink)}
+:root[data-mode="light"] .sw::after{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28)}
+/* segmented control: a pill with a thumb that slides to the chosen option (segRow in common.js) */
+.seg{position:relative;display:inline-flex;flex:none!important;padding:3px;gap:2px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 8%,transparent)}
+.seg .seg-ind{position:absolute;left:0;top:3px;bottom:3px;width:0;border-radius:var(--r-pill);background:var(--grad);box-shadow:0 1px 6px color-mix(in srgb,var(--accent) 35%,transparent);
+  transition:transform var(--t-soft) var(--spring-soft),width var(--t-soft) var(--spring-soft)}
+.seg.instant .seg-ind{transition:none}
+.seg button{position:relative;height:28px;padding:0 13px;font-size:12px;font-weight:500;color:var(--muted);border-radius:var(--r-pill)}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{color:var(--accent-ink)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-variant-numeric:tabular-nums}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
@@ -104,7 +112,7 @@ body.perf *,body.perf *::before,body.perf *::after,body.calm *,body.calm *::befo
 .card{background:linear-gradient(180deg,var(--panel2),color-mix(in srgb,var(--panel2) 70%,var(--panel)));box-shadow:var(--hi);border-radius:14px}
 .sw[aria-checked="true"]{background:var(--grad);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 40%,transparent)}
 .field:focus,input.field:focus{border-color:var(--accent);box-shadow:var(--glow)}
-.chip[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--grad);color:var(--accent-ink)}
+.chip[aria-pressed="true"]{background:var(--grad);color:var(--accent-ink);border-color:transparent}
 .meter i{background:var(--grad)}
 
 /* ---------- Motion ----------
@@ -145,8 +153,8 @@ button,.tile,.gapp,.card,.wcard,.mcard,.chip,.db,.lapp,.field,.sw{transition:bac
 .btn:active,.ibtn:active,.chip:active,.seg button:active,.tile .tmain:active,.tile .tmore:active,.gapp>button:active,.lapp>button:active,.db:active,.bb:active,.acc:active,.mcard:active,.wcard:active{transform:scale(.95);transition-duration:var(--t-fast)}
 /* switch: the thumb springs across and stretches while held, like a drop of liquid */
 .sw::after{transition:transform var(--t-spring) var(--spring),width var(--t) var(--ease),background-color var(--t) var(--ease)}
-.sw:active::after{width:21px}
-.sw[aria-checked="true"]:active::after{transform:translateX(13px)}
+.sw:active::after{width:23px}
+.sw[aria-checked="true"]:active::after{transform:translateX(15px)}
 /* ambient accent light in the corner of panels: static, no blur */
 .ambient{background-image:radial-gradient(120% 60% at 0% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 60%),
   radial-gradient(90% 50% at 100% 100%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 60%)}

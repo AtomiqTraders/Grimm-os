@@ -8,29 +8,31 @@
 /* Built-in Grimm apps. Each one runs in its own window and is only loaded when opened. */
 #root{height:100%;overflow:auto}
 .pad{padding:16px}
-h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px;font-weight:600}
+h2{font-size:14px;color:var(--text);margin:22px 0 8px;font-weight:600}
 h2:first-child{margin-top:0}
 /* notes */
 .notes{display:flex;flex-direction:column;height:100%}
-.notes textarea{flex:1;resize:none;border:0;outline:0;background:none;padding:22px 28px;font:15px/1.7 var(--ui)}
+.notes textarea{flex:1;resize:none;border:0;outline:0;background:none;padding:28px 34px 12px;font:15.5px/1.75 var(--ui);caret-color:var(--accent)}
 .notes textarea::placeholder{color:var(--muted)}
-.notes footer{padding:8px 28px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+.notes textarea::selection{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.notes footer{align-self:flex-start;margin:0 0 14px 30px;padding:4px 12px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--muted);font-size:12px}
 /* calculator */
 .calc{display:flex;flex-direction:column;height:100%;padding:12px;gap:10px}
-.cout{min-height:96px;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;text-align:right;
+.cout{min-height:104px;padding:12px 16px;background:var(--panel2);border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:var(--r-l);text-align:right;
   display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .cexp{font-size:13px;color:var(--muted);min-height:18px}
 .cval{font-size:36px;font-weight:300;line-height:1.15}
 .keys{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.keys button{border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:19px;min-height:46px}
-.keys button:hover{background:var(--line)}
+.keys button{border-radius:var(--r-l);background:color-mix(in srgb,var(--text) 6%,var(--panel));border:1px solid color-mix(in srgb,var(--text) 7%,transparent);font-size:19px;min-height:46px}
+.keys button:hover{background:color-mix(in srgb,var(--text) 12%,var(--panel))}
+.keys .op{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .keys .op{color:var(--accent)}
 .keys .eq{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 /* monitor */
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.tile{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.tile span{color:var(--muted);font-size:12px}
-.tile b{display:block;font-size:20px;font-weight:600;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{background:var(--panel2);border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:var(--r-l);padding:14px 16px}
+.tile span{color:var(--muted);font-size:12px;font-weight:500}
+.tile b{display:block;font-size:26px;font-weight:600;letter-spacing:-.01em;margin:2px 0 8px;font-variant-numeric:tabular-nums}
 .tile small{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .tile .spark{height:28px;margin-top:6px}
 table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
@@ -41,16 +43,16 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .set{display:grid;grid-template-columns:200px 1fr;height:100%}
 .set main{background-image:radial-gradient(90% 40% at 100% 0%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 60%)}
 .set nav{background-image:radial-gradient(140% 50% at 0% 0%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 60%);background-color:var(--panel2);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
-.set nav button{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:9px;text-align:left;color:var(--muted)}
-.set nav button:hover{background:var(--line);color:var(--text)}
+.set nav button{display:flex;align-items:center;gap:11px;padding:9px 14px;border-radius:var(--r-pill);text-align:left;color:var(--muted)}
+.set nav button:hover{background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text)}
 .set nav button[aria-current="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--text)}
 .set nav button[aria-current="true"] .ic{color:var(--accent)}
 .set nav button{position:relative}
 /* one highlight that slides to the current section */
 .set nav{position:relative}
-.set nav .ind{position:absolute;left:10px;right:10px;top:0;height:38px;border-radius:9px;background:color-mix(in srgb,var(--accent) 16%,var(--panel));pointer-events:none;
+.set nav .ind{position:absolute;left:10px;right:10px;top:0;height:38px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--accent) 18%,transparent);pointer-events:none;
   transition:transform var(--t-soft) var(--spring-soft),height var(--t-soft) var(--spring-soft)}
-.set nav .ind::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--grad)}
+.set nav .ind{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent)}
 .set nav button{z-index:1}
 .set nav button[aria-current="true"],.set nav button[aria-current="true"]:hover{background:none}
 .keys button:active{transform:scale(.94);transition-duration:var(--t-fast)}
@@ -61,15 +63,16 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .banner{height:170px;box-shadow:var(--lift)}
 .step.on i{box-shadow:0 0 10px color-mix(in srgb,var(--accent) 45%,transparent)}
 .step.done i{background:var(--grad)}
-.set main{overflow:auto;padding:26px 32px;min-width:0}
-.set main h1,.wel main h1{font-size:22px;font-weight:600;margin:0 0 4px}
+.set main{overflow:auto;padding:28px 36px;min-width:0}
+.set main h1,.wel main h1{font-size:24px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
 /* rows, device lists and key/value tables sit in rounded cards, like grouped settings on a phone */
 .set main div:has(> .row),.wel main div:has(> .row),
 .set main div:has(> .pinrow),.wel main div:has(> .pinrow),
 .set main div:has(> .getrow),.wel main div:has(> .getrow),
-.set main div:has(> .dev),.wel main div:has(> .dev){background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:2px 16px;margin:4px 0 6px}
-.set main dl.kv,.wel main dl.kv{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.set main h2,.wel main h2{margin-top:24px}
+.set main div:has(> .dev),.wel main div:has(> .dev){background:var(--panel2);border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:var(--r-l);padding:2px 18px;margin:4px 0 6px}
+.set main dl.kv,.wel main dl.kv{background:var(--panel2);border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:var(--r-l);padding:16px 18px}
+.set main h2,.wel main h2{margin-top:26px}
+.set main .row,.wel main .row{padding:12px 0}
 .set main>p.note,.wel main>p.note{margin-bottom:16px}
 /* appearance: style previews (a little window over your wallpaper), colour swatches, wallpaper grid */
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:2px 0 4px}
@@ -105,9 +108,9 @@ ol.how{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .wel{display:grid;grid-template-columns:190px 1fr;height:100%}
 .wel aside{background:var(--panel2);border-right:1px solid var(--line);padding:22px 12px;display:flex;flex-direction:column;gap:2px}
 .wel aside .brand{font-weight:300;letter-spacing:.42em;font-size:12px;margin:0 8px 20px;color:var(--muted)}
-.step{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;color:var(--muted);font-size:13px;text-align:left}
+.step{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-pill);color:var(--muted);font-size:13px;text-align:left}
 .step i{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:11px;flex:none}
-.step.on{color:var(--text);background:var(--panel)}
+.step.on{color:var(--text);background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .step.on i{border-color:var(--accent);color:var(--accent)}
 .step.done i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .wel>section{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -118,8 +121,8 @@ ol.how{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .banner b{font-weight:300;letter-spacing:.5em;font-size:13px}
 .hero h1{font-size:26px;font-weight:600;margin:18px 0 4px}
 .feats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
-.feat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;color:var(--muted)}
-.feat .ic{color:var(--accent);margin-bottom:6px}
+.feat{background:var(--panel2);border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:var(--r-l);padding:14px;font-size:13px;color:var(--muted)}
+.feat .ic{margin-bottom:8px}
 .feat b{display:block;color:var(--text);margin-bottom:2px}
 .kbd{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px;margin:0}
 .kbd dt{font:12px var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 8px;justify-self:start}
@@ -145,7 +148,7 @@ ol.how{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .dev{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .dev:first-child{border-top:0}
 .dev>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dev .btn{height:26px;font-size:13px}
+.dev .btn{height:28px;font-size:12.5px;padding:0 13px}
 .upl{columns:2;font:12px/1.6 var(--mono);color:var(--muted);margin:8px 0 0;padding:0;list-style:none}
 </style>
 </head>
@@ -187,7 +190,10 @@ function calcEval(s) {
 function calc() {
   let ex = ''; const expEl = h('div', { class: 'cexp' }), val = h('div', { class: 'cval', text: '0' });
   const out = h('div', { class: 'cout', 'aria-live': 'polite' }, expEl, val);
-  const show = () => { val.textContent = ex || '0'; };
+  const show = () => {  /* the answer so far, quietly above the sum */
+    val.textContent = ex || '0';
+    const r = /\d[+\-×÷]\d/.test(ex) ? calcEval(ex) : ''; expEl.textContent = r && /^-?[\d.e+-]+$/.test(r) ? '= ' + r : '';
+  };
   const press = k => {
     if (k === 'C') ex = ''; else if (k === '⌫') ex = ex.slice(0, -1);
     else if (k === '=') { const r = calcEval(ex); if (r === '') return; expEl.textContent = ex + ' ='; val.textContent = r; ex = /^-?[\d.]+$/.test(r) ? r : ''; return; }

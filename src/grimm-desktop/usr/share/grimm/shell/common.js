@@ -103,8 +103,18 @@ function setMeter(el, pct) {
 /* A row of buttons where one is chosen (power mode, night light) */
 function segRow(title, desc, opts, get, set) {
   const bs = opts.map(([v, label]) => h('button', { 'data-v': v, onclick: () => set(v) }, label));
-  const r = h('div', { class: 'row' }, h('div', null, title, desc ? h('small', { text: desc }) : null), h('div', { class: 'seg', role: 'group', 'aria-label': title }, bs));
-  r.sync = () => bs.forEach(b => b.setAttribute('aria-pressed', String(get() === b.dataset.v))); r.sync(); return r;
+  const ind = h('i', { class: 'seg-ind', 'aria-hidden': 'true' }), seg = h('div', { class: 'seg instant', role: 'group', 'aria-label': title }, ind, bs);
+  const r = h('div', { class: 'row' }, h('div', null, title, desc ? h('small', { text: desc }) : null), seg);
+  /* the thumb slides to the chosen option; until the row is on screen it is placed without moving */
+  const place = (tries = 0) => {
+    const b = bs.find(x => x.getAttribute('aria-pressed') === 'true');
+    ind.hidden = !b; if (!b) return;
+    if (!seg.isConnected) { if (tries < 30) requestAnimationFrame(() => place(tries + 1)); return; }  /* bounded: never a standing loop */
+    ind.style.transform = 'translateX(' + b.offsetLeft + 'px)'; ind.style.width = b.offsetWidth + 'px';
+    if (seg.classList.contains('instant')) { void ind.offsetWidth; seg.classList.remove('instant'); }
+  };
+  r.sync = () => { bs.forEach(b => b.setAttribute('aria-pressed', String(get() === b.dataset.v))); place(); };
+  r.sync(); return r;
 }
 /* Fire at most one request at a time while a slider moves, always ending on the last value */
 function throttled(fn) {
