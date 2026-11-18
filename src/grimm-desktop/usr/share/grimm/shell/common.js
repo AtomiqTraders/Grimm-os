@@ -171,3 +171,67 @@ function applyLook(s) {
 }
 G.on('settings', s => { G.S = s; applyLook(s); });
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
+
+/* ---------- Components ported from shadcn/ui ---------- */
+/* Slider: keep the filled part of every range input in step with its value, whether it is dragged or set from code */
+(function () {
+  const fill = el => { const min = +el.min || 0, max = el.max === '' ? 100 : +el.max, v = +el.value;
+    el.style.setProperty('--p', (max > min ? (v - min) / (max - min) * 100 : 0) + '%'); };
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(HTMLInputElement.prototype, 'value', { configurable: true, enumerable: d.enumerable,
+    get() { return d.get.call(this); }, set(v) { d.set.call(this, v); if (this.type === 'range') fill(this); } });
+  document.addEventListener('input', e => { if (e.target.type === 'range') fill(e.target); }, true);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+    if (n.nodeType !== 1) return;
+    if (n.matches && n.matches('input[type=range]')) fill(n);
+    n.querySelectorAll && n.querySelectorAll('input[type=range]').forEach(fill);
+  }))).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+/* Tooltip: replaces the browser's plain title tooltips (not on the desktop, where app windows could cover it) */
+(function () {
+  let tip = null, timer = 0, cur = null;
+  const hide = () => { clearTimeout(timer); if (tip) { tip.remove(); tip = null; } if (cur && cur.dataset.tip && !cur.title) cur.title = cur.dataset.tip; cur = null; };
+  document.addEventListener('pointerover', e => {
+    if (document.body && document.body.dataset.tips === 'native') return;
+    const el = e.target.closest && e.target.closest('[title]');
+    if (!el || el === cur) return;
+    hide(); cur = el; el.dataset.tip = el.title; el.removeAttribute('title');
+    timer = setTimeout(() => {
+      if (cur !== el || !el.isConnected) return;
+      tip = h('div', { class: 'g-tip', role: 'tooltip', text: el.dataset.tip }); document.body.append(tip);
+      const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+      const below = r.bottom + t.height + 10 <= innerHeight;
+      let x = r.left + r.width / 2 - t.width / 2; x = Math.max(6, Math.min(innerWidth - t.width - 6, x));
+      tip.style.left = x + 'px'; tip.style.top = (below ? r.bottom + 8 : r.top - t.height - 8) + 'px';
+      tip.classList.add(below ? 'below' : 'above'); tip.style.setProperty('--ty', below ? '-2px' : '2px');
+      tip.style.setProperty('--ax', Math.max(10, Math.min(t.width - 10, r.left + r.width / 2 - x)) + 'px');
+    }, 450);
+  });
+  document.addEventListener('pointerout', e => { if (cur && !cur.contains(e.relatedTarget)) hide(); });
+  ['pointerdown', 'scroll', 'keydown', 'blur'].forEach(ev => addEventListener(ev, hide, true));
+})();
+
+/* Toasts (Sonner): toast('Saved'), toast('Could not connect', 'bad') */
+function toast(text, kind) {
+  let box = document.querySelector('.g-toasts');
+  if (!box) { box = h('div', { class: 'g-toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(box); }
+  const t = h('div', { class: 'g-toast' + (kind === 'bad' ? ' bad' : '') }, icon(kind === 'bad' ? 'x' : 'check'), h('span', { text }));
+  box.append(t); while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 220); }, 2600);
+}
+
+/* Alert dialog: confirmDialog({ title, body, ok: 'Shut down', danger: true }).then(yes => …) */
+function confirmDialog(o) {
+  return new Promise(done => {
+    const close = v => { bg.classList.add('out'); setTimeout(() => bg.remove(), 150); removeEventListener('keydown', key, true); done(v); };
+    const okB = h('button', { class: 'btn' + (o.danger ? ' danger' : ''), text: o.ok || 'OK', onclick: () => close(true) });
+    const bg = h('div', { class: 'g-dlg-bg', onclick: e => { if (e.target === bg) close(false); } },
+      h('div', { class: 'g-dlg', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': o.title },
+        h('div', null, h('h2', { text: o.title }), o.body ? h('p', { text: o.body }) : null),
+        h('div', { class: 'acts' }, h('button', { class: 'btn ghost', text: o.cancel || 'Cancel', onclick: () => close(false) }), okB)));
+    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(false); } };
+    addEventListener('keydown', key, true);
+    document.body.append(bg); okB.focus();
+  });
+}

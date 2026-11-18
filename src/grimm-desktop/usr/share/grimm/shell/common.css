@@ -145,3 +145,46 @@ button,.tile,.gapp,.card,.wcard,.tcard,.chip,.db,.lapp,.field,.sw,.sw::after{tra
 /* ambient accent light in the corner of panels: static, no blur */
 .ambient{background-image:radial-gradient(120% 60% at 0% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 60%),
   radial-gradient(90% 50% at 100% 100%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 60%)}
+
+/* ---------- Components ported from shadcn/ui (sizes, spacing and motion), drawn in Grimm's tokens ---------- */
+/* Slider: 6px rounded track, accent-gradient range, white thumb with a ring on hover/focus */
+input[type=range]{-webkit-appearance:none;appearance:none;height:18px;background:transparent;width:100%;--p:50%;cursor:default}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;
+  background:var(--grad) 0 0/var(--p) 100% no-repeat,color-mix(in srgb,var(--line) 90%,transparent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;
+  background:#fff;border:1px solid var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.35);transition:box-shadow .15s,transform .15s var(--ease)}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 32%,transparent)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12)}
+input[type=range]:focus-visible{outline:none}
+/* Switch: focus ring and soft shadow */
+.sw{box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+/* Tooltip: inverted bubble with an arrow, fades and zooms in from 95% */
+.g-tip{position:fixed;z-index:1000;max-width:260px;padding:6px 12px;border-radius:7px;background:var(--text);color:var(--bg);
+  font-size:12px;line-height:1.35;pointer-events:none;animation:g-tip .14s var(--ease) both}
+.g-tip::after{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;margin-left:-5px;background:inherit;border-radius:2px;transform:rotate(45deg)}
+.g-tip.below::after{top:-4px}
+.g-tip.above::after{bottom:-4px}
+@keyframes g-tip{from{opacity:0;transform:scale(.95) translateY(var(--ty,-2px))}to{opacity:1;transform:none}}
+/* Toasts (Sonner): stacked at the bottom, slide up, fade away */
+.g-toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:900;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.g-toast{display:flex;align-items:center;gap:10px;min-width:220px;max-width:min(420px,90vw);padding:11px 16px;border-radius:12px;
+  background:var(--panel2);border:1px solid var(--line);box-shadow:var(--hi),var(--lift);font-size:13px;animation:g-toast-in .26s var(--ease) both}
+.g-toast .ic{width:18px;height:18px;color:var(--accent)}
+.g-toast.bad .ic{color:var(--bad)}
+.g-toast.out{animation:g-toast-out .2s ease both}
+@keyframes g-toast-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes g-toast-out{to{opacity:0;transform:translateY(8px) scale(.97)}}
+/* Alert dialog: dimmed backdrop fades in, the panel zooms in from 95% */
+.g-dlg-bg{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px;animation:g-fade .16s ease both}
+.g-dlg{width:100%;max-width:400px;display:grid;gap:16px;padding:22px;border-radius:14px;background:var(--panel);border:1px solid var(--line);
+  box-shadow:var(--hi),0 20px 50px rgba(0,0,0,.5);animation:g-dlg .2s var(--ease) both}
+.g-dlg h2{margin:0;font-size:17px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text)}
+.g-dlg p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.g-dlg .acts{display:flex;justify-content:flex-end;gap:8px}
+.g-dlg-bg.out{animation:g-fade .14s ease reverse both}
+@keyframes g-dlg{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+/* Calendar: rounded day cells with hover, today in the accent gradient */
+.cal td{border-radius:7px;transition:background-color .12s}
+.cal td:not(:empty):hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
+.cal .today,.cal .today:hover{background:var(--grad);color:var(--accent-ink)}

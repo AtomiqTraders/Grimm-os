@@ -38,6 +38,7 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
     - window effects: the shell starts picom (`usr/share/grimm/picom.conf`: rounded corners, shadows, fades, open/close/move animations, blur rules) when `effects` is on. Backend is xrender: with glx, WebKit windows that are hidden and shown again kept stale pictures in Xvfb testing (software GL); a soft-hide workaround via opacity failed because picom only applied opacity on focus changes. Try glx on the real laptop before switching. picom idles at ~4% of one core (Xvfb, xrender)
     - frosted glass: `wall_src()` also writes a pre-blurred copy of the wallpaper (`wallBlur`); islands, widget, launcher and dashboard tint it (`body.glass`), the overlay offsets it by its own position (`geom` event). No backdrop-filter
     - the overlay switches page only after it is shown (`emit('overlay','panel', …)` after `show()`)
+    - components ported from shadcn/ui (React registry, read via the shadcn CLI/MCP, re-implemented in plain JS/CSS in common.js/common.css): Slider (all range inputs; `--p` fill kept in sync by a value-setter hook), Switch focus ring, Tooltip (replaces `title` tooltips except on the desktop, `data-tips="native"`), `toast()` (Sonner), `confirmDialog()` (Alert Dialog), Calendar cells, and the launcher's Command palette (groups, `data-selected` row moved with ↑↓ while typing)
     - a `grimmctl` unix socket
   - `usr/share/grimm/shell/` holds the UI pages:
     - `desktop.html`, `overlay.html` and `app.html` (`?app=notes|calc|monitor|settings`)

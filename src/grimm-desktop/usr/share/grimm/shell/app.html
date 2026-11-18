@@ -220,12 +220,10 @@ function monitor() {
     h('p', { class: 'note', style: 'margin-top:8px', text: 'Memory is resident memory per program, added up across its processes. Shared libraries count once per process, so totals run a little high.' })));
   const hc = [], hr = []; let t = 0, armed = null;
   /* End asks twice: the first click turns the button red for 4 seconds */
-  const endBtn = p => { const b = h('button', { class: 'btn ghost', style: 'height:24px;font-size:12px', text: armed === p.name ? 'Sure?' : 'End' });
-    if (armed === p.name) b.classList.replace('ghost', 'danger');
-    b.onclick = () => {
-      if (armed !== p.name) { armed = p.name; b.textContent = 'Sure?'; b.classList.replace('ghost', 'danger'); setTimeout(() => { if (armed === p.name) { armed = null; b.textContent = 'End'; b.classList.replace('danger', 'ghost'); } }, 4000); return; }
-      armed = null; G.call('proc.end', { name: p.name }).then(n => { endMsg.textContent = 'Ended ' + p.name + ' (' + n + ' process' + (n === 1 ? '' : 'es') + ').'; poll(); }).catch(e => { endMsg.textContent = e.message; });
-    }; return b; };
+  const endBtn = p => h('button', { class: 'btn ghost', style: 'height:24px;font-size:12px', text: 'End', onclick: () =>
+    confirmDialog({ title: 'End ' + p.name + '?', body: 'Its ' + p.n + ' process' + (p.n === 1 ? '' : 'es') + ' will be asked to close. Anything unsaved in it may be lost.', ok: 'End', danger: true })
+      .then(yes => yes && G.call('proc.end', { name: p.name }).then(n => { toast('Ended ' + p.name + ' (' + n + ' process' + (n === 1 ? '' : 'es') + ')'); poll(); })
+        .catch(e => toast(e.message, 'bad'))) });
   const set = (id, pct, big, small) => { T[id].b.textContent = big; T[id].s.textContent = small; setMeter(T[id].m, pct); };
   function draw(s) {
     const rp = s.mem.total ? s.mem.used / s.mem.total * 100 : 0;
@@ -385,7 +383,10 @@ function settings(host) {
         h('h2', { text: 'Your devices' }), mine, h('h2', { text: 'Nearby' }), near);
       let st = null;
       const fail = e => { msg.textContent = e.message; };
-      const act = (label, cmd, args) => { msg.textContent = label + '…'; return G.call(cmd, args).then(() => { msg.textContent = ''; refresh(); }).catch(fail); };
+      const DONE = { 'bt.connect': 'Connected', 'bt.disconnect': 'Disconnected', 'bt.forget': 'Forgotten' };
+      const act = (label, cmd, args) => { msg.textContent = label + '…';
+        return G.call(cmd, args).then(() => { msg.textContent = ''; toast((DONE[cmd] || 'Done') + (args.name ? ': ' + args.name : '')); refresh(); })
+          .catch(e => { msg.textContent = ''; toast(e.message, 'bad'); }); };
       function refresh() {
         return G.call('bt.status').then(s => {
           st = s;
@@ -393,9 +394,10 @@ function settings(host) {
           radio.setAttribute('aria-checked', String(s.powered)); scanB.disabled = !s.powered;
           status.textContent = s.powered ? (s.devices.some(d => d.connected) ? 'Connected to ' + s.devices.filter(d => d.connected).map(d => d.name).join(', ') : 'On') : 'Off';
           mine.replaceChildren(...(s.devices.length ? s.devices.map(d => h('div', { class: 'dev' }, icon('bt'), h('span', { text: d.name }),
-            d.connected ? h('button', { class: 'btn ghost', text: 'Disconnect', onclick: () => act('Disconnecting', 'bt.disconnect', { mac: d.mac }) })
-              : h('button', { class: 'btn', text: 'Connect', disabled: !s.powered, onclick: () => act('Connecting to ' + d.name, 'bt.connect', { mac: d.mac, paired: true }) }),
-            h('button', { class: 'ibtn', 'aria-label': 'Forget ' + d.name, title: 'Forget', onclick: () => act('Forgetting', 'bt.forget', { mac: d.mac }) }, icon('x'))))
+            d.connected ? h('button', { class: 'btn ghost', text: 'Disconnect', onclick: () => act('Disconnecting', 'bt.disconnect', { mac: d.mac, name: d.name }) })
+              : h('button', { class: 'btn', text: 'Connect', disabled: !s.powered, onclick: () => act('Connecting to ' + d.name, 'bt.connect', { mac: d.mac, paired: true, name: d.name }) }),
+            h('button', { class: 'ibtn', 'aria-label': 'Forget ' + d.name, title: 'Forget', onclick: () => confirmDialog({ title: 'Forget ' + d.name + '?', body: 'You will have to pair it again to use it.', ok: 'Forget', danger: true })
+              .then(yes => yes && act('Forgetting', 'bt.forget', { mac: d.mac, name: d.name })) }, icon('x'))))
             : [h('p', { class: 'note', text: 'No devices yet. Put your device in pairing mode, then press Find devices.' })]));
         }).catch(fail);
       }
@@ -405,7 +407,7 @@ function settings(host) {
         G.call('bt.scan').then(list => {
           msg.textContent = list.length ? '' : 'Nothing found. Is the device in pairing mode?';
           near.replaceChildren(...list.map(d => h('div', { class: 'dev' }, icon('bt'), h('span', { text: d.name }),
-            h('button', { class: 'btn', text: 'Pair', onclick: () => act('Pairing with ' + d.name, 'bt.connect', { mac: d.mac }).then(() => near.replaceChildren()) }))));
+            h('button', { class: 'btn', text: 'Pair', onclick: () => act('Pairing with ' + d.name, 'bt.connect', { mac: d.mac, name: d.name }).then(() => near.replaceChildren()) }))));
         }).catch(fail).finally(() => { scanB.disabled = !(st && st.powered); });
       };
       refresh();
@@ -466,7 +468,7 @@ function settings(host) {
       }
       function connect(ssid, password) {
         msg.textContent = 'Connecting to ' + ssid + '…';
-        G.call('net.connect', { ssid, password }).then(() => { msg.textContent = 'Connected to ' + ssid + '.'; open = null; scan(); })
+        G.call('net.connect', { ssid, password }).then(() => { msg.textContent = ''; toast('Connected to ' + ssid); open = null; scan(); })
           .catch(e => { msg.textContent = 'Could not connect: ' + e.message; });
       }
       radio.onclick = () => { radio.disabled = true; G.call('net.radio', { on: !(net && net.wifiOn) }).finally(() => { radio.disabled = false; }); };
@@ -509,7 +511,7 @@ function settings(host) {
       const mine = h('div'), sug = h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-top:10px' }), wmsg = h('p', { class: 'note' });
       const nm = h('input', { id: 'wa-name', class: 'field', placeholder: 'Name', 'aria-label': 'Web app name', style: 'width:130px', maxlength: '40' });
       const url = h('input', { id: 'wa-url', class: 'field', placeholder: 'example.com', 'aria-label': 'Web address', style: 'flex:1' });
-      const add = (name, u) => G.call('webapps.add', { name, url: u }).then(() => { nm.value = url.value = ''; wmsg.textContent = name + ' is in the launcher now.'; drawWeb(); })
+      const add = (name, u) => G.call('webapps.add', { name, url: u }).then(() => { nm.value = url.value = ''; wmsg.textContent = ''; toast(name + ' added to the launcher'); drawWeb(); })
         .catch(e => { wmsg.textContent = e.message; });
       main.append(h('h2', { text: 'Web apps' }), mine,
         h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); add(nm.value.trim(), url.value.trim()); } }, nm, url, h('button', { class: 'btn', type: 'submit', text: 'Add' })),
@@ -518,7 +520,8 @@ function settings(host) {
         G.call('webapps.list').then(list => {
           const have = new Set(list.map(w => w.name.toLowerCase()));
           mine.replaceChildren(...list.map(w => h('div', { class: 'pinrow' }, appImg(w), h('span', null, w.name, h('small', { class: 'note', style: 'display:block', text: w.url })),
-            h('button', { class: 'ibtn', 'aria-label': 'Remove ' + w.name, title: 'Remove', onclick: () => G.call('webapps.remove', { key: w.key }).then(drawWeb) }, icon('x')))));
+            h('button', { class: 'ibtn', 'aria-label': 'Remove ' + w.name, title: 'Remove', onclick: () => confirmDialog({ title: 'Remove ' + w.name + '?', body: 'It leaves the launcher and the dock. You can add it again any time.', ok: 'Remove', danger: true })
+              .then(yes => yes && G.call('webapps.remove', { key: w.key }).then(() => { toast(w.name + ' removed'); drawWeb(); })) }, icon('x')))));
           sug.replaceChildren(...SUGGEST.filter(([n]) => !have.has(n.toLowerCase())).map(([n, u]) => h('button', { class: 'chip', title: u, onclick: () => add(n, u) }, '+ ' + n)));
         });
       }
