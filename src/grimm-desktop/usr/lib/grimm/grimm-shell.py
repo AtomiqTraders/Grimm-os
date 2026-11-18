@@ -987,7 +987,7 @@ class Shell:
         if panel == 'launcher':
             w, h = 560, min(540, r.height - BAR_H - 2 * GAP)
             return r.x + GAP, top, w, h
-        w, h = 360, min(760, r.height - BAR_H - 2 * GAP)
+        w, h = 380, min(760, r.height - BAR_H - 2 * GAP)
         return r.x + r.width - w - GAP, top, w, h
 
     def toggle_overlay(self, panel):

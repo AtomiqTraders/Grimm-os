@@ -175,8 +175,8 @@ document.addEventListener('contextmenu', e => { if (!e.target.closest('input,tex
 /* ---------- Components ported from shadcn/ui ---------- */
 /* Slider: keep the filled part of every range input in step with its value, whether it is dragged or set from code */
 (function () {
-  const fill = el => { const min = +el.min || 0, max = el.max === '' ? 100 : +el.max, v = +el.value;
-    el.style.setProperty('--p', (max > min ? (v - min) / (max - min) * 100 : 0) + '%'); };
+  const fill = el => { const min = +el.min || 0, max = el.max === '' ? 100 : +el.max, v = +el.value, f = max > min ? (v - min) / (max - min) : 0;
+    el.style.setProperty('--p', f * 100 + '%'); el.style.setProperty('--pn', f); };  /* --pn: 0..1, for fills that end in a round cap */
   const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
   Object.defineProperty(HTMLInputElement.prototype, 'value', { configurable: true, enumerable: d.enumerable,
     get() { return d.get.call(this); }, set(v) { d.set.call(this, v); if (this.type === 'range') fill(this); } });

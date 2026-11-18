@@ -76,52 +76,72 @@ body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}
   background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text)}
 .khints kbd+kbd{margin-left:-1px}
 
-/* ---------- dashboard ---------- */
-#dash{overflow:auto;gap:12px}
-body.glass .tile,body.glass .card{background:color-mix(in srgb,var(--panel2) 62%,transparent)}
-.dhead{display:flex;align-items:center;gap:2px;padding:2px 2px 0}
-.dhead-date{font-size:20px;font-weight:300;line-height:1.2;letter-spacing:-.01em}
-.dhead-date small{display:block;font-size:12px;color:var(--muted);font-weight:400}
+/* ---------- dashboard: a control centre ---------- */
+#dash{overflow:auto;gap:14px}
+.dhead{display:flex;align-items:center;gap:2px;padding:4px 4px 0 6px}
+.dhead-date{font-size:22px;font-weight:300;line-height:1.15;letter-spacing:-.015em}
+.dhead-date small{display:block;font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0;margin-top:2px}
+.dhead .ibtn{width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--text) 7%,transparent);margin-left:4px}
+.dhead .ibtn:hover{background:color-mix(in srgb,var(--text) 14%,transparent)}
+/* quick settings: pills; the arrow on the right opens the full settings page */
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tile{display:flex;border-radius:12px;background:var(--panel2);border:1px solid var(--line);min-width:0;overflow:hidden}
-.tile{background:linear-gradient(180deg,var(--panel2),color-mix(in srgb,var(--panel2) 75%,var(--panel)));box-shadow:var(--hi)}
-.tile:hover{transform:translateY(-1px)}
-.tile:hover:not(.on){background:var(--line)}
-.tile .tmain{flex:1;display:flex;align-items:center;gap:10px;padding:11px 10px;text-align:left;min-width:0}
+.tile{position:relative;isolation:isolate;display:flex;align-items:center;height:58px;border-radius:var(--r-pill);min-width:0;overflow:hidden;
+  background:color-mix(in srgb,var(--text) 7%,transparent);border:1px solid color-mix(in srgb,var(--text) 8%,transparent)}
+.tile:hover:not(.on){background:color-mix(in srgb,var(--text) 11%,transparent)}
+.tile .tmain{flex:1;display:flex;align-items:center;gap:8px;height:100%;padding:0 6px 0 10px;text-align:left;min-width:0;border-radius:var(--r-pill)}
 .tile .tmain>span{min-width:0}
-.tile .tmain>.ic{width:32px;height:32px;padding:7px;border-radius:50%;background:color-mix(in srgb,var(--text) 8%,transparent);flex:none}
+.tile .tmain>.ic{width:36px;height:36px;padding:9px;border-radius:50%;background:color-mix(in srgb,var(--text) 10%,transparent);flex:none}
 .tile b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile .tmore{width:26px;flex:none;display:grid;place-items:center;color:var(--muted);border-left:1px solid var(--line)}
+.tile small{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .tmore{width:26px;height:26px;margin-right:9px;flex:none;display:grid;place-items:center;border-radius:50%;color:var(--muted);background:color-mix(in srgb,var(--text) 7%,transparent)}
+.tile .tmore:hover{background:color-mix(in srgb,var(--text) 15%,transparent);color:var(--text)}
 .tile .tmore .ic{width:14px;height:14px}
 /* on: the accent gradient fades in underneath (a background image cannot fade by itself) */
-.tile{position:relative;isolation:isolate}
 .tile::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--grad);opacity:0;z-index:-1;transition:opacity var(--t) var(--ease)}
 .tile.on::before{opacity:1}
-.tile.on{box-shadow:var(--glow)}
-.tile.on,body.glass .tile.on{border-color:var(--accent);color:var(--accent-ink)}
-.tile.on small,.tile.on .tmore{color:var(--accent-ink);opacity:.85}
-.tile.on .tmore{border-left-color:color-mix(in srgb,var(--accent-ink) 25%,transparent)}
-.tile.on .tmain>.ic{background:rgba(255,255,255,.2)}
-.srow{display:flex;align-items:center;gap:8px}
-.srow+.srow{margin-top:6px}
-.srow .pct{width:42px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.power{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.power .btn{flex-direction:column;height:auto;padding:9px 2px;gap:4px;font-size:11px}
-.power .btn .ic{width:18px;height:18px}
-.nlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.nlist li{display:flex;flex-direction:column;gap:1px;min-width:0}
+.tile.on{border-color:transparent;color:var(--accent-ink);box-shadow:var(--glow)}
+.tile.on small{color:var(--accent-ink);opacity:.8}
+.tile.on .tmain>.ic{background:color-mix(in srgb,var(--accent-ink) 16%,transparent)}
+.tile.on .tmore{color:var(--accent-ink);background:color-mix(in srgb,var(--accent-ink) 14%,transparent)}
+/* sliders: fat pills with the icon inside and a slim handle where the fill ends */
+.sliders{display:flex;flex-direction:column;gap:8px}
+.fs{position:relative;height:44px}
+.fs input[type=range]{position:absolute;inset:0;width:100%;height:44px;margin:0}
+.fs input[type=range]::-webkit-slider-runnable-track{height:44px;border-radius:var(--r-pill);
+  background:linear-gradient(90deg,var(--accent),var(--accent2)) 0 0/var(--p) 100% no-repeat,color-mix(in srgb,var(--text) 9%,transparent)}
+.fs input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:44px;margin-top:0;border:0;border-radius:0;box-shadow:none;
+  background:linear-gradient(#fff,#fff) center/4px 24px no-repeat;transition:background-size var(--t) var(--ease)}
+.fs input[type=range]:hover::-webkit-slider-thumb,.fs input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:none;background-size:4px 30px}
+.fs input[type=range]:active::-webkit-slider-thumb{transform:none;background-size:6px 32px}
+.fs:focus-within{border-radius:var(--r-pill);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+.fs .fic{position:absolute;left:7px;top:7px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--accent-ink);z-index:1}
+button.fic:hover{background:color-mix(in srgb,var(--accent-ink) 14%,transparent)}
+.fs .fic .ic{width:18px;height:18px}
+.fs.low .fic{color:var(--text)}
+.fs .fval{position:absolute;right:16px;top:0;bottom:0;display:flex;align-items:center;font-size:12px;font-weight:600;color:var(--muted);pointer-events:none;font-variant-numeric:tabular-nums}
+.fs.full .fval{color:var(--accent-ink)}
+/* cards: notifications, calendar, to-do */
+#dash .card{border-radius:var(--r-l);padding:14px;background:color-mix(in srgb,var(--text) 5%,transparent);border:1px solid color-mix(in srgb,var(--text) 8%,transparent);box-shadow:none}
+#dash .card h3{font-size:13px;font-weight:600;margin:0}
+.nhead,.calh{display:flex;align-items:center;gap:4px;margin-bottom:10px}
+.nhead h3,.calh h3{flex:1}
+.nhead .btn{height:26px;padding:0 12px;border-radius:var(--r-pill);font-size:12px}
+.nlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.nlist li{display:flex;flex-direction:column;gap:1px;min-width:0;padding:9px 12px;border-radius:var(--r-m);background:color-mix(in srgb,var(--text) 5%,transparent)}
+.nlist li.note{background:none;padding:2px 0}
 .nlist b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nlist span{font-size:12px;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.nlist small{font-size:11px;color:var(--muted)}
-.nhead{display:flex;align-items:center;margin-bottom:10px}
-.nhead h3{flex:1;margin:0}
+.nlist small{font-size:11px;color:var(--muted);margin-top:2px}
+.calh .ibtn{border-radius:50%}
 .cal{width:100%;border-collapse:collapse;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
-.cal th{color:var(--muted);font-weight:400;padding:3px 0}
-.cal td{padding:4px 0}
-.cal .today{background:var(--accent);color:var(--accent-ink);border-radius:6px;font-weight:700}
-.calh{display:flex;align-items:center;gap:4px;margin-bottom:6px}
-.calh h3{flex:1;margin:0}
+.cal th{color:var(--muted);font-weight:500;font-size:11px;padding:2px 0 6px}
+.cal td{padding:1px 0}
+/* power: tonal buttons, icon over label */
+.power{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.power .btn{flex-direction:column;height:auto;padding:10px 2px 8px;gap:5px;font-size:11px;border-radius:var(--r-l);border:0;
+  background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text)}
+.power .btn:hover{background:color-mix(in srgb,var(--text) 13%,transparent)}
+.power .btn .ic{width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -288,7 +308,7 @@ function buildDash() {
   dash.tBt = tile('bt', 'Bluetooth', () => btNow && btNow.available && G.call('bt.power', { on: !btNow.powered }).then(() => G.call('bt.status')).then(drawBt).catch(() => {}), 'bt');
   dash.tNight = tile('moon', 'Night light', () => G.call('settings.set', { k: 'night', v: G.S.night === 'off' ? 'on' : 'off' }), 'display');
   dash.tDnd = tile('belloff', 'Do Not Disturb', () => G.call('settings.set', { k: 'dnd', v: !G.S.dnd }));
-  dash.tProf = tile('leaf', 'Power mode', () => {
+  dash.tProf = tile('leaf', 'Power', () => {  /* the subtitle says which mode: Balanced, Saver or Fast */
     if (!profNow || !profNow.available) return;
     const order = ['balanced', 'power-saver', 'performance'].filter(o => profNow.options.includes(o));
     const nxt = order[(order.indexOf(profNow.current) + 1) % order.length];
@@ -305,16 +325,16 @@ function buildDash() {
   const tiles = h('div', { class: 'tiles' }, dash.tWifi, dash.tBt, dash.tNight, dash.tDnd, dash.tProf, dash.tPerf);
   /* sliders */
   dash.vol = h('input', { type: 'range', min: '0', max: '100', step: '1', id: 'vol', 'aria-label': 'Volume' });
-  dash.volPct = h('span', { class: 'pct' });
-  dash.vol.addEventListener('input', () => { dash.volPct.textContent = dash.vol.value + '%'; G.call('vol.set', { v: dash.vol.value / 100 }); });
-  dash.mute = h('button', { class: 'ibtn', 'aria-label': 'Mute', onclick: () => G.call('vol.mute') });
-  dash.volRow = h('div', { class: 'srow' }, dash.mute, dash.vol, dash.volPct);
+  dash.volPct = h('span', { class: 'fval' });
+  dash.vol.addEventListener('input', () => { dash.volPct.textContent = dash.vol.value + '%'; fsFull(dash.volRow, dash.vol); G.call('vol.set', { v: dash.vol.value / 100 }); });
+  dash.mute = h('button', { class: 'fic', 'aria-label': 'Mute', onclick: () => G.call('vol.mute') });
+  dash.volRow = h('div', { class: 'fs' }, dash.vol, dash.mute, dash.volPct);
   dash.bri = h('input', { type: 'range', min: '5', max: '100', step: '1', id: 'bri', 'aria-label': 'Screen brightness' });
-  dash.briPct = h('span', { class: 'pct' });
+  dash.briPct = h('span', { class: 'fval' });
   const setBri = throttled(v => G.call('bright.set', { pct: v }));
-  dash.bri.addEventListener('input', () => { dash.briPct.textContent = dash.bri.value + '%'; setBri(+dash.bri.value); });
-  dash.briRow = h('div', { class: 'srow', hidden: true }, h('span', { class: 'ibtn' }, icon('sun')), dash.bri, dash.briPct);
-  const sliders = h('div', { class: 'card' }, dash.volRow, dash.briRow);
+  dash.bri.addEventListener('input', () => { dash.briPct.textContent = dash.bri.value + '%'; fsFull(dash.briRow, dash.bri); setBri(+dash.bri.value); });
+  dash.briRow = h('div', { class: 'fs', hidden: true }, dash.bri, h('span', { class: 'fic', 'aria-hidden': 'true' }, icon('sun')), dash.briPct);
+  const sliders = h('div', { class: 'sliders' }, dash.volRow, dash.briRow);
   /* power: Lock lives in the header; Restart, Shut down and Log out ask first in a dialog (ported from shadcn's Alert Dialog) */
   const ASK = { reboot: ['Restart now?', 'Open apps will close. Save your work first.'], shutdown: ['Shut down now?', 'Open apps will close. Save your work first.'],
     logout: ['Log out?', 'Open apps will close and you will be back at the login screen.'] };
@@ -331,6 +351,8 @@ function buildDash() {
   const nc = h('div', { class: 'card' }, h('div', { class: 'nhead' }, h('h3', { text: 'Notifications' }), dash.nclear), dash.notifs);
   $('#dash').append(head, tiles, sliders, nc, cal, todo, power);
 }
+/* the value label sits on the right of a fat slider: once the fill reaches it, it switches to the on-fill colour */
+const fsFull = (row, inp) => { const f = (inp.value - inp.min) / (inp.max - inp.min); row.classList.toggle('full', f >= .84); row.classList.toggle('low', f < .13); };
 function drawNotifs() {
   return G.call('notifs.get').then(list => {
     dash.nclear.hidden = !list.length;
@@ -342,7 +364,7 @@ function drawNotifs() {
 function drawBright(b) {
   if (!dash.briRow) return;
   dash.briRow.hidden = !b || !b.available; if (!b || !b.available) return;
-  if (document.activeElement !== dash.bri) { dash.bri.value = b.pct; dash.briPct.textContent = b.pct + '%'; }
+  if (document.activeElement !== dash.bri) { dash.bri.value = b.pct; dash.briPct.textContent = b.pct + '%'; fsFull(dash.briRow, dash.bri); }
 }
 const PROF_NAMES = { 'power-saver': 'Saver', balanced: 'Balanced', performance: 'Fast' };
 function drawProfile(p) {
@@ -365,7 +387,7 @@ function drawCal() {
   for (let d = 1; d <= days; d++) {
     if (tr.children.length === 7) { rows.push(tr); tr = h('tr'); }
     const today = calOff === 0 && d === now.getDate();
-    tr.append(h('td', { class: today ? 'today' : null, text: d }));
+    tr.append(h('td', { class: today ? 'today' : null }, h('span', { text: d })));
   }
   rows.push(tr); dash.calBody.replaceChildren(...rows);
 }
@@ -387,7 +409,7 @@ function drawNet(n) {
 function drawVol(v) {
   volNow = v; if (!dash.volRow) return;
   dash.volRow.hidden = !v || !v.available; if (!v || !v.available) return;
-  if (document.activeElement !== dash.vol) { dash.vol.value = Math.round(v.level * 100); dash.volPct.textContent = v.muted ? 'Muted' : Math.round(v.level * 100) + '%'; }
+  if (document.activeElement !== dash.vol) { dash.vol.value = Math.round(v.level * 100); dash.volPct.textContent = v.muted ? 'Muted' : Math.round(v.level * 100) + '%'; fsFull(dash.volRow, dash.vol); }
   dash.mute.replaceChildren(icon(v.muted ? 'mute' : 'vol'));
   dash.mute.setAttribute('aria-label', v.muted ? 'Unmute' : 'Mute');
 }
