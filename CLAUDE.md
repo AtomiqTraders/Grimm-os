@@ -35,6 +35,9 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
     - window borders and notifications follow the theme: `apply_theme_files()` recolours the shipped Eclipse `themerc` and `dunstrc` into `~/.local/share/themes/Grimm` and `~/.config/grimm/dunstrc` (colours in `SKIN_COLORS`, which must match common.css), then runs `openbox --reconfigure` / `dunstctl reload`
     - apps follow the theme: `apply_app_theme()` fills `usr/share/grimm/gtk/{gtk-3.0.css,gtk-4.0.css,terminalrc}` (`@@token@@` placeholders) into `~/.config/gtk-3.0/gtk.css`, `gtk-4.0/gtk.css`, `xfce4/terminal/terminalrc`, and writes `gtk-3.0/settings.ini` (dark or light Adwaita, Papirus icons). It only replaces files whose first line says "Grimm OS:", so a user's own files are kept
     - dashboard = header + quick-settings tiles (Wi-Fi, Bluetooth, Night light, Do Not Disturb, Power mode, Performance) + sliders; launcher shows a grid when not searching
+    - window effects: the shell starts picom (`usr/share/grimm/picom.conf`: rounded corners, shadows, fades, open/close/move animations, blur rules) when `effects` is on. Backend is xrender: with glx, WebKit windows that are hidden and shown again kept stale pictures in Xvfb testing (software GL); a soft-hide workaround via opacity failed because picom only applied opacity on focus changes. Try glx on the real laptop before switching. picom idles at ~4% of one core (Xvfb, xrender)
+    - frosted glass: `wall_src()` also writes a pre-blurred copy of the wallpaper (`wallBlur`); islands, widget, launcher and dashboard tint it (`body.glass`), the overlay offsets it by its own position (`geom` event). No backdrop-filter
+    - the overlay switches page only after it is shown (`emit('overlay','panel', …)` after `show()`)
     - a `grimmctl` unix socket
   - `usr/share/grimm/shell/` holds the UI pages:
     - `desktop.html`, `overlay.html` and `app.html` (`?app=notes|calc|monitor|settings`)
@@ -42,7 +45,7 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
     - The JS calls the host with `G.call(cmd, args)` and receives pushes through `G.on(event, fn)`.
   - Session flow: `grimm-session` → Openbox (`usr/share/grimm/openbox/rc.xml`) → `grimm-start` → `grimm-shell-loop`. The loop restarts the shell after a crash; exit code 75 means reload.
   - Openbox `<margins>` keep app windows below the islands (top 54 px = 8 + 38 + 8, nothing on the sides). Change them together with `BAR_H` in grimm-shell.py and the CSS in desktop.html.
-  - Design identity: floating islands, not a top bar plus side dock, so Grimm does not look like Ubuntu. Overlay windows stay square because rounded windows would need a compositor.
+  - Design identity: floating islands, not a top bar plus side dock, so Grimm does not look like Ubuntu. Rounded windows and shadows come from picom.
 - `live/` is the live-build config for the ISO: the package list, a chroot hook, and auto scripts.
 - `build.sh` runs `make-deb.sh` and then live-build inside a `debian:trixie` Docker container. `container-build.sh` ends with a self-check (live user setup, installer tools, GRUB pool, grimm-desktop) and fails the build if anything is missing.
 - Recommends are off in the ISO, so anything a component only *recommends* must be listed explicitly. That is how `user-setup` (live login) and the GRUB pool (`grimm.list.binary`) were missed in the first ISO.

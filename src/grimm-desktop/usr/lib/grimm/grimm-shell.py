@@ -256,6 +256,7 @@ class Windows:
         self._send(xid, '_NET_CLOSE_WINDOW', [X.CurrentTime, 2])
 
 
+
 # ---------------------------------------------------------------- the shell
 class Shell:
     def __init__(self):
@@ -295,7 +296,9 @@ class Shell:
         self.read_bright()
         self.apply_night()
         self.apply_theme_files()
-        self.picom, self.picom_backend = None, 'glx'
+        # xrender (CPU compositing): verified that the WebKit panels show and hide correctly with it. With glx,
+        # re-shown WebKit windows kept stale pictures in testing (Xvfb's software GL); try glx on real hardware later.
+        self.picom, self.picom_backend = None, 'xrender'
         GLib.timeout_add_seconds(1, lambda: self.apply_effects() and False)
         GLib.timeout_add_seconds(3, lambda: self.apply_dnd() and False)  # dunst starts alongside the shell
         GLib.timeout_add_seconds(60, self.minute)
@@ -921,8 +924,8 @@ class Shell:
         self.ov.move(x, y)
         r = self.monitor_rect()
         self.emit('overlay', 'geom', {'x': x - r.x, 'y': y - r.y, 'sw': r.width, 'sh': r.height})
-        self.emit('overlay', 'panel', panel)
         self.ov.show()
+        self.emit('overlay', 'panel', panel)  # switch the page once the window is on screen
         self.ov.move(x, y)
         self.ov.present()
         gw = self.ov.get_window()
