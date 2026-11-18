@@ -5,97 +5,104 @@
 <title>Grimm OS Overlay</title>
 <link rel="stylesheet" href="common.css">
 <style>
-/* One small window that shows either the launcher or the dashboard. It fills its window exactly. */
-body{border:1px solid var(--line);border-radius:0}
-.panel{height:100%;display:flex;flex-direction:column;gap:10px;padding:12px;min-height:0}
-.search{display:flex;align-items:center;gap:8px;padding:0 10px;height:36px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;flex:none}
-.search:focus-within{border-color:var(--accent)}
-.search input{flex:1;min-width:0;background:none;border:0;outline:0}
-.lcols{flex:1;min-height:0;display:grid;grid-template-columns:118px 1fr;gap:8px}
-.lcols.searching{grid-template-columns:1fr}
-.lcols.searching #cats{display:none}
-.lcols>div{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0}
-.lcat{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;text-align:left;width:100%;color:var(--muted);font-size:13px}
-.lcat[aria-pressed="true"]{background:var(--panel2);color:var(--text)}
-.lcat:hover{background:var(--panel2)}
-.lapp{display:flex;align-items:center;border-radius:7px}
-.lapp:hover,.lapp:focus-within,.lapp.first{background:var(--panel2)}
-.lapp>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;text-align:left}
-.lapp>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.freq{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
-.freq button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:8px;font-size:11px;color:var(--muted);min-width:0}
-.freq button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.freq button:hover,.freq button:focus-visible{background:var(--panel2);color:var(--text)}
-.freq .ai{width:30px;height:30px}
-.lhead{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:2px 8px 6px}
-.agrid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
-.gapp{position:relative;border-radius:10px;min-width:0}
-.gapp:hover,.gapp:focus-within{background:var(--panel2)}
-.gapp>button:first-child{width:100%;display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 4px 9px;border-radius:10px;font-size:12px}
-.gapp>button:first-child span{max-width:100%;text-align:center;line-height:1.25;min-height:2.5em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.gapp .ai{width:40px;height:40px}
-.gapp .pinb{position:absolute;top:2px;right:2px;opacity:0}
-.gapp:hover .pinb,.gapp:focus-within .pinb,.gapp .pinb[aria-pressed="true"]{opacity:1}
-/* ---- Grimm look ---- */
-body{background:linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--panel) 82%,var(--bg)))}
-.search{height:44px;border-radius:12px;padding:0 14px;background:color-mix(in srgb,var(--panel2) 85%,transparent)}
-.search:focus-within{box-shadow:var(--glow)}
-.search input{font-size:15px}
-.gapp:hover,.gapp:focus-within{background:color-mix(in srgb,var(--accent) 12%,var(--panel2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);transform:translateY(-2px)}
-.gapp .ai{transition:transform var(--t-spring) var(--spring)}
-.gapp:hover .ai{transform:scale(1.08)}
-.tile:hover{transform:translateY(-1px)}
-.panel{background-image:radial-gradient(120% 50% at 0% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 60%)}
-.lcat[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--panel2));color:var(--text)}
-.tile{background:linear-gradient(180deg,var(--panel2),color-mix(in srgb,var(--panel2) 75%,var(--panel)));box-shadow:var(--hi)}
-.tile .tmain>.ic{width:32px;height:32px;padding:7px;border-radius:50%;background:color-mix(in srgb,var(--text) 8%,transparent);flex:none}
-.tile.on{box-shadow:var(--glow)}
-/* on: the accent gradient fades in underneath (a background image cannot fade by itself) */
-.tile{position:relative;isolation:isolate}
-.tile::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--grad);opacity:0;z-index:-1;transition:opacity var(--t) var(--ease)}
-.tile.on::before{opacity:1}
-.tile.on .tmain>.ic{background:rgba(255,255,255,.2)}
-/* Frosted glass: the blurred wallpaper, shifted by this window's position so it lines up with the desktop */
+/* One window that shows either the launcher or the dashboard; it fills the window exactly. picom rounds the
+   window's corners to --r-xl (picom.conf), and the border here follows the same curve. */
+body{border:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-radius:var(--r-xl);
+  background:linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--panel) 82%,var(--bg)))}
+/* frosted glass: the blurred wallpaper, shifted by this window's position so it lines up with the desktop */
 body.glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 72%,transparent),color-mix(in srgb,var(--panel) 62%,transparent)),
   var(--wblur) var(--gx,0) var(--gy,0)/var(--gw,100vw) var(--gh,100vh) no-repeat}
 :root[data-mode="light"] body.glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 80%,transparent),color-mix(in srgb,var(--panel) 72%,transparent)),
   var(--wblur) var(--gx,0) var(--gy,0)/var(--gw,100vw) var(--gh,100vh) no-repeat}
-body.glass .tile,body.glass .card{background:color-mix(in srgb,var(--panel2) 62%,transparent)}
+.panel{height:100%;display:flex;flex-direction:column;gap:12px;padding:14px;min-height:0;
+  background-image:radial-gradient(120% 50% at 0% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 60%)}
+
+/* ---------- launcher: a pill search box over the app grid; typing turns it into a command palette ---------- */
+.search{display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;flex:none;border-radius:var(--r-pill);
+  background:color-mix(in srgb,var(--panel2) 85%,transparent);border:1px solid color-mix(in srgb,var(--text) 10%,transparent);box-shadow:var(--hi)}
 body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}
-.lapp[data-selected="true"]{background:color-mix(in srgb,var(--accent) 15%,var(--panel2));box-shadow:inset 3px 0 0 var(--accent)}
-.lapp{transition:background-color .1s}
-.khints{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);margin-right:6px}
-.khints kbd{font:11px var(--mono);padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel2);color:var(--text)}
-.khints kbd+kbd{margin-left:-1px}
+.search:focus-within{border-color:color-mix(in srgb,var(--accent) 65%,transparent);box-shadow:var(--hi),0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.search .ic{color:var(--muted)}
+.search input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:15px}
+.search input::placeholder{color:var(--muted)}
+.lcols{flex:1;min-height:0;display:grid;grid-template-columns:132px 1fr;gap:10px}
+.lcols.searching{grid-template-columns:1fr}
+.lcols.searching #cats{display:none}
+.lcols>div{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0}
+/* categories: one highlight that slides to the chosen one */
+#cats{position:relative}
+#cats .ind{position:absolute;left:0;right:0;top:0;height:34px;border-radius:var(--r-pill);pointer-events:none;
+  background:color-mix(in srgb,var(--accent) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent);
+  transition:transform var(--t-soft) var(--spring-soft),height var(--t-soft) var(--spring-soft)}
+#cats.instant .ind{transition:none}
+.lcat{position:relative;flex:none;display:flex;align-items:center;height:34px;padding:0 14px;border-radius:var(--r-pill);text-align:left;width:100%;color:var(--muted);font-size:13px}
+.lcat:hover{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent)}
+.lcat[aria-pressed="true"]{color:var(--text);font-weight:600;background:none}
+.lhead{font-size:12px;font-weight:600;color:var(--muted);padding:4px 10px 8px}
+/* the apps you open most: bigger icons on a soft shelf */
+.freq{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:4px;margin-bottom:12px;border-radius:var(--r-l);background:color-mix(in srgb,var(--text) 5%,transparent)}
+.freq button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px 7px;border-radius:var(--r-m);font-size:11px;color:var(--muted);min-width:0}
+.freq button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.freq button:hover,.freq button:focus-visible{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)}
+.freq .ai{width:32px;height:32px}
+/* the grid */
+.agrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.gapp{position:relative;border-radius:var(--r-l);min-width:0}
+.gapp>button:first-child{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 4px 10px;border-radius:var(--r-l);font-size:12px}
+.gapp>button:first-child span{max-width:100%;text-align:center;line-height:1.25;min-height:2.5em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gapp:hover,.gapp:focus-within{background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent)}
+.gapp .ai{width:42px;height:42px;transition:transform var(--t-spring) var(--spring)}
+.gapp:hover .ai{transform:translateY(-2px) scale(1.08)}
+.gapp .pinb{position:absolute;top:4px;right:4px;opacity:0}
+.gapp:hover .pinb,.gapp:focus-within .pinb,.gapp .pinb[aria-pressed="true"]{opacity:1}
+.pinb[aria-pressed="true"]{color:var(--accent)}
+/* a newly chosen category settles in */
+@keyframes l-swap{from{opacity:.3;transform:translateY(8px)}to{opacity:1;transform:none}}
+#apps.swap{animation:l-swap var(--t-soft) var(--spring-soft)}
+/* searching: command-palette rows; the chosen one sits in an accent capsule and moves with the arrow keys */
+.lapp{display:flex;align-items:center;border-radius:var(--r-m);min-height:42px;flex:none}
+.lapp:hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
+.lapp>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:6px 12px;text-align:left}
+.lapp>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lapp .ai{width:28px;height:28px}
+.lapp[data-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent)}
 .lsub{display:block;font-size:11px;color:var(--muted)}
 .lapp .pinb{opacity:0}
-.lapp:hover .pinb,.lapp:focus-within .pinb,.pinb[aria-pressed="true"]{opacity:1}
-.pinb[aria-pressed="true"]{color:var(--accent)}
-.lfoot{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:10px;flex:none}
-.ava{width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:12px}
+.lapp:hover .pinb,.lapp:focus-within .pinb,.lapp .pinb[aria-pressed="true"]{opacity:1}
+.lfoot{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;border-top:1px solid color-mix(in srgb,var(--text) 9%,transparent);padding-top:12px;flex:none}
+.ava{width:28px;height:28px;border-radius:50%;background:var(--grad);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:12px}
+.khints{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);margin-right:6px}
+.khints kbd{font:11px var(--mono);padding:1px 6px;border:1px solid color-mix(in srgb,var(--text) 15%,transparent);border-bottom-width:2px;border-radius:6px;
+  background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text)}
+.khints kbd+kbd{margin-left:-1px}
+
+/* ---------- dashboard ---------- */
 #dash{overflow:auto;gap:12px}
-.cal{width:100%;border-collapse:collapse;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
-.cal th{color:var(--muted);font-weight:400;padding:3px 0}
-.cal td{padding:4px 0}
-.cal .today{background:var(--accent);color:var(--accent-ink);border-radius:6px;font-weight:700}
-.calh{display:flex;align-items:center;gap:4px;margin-bottom:6px}
-.calh h3{flex:1;margin:0}
-.vrow{display:flex;align-items:center;gap:8px}
+body.glass .tile,body.glass .card{background:color-mix(in srgb,var(--panel2) 62%,transparent)}
 .dhead{display:flex;align-items:center;gap:2px;padding:2px 2px 0}
 .dhead-date{font-size:20px;font-weight:300;line-height:1.2;letter-spacing:-.01em}
 .dhead-date small{display:block;font-size:12px;color:var(--muted);font-weight:400}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tile{display:flex;border-radius:12px;background:var(--panel2);border:1px solid var(--line);min-width:0;overflow:hidden}
+.tile{background:linear-gradient(180deg,var(--panel2),color-mix(in srgb,var(--panel2) 75%,var(--panel)));box-shadow:var(--hi)}
+.tile:hover{transform:translateY(-1px)}
 .tile:hover:not(.on){background:var(--line)}
 .tile .tmain{flex:1;display:flex;align-items:center;gap:10px;padding:11px 10px;text-align:left;min-width:0}
 .tile .tmain>span{min-width:0}
+.tile .tmain>.ic{width:32px;height:32px;padding:7px;border-radius:50%;background:color-mix(in srgb,var(--text) 8%,transparent);flex:none}
 .tile b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .tmore{width:26px;flex:none;display:grid;place-items:center;color:var(--muted);border-left:1px solid var(--line)}
 .tile .tmore .ic{width:14px;height:14px}
+/* on: the accent gradient fades in underneath (a background image cannot fade by itself) */
+.tile{position:relative;isolation:isolate}
+.tile::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--grad);opacity:0;z-index:-1;transition:opacity var(--t) var(--ease)}
+.tile.on::before{opacity:1}
+.tile.on{box-shadow:var(--glow)}
 .tile.on,body.glass .tile.on{border-color:var(--accent);color:var(--accent-ink)}
 .tile.on small,.tile.on .tmore{color:var(--accent-ink);opacity:.85}
 .tile.on .tmore{border-left-color:color-mix(in srgb,var(--accent-ink) 25%,transparent)}
+.tile.on .tmain>.ic{background:rgba(255,255,255,.2)}
 .srow{display:flex;align-items:center;gap:8px}
 .srow+.srow{margin-top:6px}
 .srow .pct{width:42px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -109,7 +116,12 @@ body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}
 .nlist small{font-size:11px;color:var(--muted)}
 .nhead{display:flex;align-items:center;margin-bottom:10px}
 .nhead h3{flex:1;margin:0}
-.qrow .seg{margin-top:6px}
+.cal{width:100%;border-collapse:collapse;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.cal th{color:var(--muted);font-weight:400;padding:3px 0}
+.cal td{padding:4px 0}
+.cal .today{background:var(--accent);color:var(--accent-ink);border-radius:6px;font-weight:700}
+.calh{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.calh h3{flex:1;margin:0}
 </style>
 </head>
 <body>
@@ -157,16 +169,14 @@ function drawLauncher() {
   const raw = $('#q').value.trim(), q = raw.toLowerCase();
   $('.lcols').classList.toggle('searching', !!q);
   const apps = ST.apps;
-  const present = new Set(apps.flatMap(a => a.cats));
-  $('#cats').replaceChildren(...CATS.filter(([id]) => id === 'all' || present.has(id)).map(([id, name]) =>
-    h('button', { class: 'lcat', 'aria-pressed': String(id === cat), onclick: () => { cat = id; drawLauncher(); } }, name)));
+  if (!q) drawCats(apps);
   const pins = new Set(G.S.pinned);
   const acts = q ? actionRows(raw) : [];
   const list = /^[>?]/.test(raw) ? [] : apps.filter(a => q ? (a.name.toLowerCase().includes(q) || a.kw.includes(q)) : (cat === 'all' || a.cats.includes(cat)));
   if (q) list.sort((a, b) => a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q) || a.name.localeCompare(b.name));
   if (q && !acts.length && !list.length) acts.push({ ic: 'globe', label: 'Search the web: ' + raw, sub: 'DuckDuckGo', fn: () => G.call('web.search', { q: raw }) });
   const actEls = acts.map((r, i) => h('div', { class: 'lapp' + (i === 0 ? ' first' : '') },
-    h('button', { onclick: () => { r.fn(); hide(); }, title: r.label }, icon(r.ic, 'ai'), h('span', null, r.label, r.sub ? h('small', { class: 'lsub', text: r.sub }) : null))));
+    h('button', { onclick: () => { r.fn(); hide(); }, title: r.label.length > 48 ? r.label : null }, icon(r.ic, 'ai'), h('span', null, r.label, r.sub ? h('small', { class: 'lsub', text: r.sub }) : null))));
   const byKey = Object.fromEntries(apps.map(a => [a.key, a]));
   const fr = !q && cat === 'all' ? freq.map(k => byKey[k]).filter(Boolean) : [];
   const frEl = fr.length >= 2 ? [h('div', { class: 'lhead', text: 'Frequent' }), h('div', { class: 'freq' }, fr.map(a =>
@@ -178,7 +188,7 @@ function drawLauncher() {
     const tileFor = a => {
       const k = a.key + (pins.has(a.key) ? '|p' : '');
       if (!tiles.has(k)) tiles.set(k, h('div', { class: 'gapp' },
-        h('button', { onclick: () => launch(a.key), title: a.name }, appImg(a), h('span', { text: a.name })), pinBtn(a)));
+        h('button', { onclick: () => launch(a.key), title: a.name.length > 24 ? a.name : null, 'aria-label': a.name }, appImg(a), h('span', { text: a.name })), pinBtn(a)));
       return tiles.get(k);
     };
     $('#apps').replaceChildren(...frEl, h('div', { class: 'agrid' }, list.map(tileFor)));
@@ -188,7 +198,7 @@ function drawLauncher() {
   const appEls = list.map((a, i) => {
     const pinned = pins.has(a.key);
     return h('div', { class: 'lapp' },
-      h('button', { onclick: () => launch(a.key), title: a.name }, appImg(a), h('span', { text: a.name })),
+      h('button', { onclick: () => launch(a.key), title: a.name.length > 48 ? a.name : null }, appImg(a), h('span', { text: a.name })),
       h('button', { class: 'ibtn pinb', 'aria-pressed': String(pinned), 'aria-label': (pinned ? 'Unpin ' : 'Pin ') + a.name + (pinned ? ' from' : ' to') + ' the dock',
         title: pinned ? 'Unpin from dock' : 'Pin to dock', onclick: () => G.call('pin', { key: a.key, on: !pinned }) }, icon('pin')));
   });
@@ -196,6 +206,27 @@ function drawLauncher() {
     ...(appEls.length ? [h('div', { class: 'lhead', text: 'Apps' }), ...appEls] : []));
   rows = [...actEls, ...appEls]; rows.forEach((r, i) => r.addEventListener('mousemove', () => select(i)));
   select(0);
+}
+/* Categories are drawn once per app list. Choosing one slides the highlight over and lets the grid settle in. */
+let catKey = '';
+function drawCats(apps) {
+  const present = new Set(apps.flatMap(a => a.cats));
+  const list = CATS.filter(([id]) => id === 'all' || present.has(id));
+  if (!list.some(c => c[0] === cat)) cat = 'all';
+  const key = list.map(c => c[0]).join();
+  if (key !== catKey) {
+    catKey = key;
+    $('#cats').replaceChildren(h('i', { class: 'ind', 'aria-hidden': 'true' }), ...list.map(([id, name]) =>
+      h('button', { class: 'lcat', 'data-id': id, onclick: () => pickCat(id) }, name)));
+  }
+  let on = null;
+  $('#cats').querySelectorAll('.lcat').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.id === cat)); if (b.dataset.id === cat) on = b; });
+  const ind = $('#cats .ind');
+  if (on) { ind.style.transform = 'translateY(' + on.offsetTop + 'px)'; ind.style.height = on.offsetHeight + 'px'; }
+}
+function pickCat(id) {
+  if (id === cat) return;
+  cat = id; drawLauncher(); $('#apps').scrollTop = 0; replay($('#apps'), 'swap');
 }
 /* Command palette (ported from shadcn's Command / cmdk): one highlighted row, moved with the arrow keys while typing */
 let rows = [], sel = 0;
@@ -372,7 +403,8 @@ G.on('geom', g => { const r = document.documentElement.style;
 function show(name) {
   $('#launcher').hidden = name !== 'launcher'; $('#dash').hidden = name !== 'dash';  /* the window itself grows in (picom) */
   if (name === 'launcher') {
-    $('#q').value = ''; cat = 'all'; drawLauncher(); $('#apps').scrollTop = 0; $('#q').focus();
+    $('#q').value = ''; cat = 'all'; $('#cats').classList.add('instant');  /* opening: the highlight starts at All Apps, no slide */
+    drawLauncher(); $('#apps').scrollTop = 0; $('#q').focus(); setTimeout(() => $('#cats').classList.remove('instant'), 80);
     G.call('apps.frequent').then(f => { if (String(f) === String(freq)) return; freq = f; if (!$('#q').value) drawLauncher(); }).catch(() => {});
   }
   if (name === 'dash') {
@@ -385,6 +417,11 @@ function show(name) {
   }
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+/* type anywhere in the launcher: the letters go to the search box */
+document.addEventListener('keydown', e => {
+  if ($('#launcher').hidden || e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1 || document.activeElement === $('#q')) return;
+  $('#q').focus();
+});
 /* the page is built before the window maps, so the search box gets its focus when the window does */
 addEventListener('focus', () => { if (!$('#launcher').hidden && !$('#apps').contains(document.activeElement)) $('#q').focus(); });
 G.on('panel', show);
