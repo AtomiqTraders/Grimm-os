@@ -52,7 +52,9 @@ Product principles (Claude directs this project; Sanskar handed it over in 0.3):
 
 ## Rules
 - No always-running animation loops and no CSS backdrop-filter in WebKit (CPU-rendered). One-shot motion (opening, hovering, switching) is welcome. Keep idle polling minimal and event driven.
-- Performance Mode (`perfNow`) is opt-in, never automatic on the reference machine (only below ~2.5 GB RAM or 2 threads). It drops transitions and animations and polls stats every 15 s.
+- Performance Mode (`perfNow`) must keep working: no transitions or animations, a JPEG instead of the SVG art, and 15 s stat polling. Static shadows and glows stay on (no measured idle cost). It turns itself on only at <= 2.5 GB RAM or <= 2 threads: on the 4 GB Inspiron it made the UI feel static and "basic", so it is off there.
+- Motion: one-shot only (`.g-in`, `.g-up`, hover transitions, ring sweeps); never loops. Measured idle with motion on: 0.80% desktop only.
+- Window effects: picom (`usr/share/grimm/picom.conf`) is started/stopped by the shell (`effects` setting, default on), glx first and xrender if glx exits within 5 s. Rounded corners, shadows and fades for all windows; the desktop window is excluded. Untested on hardware: if it flickers, the Settings switch turns it off.
 - Visual language: floating islands with frosted glass (a pre-blurred copy of the wallpaper, so it costs nothing at runtime), accent gradient (`--grad`), corona glow (`--glow`) on active things, layered panels (`--hi`, `--lift`), ring gauges, short motion. Window effects (rounded corners, shadows, fades) come from the picom compositor, on by default with a switch in Settings.
 - Every new setting goes through `SETTING_KEYS` in grimm-shell.py and is broadcast as the `settings` event.
 - The WebKit renderer is CPU-only by default (`GRIMM_GPU=1` opts in to GPU). Measured shell memory was about 230 MB PSS. Re-measure after big changes.
