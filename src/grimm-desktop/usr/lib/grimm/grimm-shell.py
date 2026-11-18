@@ -49,6 +49,7 @@ RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
 SOCK = os.path.join(RUNTIME, 'grimm-shell.sock')
 LIVE = os.path.isdir('/run/live/medium')
 DEBUG = bool(os.environ.get('GRIMM_DEBUG'))
+SHELL_PAGES = ('desktop.html', 'overlay.html', 'app.html')  # the only pages the views may show (on_policy)
 EXIT_RELOAD = 75
 BAR_H, DOCK_W, GAP = 54, 0, 8  # floating islands: 8 + 38 + 8 px at the top, no side dock (matches rc.xml <margins>)
 
@@ -907,16 +908,26 @@ class Shell:
         view.connect('load-changed', lambda v, ev: ev == WebKit2.LoadEvent.STARTED and self.ready.discard(win_id))
 
     def on_policy(self, view, decision, kind):
-        if kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
-            uri = decision.get_navigation_action().get_request().get_uri()
-            if not uri.startswith('file://'):
-                decision.ignore()
-                Gio.AppInfo.launch_default_for_uri(uri, None)
-                return True
-        elif kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
-            decision.ignore()
-            return True
-        return False
+        """The views may only ever show Grimm's own pages: every page in them can talk to the shell, and the shell
+        can run programs. Web and mail links open in the browser; anything else (other local files, other schemes,
+        new windows) is refused."""
+        if kind not in (WebKit2.PolicyDecisionType.NAVIGATION_ACTION, WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION):
+            return False
+        uri = decision.get_navigation_action().get_request().get_uri() or ''
+        if kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION and uri.startswith('file://'):
+            try:
+                path = GLib.filename_from_uri(uri.split('#', 1)[0].split('?', 1)[0])[0]
+            except GLib.Error:
+                path = ''
+            if path and os.path.basename(path) in SHELL_PAGES and \
+                    os.path.dirname(os.path.realpath(path)) == os.path.realpath(SHELL_DIR):
+                return False  # one of ours: load it
+        decision.ignore()
+        if uri.split(':', 1)[0].lower() in ('http', 'https', 'mailto'):
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+        else:
+            log('refused to open', uri[:120])
+        return True
 
     def build_desktop(self):
         ucm = WebKit2.UserContentManager()
@@ -1101,7 +1112,12 @@ class Shell:
         except Exception as e:
             log('bad message:', e)
             return
+        if not isinstance(msg, dict):
+            return
         win_id, mid, cmd, args = msg.get('win'), msg.get('id'), msg.get('cmd', ''), msg.get('args') or {}
+        if not isinstance(cmd, str) or not isinstance(args, dict):
+            log('bad message from', win_id)
+            return
         fn = getattr(self, 'cmd_' + cmd.replace('.', '_'), None)
 
         def done(ok, data=None):
