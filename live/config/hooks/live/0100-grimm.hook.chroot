@@ -39,6 +39,11 @@ fi
 # The strength check needs the cracklib dictionary ("error loading dictionary" without it)
 [ -e /var/cache/cracklib/cracklib_dict.pwd ] || update-cracklib
 
+# Terminal: Grimm's prompt, history and completion for every new user (the file says how to turn it off)
+if [ -f /etc/skel/.bashrc ] && ! grep -q 'grimm/bash/grimm.bash' /etc/skel/.bashrc; then
+  printf '\n# Grimm OS terminal: prompt, history, Ctrl+R search (remove these lines to go back to plain bash)\n[ -f /usr/share/grimm/bash/grimm.bash ] && . /usr/share/grimm/bash/grimm.bash\n' >> /etc/skel/.bashrc
+fi
+
 # Compressed swap in RAM: half of memory, zstd
 if [ -f /etc/default/zramswap ]; then
   sed -i 's/^#\?ALGO=.*/ALGO=zstd/; s/^#\?PERCENT=.*/PERCENT=50/' /etc/default/zramswap

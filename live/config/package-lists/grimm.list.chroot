@@ -126,6 +126,9 @@ udisks2
 exfatprogs
 ntfs-3g
 xfce4-terminal
+# the terminal: its font, and Ctrl+R history search
+fonts-jetbrains-mono
+fzf
 firefox-esr
 webext-ublock-origin-firefox
 mousepad

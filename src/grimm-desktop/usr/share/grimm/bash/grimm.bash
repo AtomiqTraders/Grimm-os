@@ -1,0 +1,127 @@
+# Grimm OS: the terminal's prompt, history and completion. Sourced at the end of ~/.bashrc
+# (new users get the line from /etc/skel/.bashrc). To turn it off, remove that line or set GRIMM_PROMPT=0 above it.
+#
+#   ~/projects/grimm-os  main ●  12s
+#   ❯                                  red when the last command failed
+#
+# Pure bash: one `git diff` per prompt inside a git folder, nothing outside one.
+
+case $- in *i*) ;; *) return ;; esac
+[ "${GRIMM_PROMPT:-1}" = 0 ] && return
+
+# ---------- history: long, shared between tabs, no duplicates
+HISTSIZE=50000
+HISTFILESIZE=100000
+HISTCONTROL=ignoreboth:erasedups
+HISTTIMEFORMAT='%F %T  '
+shopt -s histappend cmdhist
+
+# ---------- completion: ignore case, list choices on the first Tab, colour by file type
+bind 'set completion-ignore-case on' 2>/dev/null
+bind 'set completion-map-case on' 2>/dev/null
+bind 'set show-all-if-ambiguous on' 2>/dev/null
+bind 'set colored-stats on' 2>/dev/null
+bind 'set mark-symlinked-directories on' 2>/dev/null
+bind 'set colored-completion-prefix on' 2>/dev/null
+shopt -s autocd cdspell dirspell globstar checkwinsize 2>/dev/null
+
+# ---------- Ctrl+R: search past commands with fzf (Ctrl+T picks a file, Alt+C jumps to a folder)
+if command -v fzf >/dev/null; then
+  export FZF_DEFAULT_OPTS="--height=45% --layout=reverse --border=rounded --info=inline-right --prompt='❯ ' --pointer='▌' \
+--color=16,fg+:-1,bg+:-1,hl:5,hl+:5,prompt:5,pointer:5,marker:5,info:8,border:8,spinner:5"
+  export FZF_CTRL_R_OPTS="--no-sort --exact"
+  eval "$(fzf --bash 2>/dev/null)"
+fi
+
+# ---------- the prompt
+_grimm_git_dir() {  # finds .git without starting a program
+  local d=$PWD
+  while :; do
+    [ -e "$d/.git" ] && { _grimm_git="$d/.git"; return 0; }
+    [ -z "$d" ] && return 1
+    d=${d%/*}
+  done
+}
+
+_grimm_took() {  # 75 -> "1m 15s"
+  local s=$1
+  if [ "$s" -ge 3600 ]; then printf '%dh %dm' $((s / 3600)) $((s % 3600 / 60))
+  elif [ "$s" -ge 60 ]; then printf '%dm %ds' $((s / 60)) $((s % 60))
+  else printf '%ds' "$s"; fi
+}
+
+# a long command finished while you were in another window: say so
+_grimm_notify() {
+  local status=$1 took=$2 cmd
+  cmd=$(HISTTIMEFORMAT='' history 1)
+  cmd=${cmd#*[0-9]  }
+  case ${cmd%% *} in vi|vim|nvim|nano|less|more|man|ssh|top|htop|btop|watch|tail|mpv|python|python3|node|bash|sh|su|sudoedit|mousepad|fzf) return ;; esac
+  command -v notify-send >/dev/null || return
+  if [ -n "$WINDOWID" ] && command -v xprop >/dev/null; then
+    local active
+    active=$(xprop -root _NET_ACTIVE_WINDOW 2>/dev/null)
+    active=${active##* }
+    [[ $active =~ ^0x[0-9a-fA-F]+$ && $WINDOWID =~ ^[0-9]+$ ]] && [ $((active)) -eq "$WINDOWID" ] && return
+  fi
+  [ ${#cmd} -gt 60 ] && cmd="${cmd:0:57}…"
+  cmd=${cmd//&/"&amp;"}; cmd=${cmd//</"&lt;"}; cmd=${cmd//>/"&gt;"}  # notifications use markup
+  if [ "$status" = 0 ]; then
+    (notify-send -a Terminal -i utilities-terminal "Finished: $cmd" "Took $took" >/dev/null 2>&1 &)
+  else
+    (notify-send -a Terminal -i utilities-terminal "Failed: $cmd" "Exit code $status after $took" >/dev/null 2>&1 &)
+  fi
+}
+
+# Colours are wrapped in \001..\002 so readline knows they take no space. Folder and branch names only ever
+# reach PS1 as the value of a variable: bash does not expand a value again, so a name like $(...) stays text.
+_grimm_c() { printf '\001\e[%sm\002' "$1"; }
+_grimm_r=$(_grimm_c 0) _grimm_dirc=$(_grimm_c '1;34') _grimm_brc=$(_grimm_c 35) _grimm_dotc=$(_grimm_c 33) _grimm_dimc=$(_grimm_c 90)
+_grimm_ok=$(_grimm_c 35) _grimm_bad=$(_grimm_c 31)
+
+_grimm_prompt() {
+  local status=$? took='' dir=$PWD line
+  history -a; history -n
+  if [ -n "$_grimm_t0" ]; then
+    local secs=$((EPOCHSECONDS - _grimm_t0))
+    if [ "$secs" -ge 5 ]; then
+      took=$(_grimm_took "$secs")
+      [ "$secs" -ge 10 ] && _grimm_notify "$status" "$took"
+    fi
+    unset _grimm_t0
+  fi
+  line=''
+  [ -n "$VIRTUAL_ENV" ] && line+="$_grimm_dimc(${VIRTUAL_ENV##*/})$_grimm_r "
+  case $dir in "$HOME") dir='~' ;; "$HOME"/*) dir="~${dir#"$HOME"}" ;; esac
+  _grimm_title=${dir##*/}; _grimm_title=${_grimm_title:-/}
+  if [ ${#dir} -gt 48 ]; then  # long paths: the last two folders
+    local tail2=${dir%/*}; tail2="${tail2##*/}/${dir##*/}"
+    dir="…/$tail2"
+  fi
+  line+="$_grimm_dirc$dir$_grimm_r"
+  if _grimm_git_dir; then
+    local head='' branch=''
+    if [ -f "$_grimm_git" ]; then  # a worktree or submodule: .git is a file
+      branch=$(git branch --show-current 2>/dev/null)
+    else
+      read -r head < "$_grimm_git/HEAD" 2>/dev/null
+      case $head in
+        'ref: refs/heads/'*) branch=${head#ref: refs/heads/} ;;
+        ?*) branch=${head:0:7} ;;
+      esac
+    fi
+    if [ -n "$branch" ]; then
+      line+="  $_grimm_brc$branch$_grimm_r"
+      git --no-optional-locks diff --no-ext-diff --quiet HEAD -- 2>/dev/null || [ $? = 128 ] || line+=" $_grimm_dotc●$_grimm_r"
+    fi
+  fi
+  [ -n "$took" ] && line+="  $_grimm_dimc$took$_grimm_r"
+  _grimm_line=$line
+  _grimm_mark=$_grimm_ok; [ "$status" != 0 ] && _grimm_mark=$_grimm_bad
+}
+
+# PS0 is shown just before a command runs: it starts the timer (the array is never set, so it prints nothing)
+PS0='${_grimm_noop[_grimm_t0=EPOCHSECONDS]}'
+VIRTUAL_ENV_DISABLE_PROMPT=1
+PROMPT_COMMAND="_grimm_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+# the window title, an empty line, the info line, then the ❯ line
+PS1='\[\e]0;${_grimm_title}\a\]\n${_grimm_line}\n${_grimm_mark}❯\[\e[0m\] '

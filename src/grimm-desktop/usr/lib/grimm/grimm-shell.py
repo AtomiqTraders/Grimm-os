@@ -43,7 +43,8 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.7.1'
+VERSION = '0.7.2'
+TERMINAL_DEFAULTS = '2'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
 RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
@@ -612,16 +613,53 @@ class Shell:
                         old = f.read()
                 except OSError:
                     pass
+                if old is not None and old != content and not old.lstrip('/*# ').startswith('Grimm OS:'):
+                    continue  # the user's own file
+                if name == 'terminalrc':
+                    self.apply_terminal(content, old != content)
                 if old == content:
                     continue
-                if old is not None and not old.lstrip('/*# ').startswith('Grimm OS:'):
-                    continue  # the user's own file
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 with open(dst + '.tmp', 'w', encoding='utf-8') as f:
                     f.write(content)
                 os.replace(dst + '.tmp', dst)
             except OSError as e:
                 log('app theme', dst, e)
+
+    def apply_terminal(self, rc, changed):
+        """xfce4-terminal 1.1 reads terminalrc only on its first start, then keeps its settings in xfconf; setting
+        them there updates the open terminals too. Colours follow every theme change; the other keys (font,
+        tabs, drop-down) are set once per TERMINAL_DEFAULTS, so changes made in the terminal's Preferences stay."""
+        if not have('xfconf-query'):
+            return
+        stamp = os.path.join(CONF_DIR, 'terminal-defaults')
+        try:
+            with open(stamp, encoding='utf-8') as f:
+                everything = f.read().strip() != TERMINAL_DEFAULTS
+        except OSError:
+            everything = True
+        if not (changed or everything):
+            return
+        for line in rc.splitlines():
+            key, sep, value = line.partition('=')
+            if not sep or line.startswith(('#', '[')) or not (everything or key.startswith(('Color', 'TabActivityColor'))):
+                continue
+            prop = '/' + re.sub(r'(?<!^)(?=[A-Z])', '-', key).lower()  # ColorForeground -> /color-foreground
+            if value in ('TRUE', 'FALSE'):
+                kind, value = 'bool', value.lower()
+            elif re.fullmatch(r'\d+', value):
+                kind = 'uint'
+            elif re.fullmatch(r'\d+\.\d+', value):
+                kind = 'double'
+            else:
+                kind = 'string'
+            self.spawn(['xfconf-query', '-c', 'xfce4-terminal', '-p', prop, '-n', '-t', kind, '-s', value])
+        if everything:
+            try:
+                with open(stamp, 'w', encoding='utf-8') as f:
+                    f.write(TERMINAL_DEFAULTS + '\n')
+            except OSError as e:
+                log('terminal defaults', e)
 
     # ---------- small helpers
     def spawn(self, argv):

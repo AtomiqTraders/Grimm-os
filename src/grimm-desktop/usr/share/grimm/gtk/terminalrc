@@ -1,5 +1,7 @@
 # Grimm OS: written by the Grimm shell to match your theme (@@look@@). It is replaced when you change the theme.
 # To keep your own settings instead, delete this first line.
+# xfce4-terminal 1.1 keeps its settings in xfconf: the shell copies these keys there (colours on every theme
+# change, the rest once per Grimm defaults version), so the open terminals update at once.
 [Configuration]
 ColorForeground=@@text@@
 ColorBackground=@@bg@@
@@ -8,13 +10,36 @@ ColorCursorUseDefault=FALSE
 ColorSelection=@@accent@@
 ColorSelectionUseDefault=FALSE
 ColorBoldUseDefault=TRUE
+ColorBoldIsBright=FALSE
 ColorPalette=@@palette@@
-FontName=DejaVu Sans Mono 11
+TabActivityColor=@@accent@@
+FontName=JetBrains Mono 11
+CellHeightScale=1.1
 MiscMenubarDefault=FALSE
 MiscToolbarDefault=FALSE
 MiscBordersDefault=TRUE
 MiscCursorShape=TERMINAL_CURSOR_SHAPE_IBEAM
 MiscCursorBlinks=FALSE
+MiscDefaultGeometry=100x30
+MiscAlwaysShowTabs=FALSE
+MiscSlimTabs=TRUE
+MiscNewTabAdjacent=TRUE
+MiscHyperlinksEnabled=TRUE
+MiscHighlightUrls=TRUE
+MiscMouseAutohide=TRUE
+MiscShowUnsafePasteDialog=TRUE
 ScrollingBar=TERMINAL_SCROLLBAR_NONE
-ScrollingLines=5000
-MiscDefaultGeometry=96x28
+ScrollingLines=10000
+DropdownWidth=72
+DropdownHeight=46
+DropdownPosition=50
+DropdownPositionVertical=0
+DropdownAnimationTime=120
+DropdownKeepOpenDefault=FALSE
+DropdownKeepAbove=TRUE
+DropdownToggleFocus=TRUE
+DropdownStatusIcon=FALSE
+DropdownShowBorders=FALSE
+DropdownAlwaysShowTabs=FALSE
+DropdownMoveToActive=TRUE
+DropdownOpacity=100
