@@ -6,4 +6,5 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
     dpkg-divert --package grimm-desktop --remove --rename --divert "$target.debian" "$target" >/dev/null || true
   done
 fi
+if [ "$1" = purge ]; then rm -rf /var/lib/grimm; fi
 exit 0

@@ -43,8 +43,8 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.7.3'
-TERMINAL_DEFAULTS = '2'  # bump when terminalrc's non-colour defaults change, so existing users get them once
+VERSION = '0.7.4'
+TERMINAL_DEFAULTS = '3'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
 RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
@@ -638,11 +638,24 @@ class Shell:
                 everything = f.read().strip() != TERMINAL_DEFAULTS
         except OSError:
             everything = True
-        if not (changed or everything):
+        # The drop-down can only be placed by percent: (screen height - its height) * percent from the top.
+        # Pick the percent that puts it just under the top islands (BAR_H) on this screen.
+        m = re.search(r'^DropdownHeight=(\d+)$', rc, re.M)
+        if m:
+            sh = self.monitor_rect().height
+            free = sh - sh * int(m.group(1)) // 100
+            vert = min(100, -(-BAR_H * 100 // free)) if free > 0 else 0
+            rc = re.sub(r'^DropdownPositionVertical=\d+$', 'DropdownPositionVertical=%d' % vert, rc, flags=re.M)
+        try:
+            with open(os.path.join(CONF_DIR, 'terminal-dropdown'), encoding='utf-8') as f:
+                placed = f.read() == rc
+        except OSError:
+            placed = False
+        if not (changed or everything or not placed):
             return
         for line in rc.splitlines():
             key, sep, value = line.partition('=')
-            if not sep or line.startswith(('#', '[')) or not (everything or key.startswith(('Color', 'TabActivityColor'))):
+            if not sep or line.startswith(('#', '[')) or not (everything or key.startswith(('Color', 'TabActivityColor', 'DropdownPositionVertical'))):
                 continue
             prop = '/' + re.sub(r'(?<!^)(?=[A-Z])', '-', key).lower()  # ColorForeground -> /color-foreground
             if value in ('TRUE', 'FALSE'):
@@ -654,12 +667,14 @@ class Shell:
             else:
                 kind = 'string'
             self.spawn(['xfconf-query', '-c', 'xfce4-terminal', '-p', prop, '-n', '-t', kind, '-s', value])
-        if everything:
-            try:
+        try:
+            with open(os.path.join(CONF_DIR, 'terminal-dropdown'), 'w', encoding='utf-8') as f:
+                f.write(rc)
+            if everything:
                 with open(stamp, 'w', encoding='utf-8') as f:
                     f.write(TERMINAL_DEFAULTS + '\n')
-            except OSError as e:
-                log('terminal defaults', e)
+        except OSError as e:
+            log('terminal defaults', e)
 
     # ---------- small helpers
     def spawn(self, argv):

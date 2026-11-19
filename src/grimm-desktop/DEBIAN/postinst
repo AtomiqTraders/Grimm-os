@@ -11,7 +11,14 @@ if [ "$1" = configure ]; then
   if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     plymouth-set-default-theme grimm || true
   fi
-  if [ -x /usr/sbin/update-grub ] && [ -d /boot/grub ]; then update-grub || true; fi
+  # Rebuild the boot menu only when Grimm's own GRUB settings changed: update-grub runs os-prober, which
+  # mounts every disk it finds (a failing one can hang it for many minutes)
+  if [ -x /usr/sbin/update-grub ] && [ -d /boot/grub ]; then
+    sum=$(cat /etc/default/grub.d/grimm.cfg 2>/dev/null | sha256sum)
+    if [ "$sum" != "$(cat /var/lib/grimm/grub-cfg.sum 2>/dev/null)" ]; then
+      if update-grub; then mkdir -p /var/lib/grimm && echo "$sum" > /var/lib/grimm/grub-cfg.sum; fi
+    fi
+  fi
   if command -v gtk-update-icon-cache >/dev/null 2>&1; then gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true; fi
   # Disk scheduler, memory tuning and the live-session apt guard take effect now on a running system
   if [ -d /run/systemd/system ]; then
