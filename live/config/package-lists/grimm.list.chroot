@@ -126,3 +126,19 @@ firefox-esr
 webext-ublock-origin-firefox
 mousepad
 mpv
+
+# The Claude desktop app (installed from Anthropic's repository by tools/move-day/restore-home.sh) and Cowork:
+# its dependencies and the parts Cowork runs tasks in, so only the app itself downloads on install day
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+gnome-keyring
+libayatana-appindicator3-1
+socat
+openssh-client
+qemu-system-x86
+ovmf
+virtiofsd
+# moving in: git, the GitHub CLI and a fast gzip for the backup
+git
+gh
+pigz
