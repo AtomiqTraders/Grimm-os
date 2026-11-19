@@ -75,7 +75,7 @@ _grimm_notify() {
 # Colours are wrapped in \001..\002 so readline knows they take no space. Folder and branch names only ever
 # reach PS1 as the value of a variable: bash does not expand a value again, so a name like $(...) stays text.
 _grimm_c() { printf '\001\e[%sm\002' "$1"; }
-_grimm_r=$(_grimm_c 0) _grimm_dirc=$(_grimm_c '1;34') _grimm_brc=$(_grimm_c 35) _grimm_dotc=$(_grimm_c 33) _grimm_dimc=$(_grimm_c 90)
+_grimm_r=$(_grimm_c 0) _grimm_dirc=$(_grimm_c 1) _grimm_brc=$(_grimm_c 35) _grimm_dotc=$(_grimm_c 33) _grimm_dimc=$(_grimm_c 90)
 _grimm_ok=$(_grimm_c 35) _grimm_bad=$(_grimm_c 31)
 
 _grimm_prompt() {

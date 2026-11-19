@@ -43,7 +43,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.7.2'
+VERSION = '0.7.3'
 TERMINAL_DEFAULTS = '2'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -1130,6 +1130,8 @@ class Shell:
         win.show_all()
 
     def _builtin_closed(self, name):
+        if name == 'welcome' and not os.path.exists(os.path.join(CONF_DIR, 'welcome-done')):
+            self.cmd_welcome_done(None, None, None)  # closing it counts as "not now": it stays in the launcher
         self.bwins.pop(name, None)
         self.views.pop(name, None)
         self.ready.discard(name)
