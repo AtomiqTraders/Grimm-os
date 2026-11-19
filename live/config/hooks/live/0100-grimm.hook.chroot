@@ -19,6 +19,11 @@ for f in /usr/share/applications/install-debian.desktop /usr/share/applications/
   if [ -f "$f" ] && ! grep -q '^NoDisplay=true' "$f"; then sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$f"; fi
 done
 
+# Installer welcome page: no disk-space check. It probes every disk, and a failing one makes it sit on
+# "Waiting for 1 module..." for minutes; the partition page checks the space anyway.
+wc=/etc/calamares/modules/welcome.conf
+if [ -f "$wc" ]; then sed -i '/^[[:space:]]*-[[:space:]]*storage[[:space:]]*$/d' "$wc"; fi
+
 # Compressed swap in RAM: half of memory, zstd
 if [ -f /etc/default/zramswap ]; then
   sed -i 's/^#\?ALGO=.*/ALGO=zstd/; s/^#\?PERCENT=.*/PERCENT=50/' /etc/default/zramswap

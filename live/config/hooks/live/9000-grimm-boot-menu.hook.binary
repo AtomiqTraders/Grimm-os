@@ -9,3 +9,31 @@ for f in boot/grub/grub.cfg isolinux/*.cfg; do
          -e 's/\(Live system\|Grimm OS\) (amd64)/Try Grimm OS/g' \
          -e 's/Live system/Grimm OS/g' "$f"
 done
+
+# A second "Try Grimm OS" entry that switches off SATA port 1, for a laptop whose first drive is failing: a dead
+# disk there stalls the controller at boot and the installer while it probes the disk. Booted this way the disk
+# is invisible (it cannot be picked for "Erase disk"), and an install keeps the option (grub.d/grimm.cfg).
+OFF="libata.force=1:disable"
+T="Try Grimm OS (ignore the disk on SATA port 1)"
+if [ -f boot/grub/grub.cfg ] && ! grep -q "$OFF" boot/grub/grub.cfg; then
+  awk -v off="$OFF" -v t="$T" '
+    { print }
+    /^menuentry "Try Grimm OS"/ { grab = 1; buf = "" }
+    grab { buf = buf $0 "\n" }
+    grab && /^}/ { grab = 0
+      sub(/"Try Grimm OS" --hotkey=l/, "\"" t "\"", buf)
+      sub(/\n\tinitrd/, " " off "\n\tinitrd", buf)
+      printf "%s", buf }' boot/grub/grub.cfg > boot/grub/grub.cfg.new && mv boot/grub/grub.cfg.new boot/grub/grub.cfg
+fi
+if [ -f isolinux/live.cfg ] && ! grep -q "$OFF" isolinux/live.cfg; then
+  awk -v off="$OFF" -v t="$T" '
+    { print }
+    /^label live-amd64$/ { grab = 1; buf = "" }
+    grab && /^$/ { grab = 0
+      sub(/label live-amd64\n/, "label live-amd64-skip-port1\n", buf)
+      sub(/menu label \^Try Grimm OS/, "menu label " t, buf)
+      sub(/\tmenu default\n/, "", buf)
+      sub(/(append [^\n]*)/, "& " off, buf)
+      printf "%s\n", buf }
+    grab { buf = buf $0 "\n" }' isolinux/live.cfg > isolinux/live.cfg.new && mv isolinux/live.cfg.new isolinux/live.cfg
+fi
