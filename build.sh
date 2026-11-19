@@ -15,7 +15,9 @@ cp "dist/grimm-desktop_${ver}_all.deb" live/config/packages.chroot/  # only this
 
 echo "Building the ISO. This takes 20-60 minutes."
 # The container hands the files back to you when it finishes, so there is no second password prompt to time out.
-sudo "$ENGINE" run --rm --privileged -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -v "$PWD/live":/live debian:trixie bash /live/container-build.sh
+# A normal open-file limit: Debian 13's Docker gives containers about a billion, and apt closes every possible
+# file handle before each helper it starts, so each apt step took 15 minutes.
+sudo "$ENGINE" run --rm --privileged --ulimit nofile=1024:524288 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -v "$PWD/live":/live debian:trixie bash /live/container-build.sh
 iso=$(ls live/*.iso 2>/dev/null | head -1 || true)
 if [ -z "$iso" ]; then echo "No ISO was produced. See live/build.log"; exit 1; fi
 mv "$iso" dist/
