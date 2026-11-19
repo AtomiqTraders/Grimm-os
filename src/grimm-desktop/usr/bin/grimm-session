@@ -1,8 +1,11 @@
 #!/bin/sh
 # Grimm OS session: Openbox manages windows, the Grimm shell draws the desktop.
-export XDG_CURRENT_DESKTOP=Grimm
+# ":GNOME" so Chromium and Electron apps (Claude, Brave) keep passwords in the login keyring, not in plain files
+export XDG_CURRENT_DESKTOP=Grimm:GNOME
 export XDG_SESSION_DESKTOP=grimm
 export DESKTOP_SESSION=grimm
 export GTK_OVERLAY_SCROLLING=0
+# the portal and keyring services start from systemd and D-Bus: give them the same name
+command -v dbus-update-activation-environment >/dev/null && dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP >/dev/null 2>&1
 mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/grimm"
 exec openbox --config-file /usr/share/grimm/openbox/rc.xml --startup /usr/lib/grimm/grimm-start

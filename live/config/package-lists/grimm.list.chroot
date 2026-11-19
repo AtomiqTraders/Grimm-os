@@ -28,6 +28,8 @@ amd64-microcode
 
 # base system
 sudo
+# the password-strength dictionary: without it the installer's password page says "error loading dictionary"
+cracklib-runtime
 locales
 console-setup
 keyboard-configuration
@@ -82,6 +84,8 @@ wireless-regdb
 
 # sound
 pipewire-audio
+# lets PipeWire run audio at realtime priority, so sound doesn't crackle when the CPU is busy
+rtkit
 alsa-utils
 
 # Bluetooth (+ Bluetooth headphones through PipeWire)
@@ -131,7 +135,10 @@ mpv
 # its dependencies and the parts Cowork runs tasks in, so only the app itself downloads on install day
 xdg-desktop-portal
 xdg-desktop-portal-gtk
+# the login keyring, unlocked by your password at login (LightDM's PAM file already asks for it)
 gnome-keyring
+libpam-gnome-keyring
+libsecret-1-0
 libayatana-appindicator3-1
 socat
 openssh-client

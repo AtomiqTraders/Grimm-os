@@ -4,4 +4,4 @@ Comment=The Grimm desktop
 Exec=/usr/bin/grimm-session
 TryExec=/usr/bin/grimm-session
 Type=Application
-DesktopNames=Grimm
+DesktopNames=Grimm;GNOME;

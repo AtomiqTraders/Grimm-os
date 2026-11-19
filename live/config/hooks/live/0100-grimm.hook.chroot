@@ -24,6 +24,21 @@ done
 wc=/etc/calamares/modules/welcome.conf
 if [ -f "$wc" ]; then sed -i '/^[[:space:]]*-[[:space:]]*storage[[:space:]]*$/d' "$wc"; fi
 
+# Installer: keep its log on the installed system (preservefiles.conf comes with grimm-desktop). It runs
+# before the target is unmounted, and also after a failed install (it is an "emergency" module).
+st=/etc/calamares/settings.conf
+if [ -f "$st" ] && ! grep -q '^[[:space:]]*-[[:space:]]*preservefiles' "$st"; then
+  sed -i 's/^\([[:space:]]*\)-[[:space:]]*umount[[:space:]]*$/\1- preservefiles\n&/' "$st"
+fi
+
+# Installer password page: a weak password gets a warning the person can tick past, instead of a hard stop.
+uc=/etc/calamares/modules/users.conf
+if [ -f "$uc" ] && ! grep -q '^allowWeakPasswords:' "$uc"; then
+  printf '\nallowWeakPasswords: true\nallowWeakPasswordsDefault: false\n' >> "$uc"
+fi
+# The strength check needs the cracklib dictionary ("error loading dictionary" without it)
+[ -e /var/cache/cracklib/cracklib_dict.pwd ] || update-cracklib
+
 # Compressed swap in RAM: half of memory, zstd
 if [ -f /etc/default/zramswap ]; then
   sed -i 's/^#\?ALGO=.*/ALGO=zstd/; s/^#\?PERCENT=.*/PERCENT=50/' /etc/default/zramswap
