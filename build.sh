@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 if command -v docker >/dev/null 2>&1; then ENGINE=docker
 elif command -v podman >/dev/null 2>&1; then ENGINE=podman
-else echo "Install Docker first:  sudo apt install docker.io"; exit 1; fi
+else echo "Install Docker first:  sudo apt install docker.io docker-cli"; exit 1; fi
 
 bash make-deb.sh
 rm -f live/config/packages.chroot/grimm-desktop_*.deb
