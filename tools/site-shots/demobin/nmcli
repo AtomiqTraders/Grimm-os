@@ -1,0 +1,8 @@
+#!/bin/sh
+case "$*" in
+  monitor) exec sleep infinity ;;
+  "-t -f TYPE,STATE,CONNECTION device") echo "wifi:connected:Home"; echo "loopback:connected (externally):lo" ;;
+  *"wifi list"*) echo "*:86"; echo " :54"; echo " :31" ;;
+  "radio wifi") echo enabled ;;
+  *) exit 0 ;;
+esac

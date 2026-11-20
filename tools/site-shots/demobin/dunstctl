@@ -1,0 +1,14 @@
+#!/bin/sh
+case "$1" in
+  history) python3 - <<'PY'
+import json, time
+now = time.clock_gettime(time.CLOCK_BOOTTIME) * 1e6
+def n(app, s, b, mins): return {k: {'data': v} for k, v in (('appname', app), ('summary', s), ('body', b), ('timestamp', int(now - mins * 60e6)))}
+print(json.dumps({'type': 'aa{sv}', 'data': [[n('Terminal', 'Finished: make video', 'Took 4m 12s', 2),
+  n('Updates', '3 updates ready', 'Open Settings → Updates to install them.', 25), n('Screenshot', 'Screenshot saved', 'Copied to the clipboard. In Pictures/Screenshots.', 48)]]}))
+PY
+  ;;
+  is-paused) echo false ;;
+  count) echo 0 ;;
+  *) exit 0 ;;
+esac

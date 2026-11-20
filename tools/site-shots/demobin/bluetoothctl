@@ -1,0 +1,2 @@
+#!/bin/sh
+case "$1" in show) printf "Controller 00:00:00:00:00:00 grimm\n\tPowered: yes\n";; *) exit 0;; esac

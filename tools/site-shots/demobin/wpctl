@@ -1,0 +1,3 @@
+#!/bin/sh
+# the shell reaches PipeWire through XDG_RUNTIME_DIR, which the capture replaces
+case "$1" in get-volume) echo "Volume: 0.64";; *) exit 0;; esac
