@@ -36,6 +36,11 @@ gi.require_version('Gdk', '3.0')
 gi.require_version('GdkX11', '3.0')
 gi.require_version('WebKit2', '4.1')
 from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk, WebKit2  # noqa: E402
+try:  # instant plug and unplug (the battery is otherwise read once a minute)
+    gi.require_version('GUdev', '1.0')
+    from gi.repository import GUdev  # noqa: E402
+except (ValueError, ImportError):
+    GUdev = None
 
 try:
     from Xlib import X, display as xdisplay
@@ -43,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.8.5'
+VERSION = '0.9.0'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -265,7 +270,8 @@ class Windows:
             big = self.a['_NET_WM_STATE_FULLSCREEN'] in state or (
                 self.a['_NET_WM_STATE_MAXIMIZED_VERT'] in state and self.a['_NET_WM_STATE_MAXIMIZED_HORZ'] in state)
             out.append({'xid': xid, 'title': str(title), 'inst': (cls[0] or '').lower(), 'cls': (cls[1] or '').lower(),
-                        'hidden': self.a['_NET_WM_STATE_HIDDEN'] in state, 'big': big})
+                        'hidden': self.a['_NET_WM_STATE_HIDDEN'] in state, 'big': big,
+                        'full': self.a['_NET_WM_STATE_FULLSCREEN'] in state})
             if self.xpid[xid]:
                 self.app_pids.add(self.xpid[xid])
         self.watched &= {int(i) for i in ids}
@@ -292,6 +298,133 @@ class Windows:
     def close(self, xid):
         self._send(xid, '_NET_CLOSE_WINDOW', [X.CurrentTime, 2])
 
+
+
+class Media:
+    """Music and video players through MPRIS, event driven: players appearing and leaving on the session bus, and
+    their PropertiesChanged signals. Nothing is polled. `current()` is the player to show: the one playing (the
+    most recent if several), else the last one paused in the past five minutes."""
+
+    PFX = 'org.mpris.MediaPlayer2.'
+    PATH = '/org/mpris/MediaPlayer2'
+
+    def __init__(self, on_change, icon_for):
+        self.on_change, self.icon_for = on_change, icon_for
+        self.players = {}  # well-known name -> state
+        self.owner = {}  # unique name (:1.42) -> well-known name
+        self.stale = 0
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.bus.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus', 'NameOwnerChanged', '/org/freedesktop/DBus',
+                                  'org.mpris.MediaPlayer2', Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE, self._owner_changed)
+        self.bus.signal_subscribe(None, 'org.freedesktop.DBus.Properties', 'PropertiesChanged', self.PATH, None,
+                                  Gio.DBusSignalFlags.NONE, self._props)
+        self.bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ListNames', None,
+                      GLib.VariantType('(as)'), Gio.DBusCallFlags.NONE, -1, None, self._listed)
+
+    def _listed(self, bus, res):
+        try:
+            names = bus.call_finish(res).unpack()[0]
+        except GLib.Error:
+            return
+        for n in names:
+            if n.startswith(self.PFX):
+                self._add(n)
+
+    def _owner_changed(self, bus, sender, path, iface, signal, params):
+        name, old, new = params.unpack()
+        if not name.startswith(self.PFX):
+            return
+        if old:
+            self.owner.pop(old, None)
+            if self.players.pop(name, None) is not None:
+                self._changed()
+        if new:
+            self._add(name)
+
+    def _add(self, name):
+        self.players[name] = {'name': name, 'status': 'Stopped', 'meta': {}, 'identity': '', 'entry': '', 'ts': 0,
+                              'next': False, 'prev': False}
+
+        def got_owner(bus, res):
+            try:
+                uniq = bus.call_finish(res).unpack()[0]
+            except GLib.Error:
+                return
+            self.owner[uniq] = name
+        self.bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'GetNameOwner',
+                      GLib.Variant('(s)', (name,)), GLib.VariantType('(s)'), Gio.DBusCallFlags.NONE, -1, None, got_owner)
+        for iface in ('org.mpris.MediaPlayer2', 'org.mpris.MediaPlayer2.Player'):
+            self.bus.call(name, self.PATH, 'org.freedesktop.DBus.Properties', 'GetAll', GLib.Variant('(s)', (iface,)),
+                          GLib.VariantType('(a{sv})'), Gio.DBusCallFlags.NONE, 2000, None,
+                          lambda bus, res, n=name: self._got_all(n, bus, res))
+
+    def _got_all(self, name, bus, res):
+        try:
+            props = bus.call_finish(res).unpack()[0]
+        except GLib.Error:
+            return
+        self._apply(name, props)
+
+    def _props(self, bus, sender, path, iface, signal, params):
+        name = self.owner.get(sender)
+        if name and name in self.players:
+            self._apply(name, params.unpack()[1])
+
+    def _apply(self, name, props):
+        p = self.players.get(name)
+        if p is None:
+            return
+        if 'PlaybackStatus' in props and props['PlaybackStatus'] != p['status']:
+            p['status'] = props['PlaybackStatus']
+            p['ts'] = time.monotonic()
+        if 'Metadata' in props:
+            p['meta'] = props['Metadata'] or {}
+        p['identity'] = props.get('Identity', p['identity'])
+        p['entry'] = props.get('DesktopEntry', p['entry'])
+        p['next'] = props.get('CanGoNext', p['next'])
+        p['prev'] = props.get('CanGoPrevious', p['prev'])
+        self._changed()
+
+    def _changed(self):
+        if self.stale:
+            GLib.source_remove(self.stale)
+            self.stale = 0
+        cur = self.current()
+        if cur and not cur['playing']:  # a paused player leaves the island after five minutes
+            self.stale = GLib.timeout_add_seconds(301, lambda: (setattr(self, 'stale', 0), self.on_change(self.current()))[1] and False)
+        self.on_change(cur)
+
+    def current(self):
+        live = [p for p in self.players.values() if p['status'] == 'Playing']
+        if not live:
+            live = [p for p in self.players.values() if p['status'] == 'Paused' and time.monotonic() - p['ts'] < 300]
+        if not live:
+            return None
+        p = max(live, key=lambda q: q['ts'])
+        m = p['meta']
+        title = str(m.get('xesam:title') or '').strip()
+        artist = m.get('xesam:artist') or []
+        artist = ', '.join(a for a in artist if a) if isinstance(artist, list) else str(artist)
+        art = ''
+        url = str(m.get('mpris:artUrl') or '')
+        if url.startswith('file://'):
+            path = GLib.filename_from_uri(url)[0]
+            try:
+                if os.path.getsize(path) < 600000:
+                    with open(path, 'rb') as f:
+                        data = f.read()
+                    kind = 'png' if data[:4] == b'\x89PNG' else 'jpeg'
+                    art = 'data:image/%s;base64,%s' % (kind, GLib.base64_encode(data))
+            except OSError:
+                pass
+        app = p['identity'] or p['name'][len(self.PFX):].split('.')[0].capitalize()
+        return {'id': p['name'], 'app': app, 'title': title or app, 'artist': artist, 'playing': p['status'] == 'Playing',
+                'next': bool(p['next']), 'prev': bool(p['prev']), 'art': art, 'icon': self.icon_for(p['entry'])}
+
+    def send(self, name, method):
+        if name in self.players:
+            self.bus.call(name, self.PATH, 'org.mpris.MediaPlayer2.Player', method, None, None,
+                          Gio.DBusCallFlags.NONE, 2000, None, None)
 
 
 # ---------------------------------------------------------------- the shell
@@ -329,6 +462,15 @@ class Shell:
                 self.wins = Windows(self.on_windows, self.on_app_gone)
             except Exception as e:
                 log('window tracking unavailable:', e)
+        self.media, self.media_now = None, None
+        try:
+            self.media = Media(self.on_media, self.media_icon)
+        except GLib.Error as e:
+            log('media players unavailable:', e.message)
+        self.udev = None
+        if GUdev is not None:  # the kernel says at once when the charger goes in or out
+            self.udev = GUdev.Client.new(['power_supply'])
+            self.udev.connect('uevent', lambda *a: GLib.idle_add(lambda: self.power_changed() and False))
         self.build_desktop()
         self.build_overlay()
         self.start_net_monitor()
@@ -506,11 +648,7 @@ class Shell:
             self._last_light = now
         if changed:
             self.broadcast('settings', self.settings_state())
-        bat = self.read_battery()
-        if bat != self.battery:
-            self.battery = bat
-            self.broadcast('battery', bat)
-        self.battery_alerts(bat)
+        self.power_changed()
         if self.mins % 360 == 5:  # 5 minutes after login, then every 6 hours
             self.check_updates()
         return True
@@ -759,9 +897,49 @@ class Shell:
         self.spawn(argv + [summary, body])
 
     def osd(self, title, pct, icon):
-        """Volume/brightness popup: one dunst bubble that replaces itself, kept out of the history."""
+        """Volume/brightness change. The clock island shows it; over a fullscreen app, which covers the island,
+        it is a dunst bubble that replaces itself and stays out of the history."""
+        full = any(w.get('full') and not w['hidden'] for w in self.win_list())
+        if not full and 'desktop' in self.ready:
+            self.broadcast('osd', {'kind': 'bright' if 'bright' in icon else 'vol', 'pct': pct, 'muted': title == 'Muted'})
+            return
         self.notify(title, '%d%%' % pct, 'low', icon, 'Grimm OSD',
                     ('string:x-dunst-stack-tag:grimm-osd', 'int:value:%d' % pct))
+
+    # ---------- the living island: power and media
+    def power_changed(self):
+        """Battery read now (a udev event or the minute timer); plugging in flashes the island."""
+        bat = self.read_battery()
+        if bat != self.battery:
+            was = bool(self.battery.get('charging')) if self.battery else False
+            self.battery = bat
+            self.broadcast('battery', bat)
+            if bat.get('charging') and not was and bat.get('level') is not None:
+                self.broadcast('osd', {'kind': 'charge', 'pct': bat['level']})
+        self.battery_alerts(bat)
+        return True
+
+    def media_icon(self, entry):
+        key = (entry or '') + '.desktop'
+        if key in self.apps:
+            return self.apps[key]['icon']
+        return self.icon_uri(name='audio-x-generic')
+
+    def on_media(self, state):
+        if state != self.media_now:
+            self.media_now = state
+            self.broadcast('media', state)
+
+    def cmd_media_control(self, a, done, win):
+        act = {'toggle': 'PlayPause', 'next': 'Next', 'prev': 'Previous'}.get(str(a.get('action', '')))
+        if not act or not self.media or not self.media_now:
+            raise ValueError('Nothing is playing')
+        self.media.send(self.media_now['id'], act)
+
+    def cmd_media_raise(self, a, done, win):
+        if self.media and self.media_now:
+            self.media.bus.call(self.media_now['id'], Media.PATH, 'org.mpris.MediaPlayer2', 'Raise', None, None,
+                                Gio.DBusCallFlags.NONE, 2000, None, None)
 
     def terminal(self, cmd):
         subprocess.Popen(['x-terminal-emulator', '-e', cmd], start_new_session=True)
@@ -1315,7 +1493,7 @@ class Shell:
         self.ready.add(win)
         return {'settings': self.settings_state(), 'apps': self.apps_public(), 'dock': self.dock_model(),
                 'title': self.active_title(), 'net': self.net, 'volume': self.volume, 'battery': self.battery,
-                'bright': self.bright, 'covered': self.covered, 'updates': self.updates,
+                'bright': self.bright, 'covered': self.covered, 'updates': self.updates, 'media': self.media_now,
                 'user': self.user_name(), 'version': VERSION}
 
     def cmd_settings_set(self, a, done, win):

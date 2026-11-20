@@ -88,6 +88,56 @@ function renderBat(bt) {
   el.title = 'Battery ' + bt.level + '%' + (bt.charging ? ', charging' : '');
 }
 
+/* ---------- the living island ---------- */
+/* Change what the island holds and spring its width from the old size to the new one. Nothing animates in
+   Performance Mode or with Reduce motion; the change just happens. */
+let morphAnim = null;
+function morph(change) {
+  const isl = $('#island'), before = isl.getBoundingClientRect().width;
+  if (morphAnim) morphAnim.cancel();
+  change();
+  const after = isl.getBoundingClientRect().width;
+  if (Math.abs(after - before) < 1 || document.body.classList.contains('perf') || document.body.classList.contains('calm')) return;
+  morphAnim = isl.animate([{ width: before + 'px' }, { width: after + 'px' }],
+    { duration: 520, easing: 'linear(0, 0.16 6%, 0.53 16%, 0.86 27%, 1.03 38%, 1.07 46%, 1.05 56%, 1.01 70%, 1)' });
+  morphAnim.onfinish = morphAnim.oncancel = () => { morphAnim = null; };
+}
+
+let media = null;
+function renderMedia(m) {
+  const changed = !!m !== !!media || (m && media && (m.title !== media.title || m.artist !== media.artist));
+  media = m;
+  const draw = () => {
+    $('#media').hidden = !m;
+    $('#island').classList.toggle('has-media', !!m);
+    $('#island').classList.toggle('playing', !!(m && m.playing));
+    if (!m) return;
+    const art = $('#mArt'); art.src = m.art || m.icon || ''; art.hidden = !art.src;
+    $('#mTitle').textContent = m.title; $('#mArtist').textContent = m.artist || m.app;
+    $('#mText').title = m.title + (m.artist ? ' · ' + m.artist : '') + ' (' + m.app + ')';
+    $('#mPlay').replaceChildren(icon(m.playing ? 'pause' : 'play'));
+    $('#mPlay').setAttribute('aria-label', m.playing ? 'Pause' : 'Play');
+    $('#mPrev').disabled = !m.prev; $('#mNext').disabled = !m.next;
+  };
+  if (changed && !$('#island').classList.contains('moment')) morph(draw); else draw();
+}
+
+/* a moment (volume, brightness, charging): replaces the island's content for a second and a half */
+let momentT = 0;
+function moment(o) {
+  const kinds = { vol: o.muted || o.pct === 0 ? 'mute' : o.pct < 50 ? 'volLow' : 'vol', bright: 'sun', charge: 'bolt' };
+  const draw = () => {
+    $('#island').classList.add('moment');
+    $('#osd').hidden = false; $('#osd').classList.toggle('charge', o.kind === 'charge');
+    $('#oIc').replaceChildren(icon(kinds[o.kind] || 'vol'));
+    $('#oBar i').style.width = (o.muted ? 0 : Math.max(0, Math.min(100, o.pct))) + '%';
+    $('#oPct').textContent = o.kind === 'charge' ? o.pct + '% · Charging' : o.muted ? 'Muted' : o.pct + '%';
+  };
+  if ($('#island').classList.contains('moment')) draw(); else morph(draw);
+  clearTimeout(momentT);
+  momentT = setTimeout(() => morph(() => { $('#island').classList.remove('moment'); $('#osd').hidden = true; }), o.kind === 'charge' ? 2600 : 1500);
+}
+
 function look(s) {
   applyLook(s); wallFor(s);
   $('#dndBtn').hidden = !s.dnd;
@@ -110,6 +160,10 @@ $('#netBtn').onclick = () => panel('dash');
 $('#volBtn').onclick = () => panel('dash');
 $('#powerBtn').onclick = () => panel('dash');
 $('#dndBtn').onclick = () => G.call('settings.set', { k: 'dnd', v: false });
+$('#mPlay').onclick = () => G.call('media.control', { action: 'toggle' }).catch(() => {});
+$('#mNext').onclick = () => G.call('media.control', { action: 'next' }).catch(() => {});
+$('#mPrev').onclick = () => G.call('media.control', { action: 'prev' }).catch(() => {});
+$('#mText').onclick = () => G.call('media.raise').catch(() => {});
 
 G.on('settings', look);
 G.on('dock', renderDock);
@@ -117,12 +171,14 @@ G.on('title', t => { $('#title').textContent = t || ''; });
 G.on('net', renderNet);
 G.on('volume', renderVol);
 G.on('battery', renderBat);
+G.on('media', renderMedia);
+G.on('osd', moment);
 G.on('covered', c => { covered = !!c; if (!covered) { swept = false; poll(); } else { clearTimeout(statT); statT = 0; } });
 
 G.call('hello').then(st => {
   document.body.classList.add('ready');  /* first, so the islands show even if something below fails; it all lands in the same frame */
   G.S = st.settings; userName = (st.user || '').split(' ')[0]; look(st.settings);
-  renderDock(st.dock); renderNet(st.net); renderVol(st.volume); renderBat(st.battery);
+  renderDock(st.dock); renderNet(st.net); renderVol(st.volume); renderBat(st.battery); renderMedia(st.media || null);
   $('#title').textContent = st.title || '';
   covered = !!st.covered;
   tick(); poll();

@@ -58,11 +58,46 @@ body.glass .isl,body.glass #side{background:linear-gradient(180deg,color-mix(in 
 .db.cur .dots i{width:14px;background:var(--grad);opacity:1}
 .db.cur .dots i+i{display:none}
 
-/* clock: centred between the other two */
-#clockBtn{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;padding:0 18px;gap:10px;font-variant-numeric:tabular-nums}
+/* the living island: centred between the other two. It holds the clock and, when there is something to show,
+   grows to fit it: what is playing, or a moment of volume, brightness or charging. Width changes are animated by
+   morph() in desktop.js (a spring from the old width to the new one); nothing moves while nothing changes. */
+#island{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;max-width:min(560px,calc(100% - 2 * 300px));padding:0 4px;overflow:hidden;gap:0}
+#clockBtn{display:flex;align-items:center;height:30px;padding:0 14px;gap:10px;border-radius:var(--r-pill);font-variant-numeric:tabular-nums;flex:none}
 #clockBtn:active{transform:scale(.97);transition-duration:var(--t-fast)}
 #clockT{font-weight:700;font-size:15px;letter-spacing:.01em}
 #clockD{color:var(--muted);font-size:13px}
+#island.has-media #clockD{display:none}
+#media{display:flex;align-items:center;gap:8px;min-width:0;padding-right:2px}
+#media[hidden],#osd[hidden]{display:none}
+#mArt{width:24px;height:24px;border-radius:7px;flex:none;object-fit:cover;box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent)}
+#mText{display:flex;flex-direction:column;justify-content:center;min-width:0;max-width:230px;line-height:1.15;text-align:left;padding:0 2px;border-radius:8px}
+#mText b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mText span{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mText span:empty{display:none}
+#media .mb{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background var(--t-fast),opacity var(--t),transform var(--t-spring) var(--spring)}
+#media .mb:hover{background:color-mix(in srgb,var(--text) 10%,transparent)}
+#media .mb:active{transform:scale(.88)}
+#media .mb .ic{width:15px;height:15px}
+#mPlay{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+#mPlay .ic{color:var(--accent)}
+/* previous and next open out when the island is hovered */
+#media .mside{width:0;opacity:0;overflow:hidden;margin:0 -4px}
+#island:hover #media .mside:not([disabled]){width:28px;opacity:1;margin:0}
+#media .mside[disabled]{display:none}
+/* a playing track: three still bars in the accent (still, so playing costs nothing) */
+#mEq{display:flex;align-items:flex-end;gap:2px;height:12px;flex:none}
+#mEq i{width:3px;border-radius:1px;background:var(--accent);opacity:.85}
+#mEq i:nth-child(1){height:55%}#mEq i:nth-child(2){height:100%}#mEq i:nth-child(3){height:70%}
+#island:not(.playing) #mEq{display:none}
+/* the moment: volume, brightness or charging, for a second and a half */
+#osd{display:flex;align-items:center;gap:10px;padding:0 14px;height:30px}
+#osd .ic{width:17px;height:17px;flex:none}
+#oBar{position:relative;width:150px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,transparent);overflow:hidden}
+#oBar i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--grad);transition:width .18s var(--spring-soft)}
+#oPct{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
+#osd.charge .ic{color:var(--good)}
+#osd.charge #oBar i{background:var(--good)}
+#island.moment #clockBtn,#island.moment #media{display:none}
 
 /* status: network, sound, battery as one group; power on its own */
 #bat{font-variant-numeric:tabular-nums;font-size:13px;gap:6px}
@@ -102,7 +137,7 @@ body.glass .isl,body.glass #side{background:linear-gradient(180deg,color-mix(in 
 /* the session arrives: islands drop in one after another, then the widget rises (once, when the desktop loads) */
 body:not(.ready) #top,body:not(.ready) #side{visibility:hidden}
 body.ready #top .isl{animation:g-drop var(--t-soft) var(--spring-soft) both}
-body.ready #clockBtn{animation-delay:.06s}
+body.ready #island{animation-delay:.06s}
 body.ready #islRight{animation-delay:.12s}
 body.ready #side{animation:g-up .6s var(--spring-soft) .18s both}
 </style>
@@ -114,7 +149,19 @@ body.ready #side{animation:g-up .6s var(--spring-soft) .18s both}
     <i class="vsep" aria-hidden="true"></i>
     <div id="dockApps"></div>
   </nav>
-  <button id="clockBtn" class="isl" aria-label="Calendar and quick settings" title="Quick settings (Super + D)"><b id="clockT"></b><span id="clockD"></span></button>
+  <div id="island" class="isl">
+    <button id="clockBtn" aria-label="Calendar and quick settings" title="Quick settings (Super + D)"><b id="clockT"></b><span id="clockD"></span></button>
+    <div id="media" hidden>
+      <i class="vsep" aria-hidden="true"></i>
+      <img id="mArt" alt="">
+      <span id="mEq" aria-hidden="true"><i></i><i></i><i></i></span>
+      <button id="mText" title="Show the player"><b id="mTitle"></b><span id="mArtist"></span></button>
+      <button id="mPrev" class="mb mside" aria-label="Previous"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button id="mPlay" class="mb" aria-label="Play or pause"></button>
+      <button id="mNext" class="mb mside" aria-label="Next"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+    </div>
+    <div id="osd" hidden role="status"><span id="oIc"></span><span id="oBar"><i></i></span><b id="oPct"></b></div>
+  </div>
   <div id="islRight" class="isl">
     <button id="dndBtn" class="bb" hidden title="Do Not Disturb is on. Click to turn it off." aria-label="Turn off Do Not Disturb"><svg class="ic" aria-hidden="true"><use href="#i-belloff"/></svg></button>
     <button id="netBtn" class="bb" aria-label="Network"></button>
