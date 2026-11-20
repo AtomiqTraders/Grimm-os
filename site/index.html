@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grimm OS — your old laptop, fast and calm again</title>
+<meta name="description" content="Grimm OS is a free Linux system for older laptops. Built on Debian 13, with a desktop of its own: floating islands, colours from your wallpaper, and nothing running that you didn't ask for.">
+<meta name="theme-color" content="#07060d">
+<meta property="og:title" content="Grimm OS">
+<meta property="og:description" content="Your old laptop, fast and calm again. A free, Debian-based Linux system with a desktop of its own.">
+<meta property="og:image" content="img/dark-desktop.webp">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800|jetbrains-mono:400,500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="main.js" defer></script>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><b class="stars"></b></div>
+
+<header class="nav">
+  <a class="island brand" href="#top" aria-label="Grimm OS home">
+    <svg viewBox="0 0 24 24" class="logo" aria-hidden="true"><path d="M19 6H9l-4 4v6l4 4h10v-7h-7" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path class="spark" d="M20.2 1.6l.55 1.55 1.55.55-1.55.55-.55 1.55-.55-1.55-1.55-.55 1.55-.55z"/></svg>
+    <span>Grimm OS</span>
+  </a>
+  <nav class="island links" aria-label="Sections">
+    <a href="#tour">Tour</a><a href="#features">Features</a><a href="#rune">Rune</a><a href="#install">Install</a><a href="#faq">FAQ</a>
+  </nav>
+  <a class="island cta-mini" href="#download">Download</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <p class="eyebrow reveal"><span class="dot"></span> Version 0.8 · free and open source · built on Debian 13</p>
+    <h1 class="reveal">Your old laptop,<br><span class="grad">fast and calm again.</span></h1>
+    <p class="lede reveal">Grimm OS is a free Linux system for the laptop you already have. A desktop of its own: floating islands, colours taken from your wallpaper, a terminal worth opening, and nothing running that you didn't ask for.</p>
+    <div class="actions reveal">
+      <a class="btn primary" href="#download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download Grimm OS</a>
+      <a class="btn ghost" href="#tour">Take the tour</a>
+    </div>
+    <figure class="hero-shot reveal">
+      <div class="glow" aria-hidden="true"></div>
+      <img src="img/dark-desktop.webp" width="1600" height="900" alt="The Grimm OS desktop: three floating islands for apps, the clock and status over an aurora photo, with a widget showing the time and CPU, RAM and disk use">
+    </figure>
+  </section>
+
+  <section class="stats" aria-label="Grimm OS in numbers">
+    <div class="stat reveal"><b data-count="1">~1%</b><span>CPU when the desktop is idle</span></div>
+    <div class="stat reveal"><b data-count="230">230 MB</b><span>for the whole desktop shell</span></div>
+    <div class="stat reveal"><b>4 GB</b><span>of RAM is plenty</span></div>
+    <div class="stat reveal"><b>0</b><span>ads, trackers or nag screens</span></div>
+  </section>
+
+  <section id="tour" class="tour">
+    <div class="head reveal">
+      <p class="kicker">The tour</p>
+      <h2>Everything in reach. Nothing in the way.</h2>
+      <p>Three islands float over your wallpaper: your apps on the left, the clock in the middle, Wi-Fi, sound and battery on the right. Apps get the whole screen.</p>
+    </div>
+    <div class="tabs reveal" role="tablist" aria-label="Screens">
+      <button role="tab" aria-selected="false" data-shot="dark-desktop" data-cap="Desktop: floating islands and a quiet widget. It stops updating while a window covers it.">Desktop</button>
+      <button role="tab" aria-selected="true" data-shot="dark-launcher" data-cap="Launcher (Super+Space): apps, settings, sums like 2400*1.5%, > to run a command, ? to search the web.">Launcher</button>
+      <button role="tab" aria-selected="false" data-shot="dark-dash" data-cap="Dashboard (click the clock): Wi-Fi, Bluetooth, night light, power modes, notifications and a calendar.">Dashboard</button>
+      <button role="tab" aria-selected="false" data-shot="dark-settings" data-cap="Settings: one colour from your wallpaper styles everything, in dark, light or auto.">Settings</button>
+      <button role="tab" aria-selected="false" data-shot="light-desktop" data-cap="Light mode with the Lake wallpaper. Auto switches between light by day and dark at night.">Light mode</button>
+    </div>
+    <figure class="screen reveal">
+      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+      <img id="shot" src="img/dark-launcher.webp" width="1600" height="900" loading="lazy" alt="Grimm OS screen">
+      <figcaption id="cap">Launcher (Super+Space): apps, settings, sums like 2400*1.5%, &gt; to run a command, ? to search the web.</figcaption>
+    </figure>
+  </section>
+
+  <section id="features" class="features">
+    <div class="head reveal">
+      <p class="kicker">Made with care</p>
+      <h2>Small things you notice every day.</h2>
+    </div>
+    <div class="bento">
+      <article class="card wide reveal" style="--hue:270">
+        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+        <h3>One colour styles everything</h3>
+        <p>Grimm takes a colour from your wallpaper and builds a whole palette from it: the desktop, window borders, notifications, apps and the terminal all follow. Dark, light, or auto by time of day.</p>
+        <div class="swatches" aria-hidden="true"><i style="--c:#89c3ff"></i><i style="--c:#c3a8ff"></i><i style="--c:#5fe0b6"></i><i style="--c:#ffd27a"></i><i style="--c:#ff8597"></i><i style="--c:#f59ad8"></i></div>
+      </article>
+      <article class="card reveal" style="--hue:160">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/><path d="m16 15 3 3 3-6"/></svg></div>
+        <h3>Closing really closes</h3>
+        <p>Apps that would hide in a tray and keep eating memory when you click ✕ are ended, with everything they started. Your RAM comes back.</p>
+      </article>
+      <article class="card reveal" style="--hue:200">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/><path d="M12 13h5M14.5 10.5 17 13l-2.5 2.5"/></svg></div>
+        <h3>Move in, in one go</h3>
+        <p>Bring your files, projects, SSH keys, browser profiles, Wi-Fi networks and app list from your old Linux computer with one backup.</p>
+      </article>
+      <article class="card reveal" style="--hue:30">
+        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+        <h3>Web apps, not bloat</h3>
+        <p>Turn WhatsApp, Spotify, YouTube or any site into an app in the launcher. They open in your browser, so they cost no extra memory.</p>
+      </article>
+      <article class="card reveal" style="--hue:330">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/><path d="M3 3l18 18"/></svg></div>
+        <h3>Do Not Disturb that means it</h3>
+        <p>Super+N holds every notification back. Only a battery about to run out gets through.</p>
+      </article>
+      <article class="card wide reveal" style="--hue:120">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>Looked after, quietly</h3>
+        <p>Security updates install by themselves every day. Everything else waits for you in Settings → Updates. Firefox comes with telemetry off and uBlock Origin. The laptop locks when you close the lid, warns at 15% battery and sleeps at 3%.</p>
+      </article>
+      <article class="card reveal" style="--hue:50">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h3>Performance Mode</h3>
+        <p>On a 2 GB machine Grimm turns off transitions and slows its stats down by itself. On anything better, you get the full look.</p>
+      </article>
+      <article class="card reveal" style="--hue:290">
+        <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5"/></svg></div>
+        <h3>Snap and switch</h3>
+        <p>Super+arrows snaps a window to half the screen, Super+1–4 to a quarter. Alt+Tab, screenshots on Print, a System Monitor on Ctrl+Shift+Esc.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="rune" class="rune">
+    <div class="rune-copy reveal">
+      <p class="kicker">Rune · the Grimm terminal</p>
+      <h2>A terminal you'll actually want to open.</h2>
+      <ul class="ticks">
+        <li><b>Tabs that talk.</b> Each pill shows the folder and git branch, a dot while something runs, and a ✓ or ✕ when it finishes in the background.</li>
+        <li><b>Split, search, drop down.</b> Side-by-side panes, a floating search bar, and Super+` slides a terminal down from the top.</li>
+        <li><b>Saved commands.</b> Keep the commands you use, even for a set number of runs.</li>
+        <li><b>Zero idle cost.</b> One process for every window; nothing runs while you're not typing.</li>
+      </ul>
+    </div>
+    <div class="term reveal" aria-label="Saved commands in Rune">
+      <div class="term-bar"><span class="pill on">grimm-os <em>main</em></span><span class="pill">server <em class="ok">✓</em></span><span class="sp"></span><i></i><i></i><i class="r"></i></div>
+<pre><span class="p">~/projects/grimm-os</span>  <span class="b">main</span> <span class="y">●</span>
+<span class="m">❯</span> <span class="typed t1">,save "git pull --rebase" sync</span>
+<span class="out o1"><span class="m">◆</span> Saved "sync": git pull --rebase  (unlimited uses)</span>
+<span class="out o1"> </span>
+<span class="p out o1">~/projects/grimm-os</span><span class="out o1">  <span class="b">main</span></span>
+<span class="out o1"><span class="m">❯</span> </span><span class="typed t2">,save "sudo apt upgrade" 1 update</span>
+<span class="out o2"><span class="m">◆</span> Saved "update": sudo apt upgrade  (1 use)</span>
+<span class="out o2"> </span>
+<span class="p out o2">~/projects/grimm-os</span><span class="out o2">  <span class="b">main</span></span>
+<span class="out o2"><span class="m">❯</span> </span><span class="typed t3">,run sync</span>
+<span class="out o3"><span class="m">◆</span> git pull --rebase</span>
+<span class="out o3">Already up to date.</span>
+<span class="out o3"><span class="g">✓</span> <span class="d">git pull --rebase · 2s</span></span></pre>
+    </div>
+    <figure class="screen small reveal"><img src="img/dark-rune.webp" width="1600" height="900" loading="lazy" alt="Rune with two tabs and two split panes, showing a saved command and a finished command marked with a tick"></figure>
+  </section>
+
+  <section id="install" class="install">
+    <div class="head reveal">
+      <p class="kicker">Get started</p>
+      <h2>From download to desktop in four steps.</h2>
+    </div>
+    <ol class="steps">
+      <li class="reveal"><span>1</span><h3>Download</h3><p>Get the Grimm OS image (about 1.6 GB) and check it against its SHA-256 sum.</p></li>
+      <li class="reveal"><span>2</span><h3>Make a USB stick</h3><p>Write it with balenaEtcher, or copy it onto a Ventoy stick next to your other files.</p></li>
+      <li class="reveal"><span>3</span><h3>Try it live</h3><p>Boot from the stick and use Grimm without touching your disk. Wi-Fi, sound and the whole desktop work.</p></li>
+      <li class="reveal"><span>4</span><h3>Install</h3><p>Click Install on the desktop. A few questions, about ten minutes, and it's yours.</p></li>
+    </ol>
+    <div class="reqs reveal">
+      <div><b>64-bit PC</b><span>Intel or AMD (x86-64)</span></div>
+      <div><b>2 GB RAM</b><span>4 GB recommended</span></div>
+      <div><b>20 GB disk</b><span>an SSD feels best</span></div>
+      <div><b>Any graphics</b><span>integrated is fine</span></div>
+    </div>
+  </section>
+
+  <section id="faq" class="faq">
+    <div class="head reveal"><p class="kicker">Questions</p><h2>Good to know.</h2></div>
+    <div class="qs">
+      <details class="reveal"><summary>Is it really free?</summary><p>Yes. Grimm OS costs nothing and its code is open source under the GNU GPL, version 3 or later. There are no ads, no accounts and no tracking.</p></details>
+      <details class="reveal"><summary>Is it Linux?</summary><p>Yes. Underneath is the Linux kernel and Debian 13 ("trixie"), one of the oldest and most stable Linux distributions. Everything you see on top, from the boot splash to the terminal, is Grimm.</p></details>
+      <details class="reveal"><summary>Can I install other apps?</summary><p>Anything packaged for Debian 13 installs with <code>apt</code>, and Settings → Get apps has one-click picks. Any website can become a web app in the launcher.</p></details>
+      <details class="reveal"><summary>Will my laptop's Wi-Fi and sound work?</summary><p>Grimm ships Debian's drivers plus the common Wi-Fi, graphics and sound firmware. The live USB lets you check before installing anything.</p></details>
+      <details class="reveal"><summary>Can I keep Windows?</summary><p>The installer can install Grimm next to another system or replace it. Back up your files first either way.</p></details>
+      <details class="reveal"><summary>Who makes Grimm OS?</summary><p>Grimm OS is made by Sanskar Tiwari ("Grimm"). It is not affiliated with or endorsed by the Debian Project.</p></details>
+    </div>
+  </section>
+
+  <section id="download" class="final">
+    <div class="final-inner reveal">
+      <svg viewBox="0 0 24 24" class="logo big" aria-hidden="true"><path d="M19 6H9l-4 4v6l4 4h10v-7h-7" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path class="spark" d="M20.2 1.6l.55 1.55 1.55.55-1.55.55-.55 1.55-.55-1.55-1.55-.55 1.55-.55z"/></svg>
+      <h2>Give your laptop a second life.</h2>
+      <p>The Grimm OS 0.8 image is being prepared. It will be here, with its checksum and the source code.</p>
+      <div class="actions">
+        <span class="btn primary disabled" aria-disabled="true">Download coming soon</span>
+        <a class="btn ghost" href="https://github.com/AtomiqTraders/Grimm-os">Follow on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-row">
+    <span class="brand-sm"><svg viewBox="0 0 24 24" class="logo" aria-hidden="true"><path d="M19 6H9l-4 4v6l4 4h10v-7h-7" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path class="spark" d="M20.2 1.6l.55 1.55 1.55.55-1.55.55-.55 1.55-.55-1.55-1.55-.55 1.55-.55z"/></svg>Grimm OS</span>
+    <nav><a href="https://github.com/AtomiqTraders/Grimm-os">Source</a><a href="https://github.com/AtomiqTraders/Grimm-os/blob/main/LICENSE">Licence</a><a href="https://github.com/AtomiqTraders/Grimm-os/blob/main/TRADEMARKS.md">Trademarks</a></nav>
+  </div>
+  <p>© 2026 Sanskar Tiwari (Grimm). Grimm OS is free software under the GNU GPL v3 or later. "Grimm OS", "Rune" and the Grimm logo are trademarks of Sanskar Tiwari. Built on Debian and the Linux kernel; not affiliated with or endorsed by the Debian Project. Wallpapers: NASA and CC0 photographers. Screenshots show a demo account.</p>
+</footer>
+</body>
+</html>

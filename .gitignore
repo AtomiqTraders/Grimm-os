@@ -33,3 +33,6 @@ CLAUDE.local.md
 tools/move-day/
 # stray logs
 *.err
+
+# local tooling
+.claude/
