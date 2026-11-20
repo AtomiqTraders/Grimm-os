@@ -43,7 +43,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.8.4'
+VERSION = '0.8.5'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -1411,7 +1411,7 @@ class Shell:
 
     def cmd_power(self, a, done, win):
         act = a.get('action')
-        cmds = {'lock': ['dm-tool', 'lock'], 'logout': ['openbox', '--exit'], 'suspend': ['systemctl', 'suspend'],
+        cmds = {'lock': ['/usr/lib/grimm/grimm-lock'], 'logout': ['openbox', '--exit'], 'suspend': ['systemctl', 'suspend'],
                 'reboot': ['systemctl', 'reboot'], 'shutdown': ['systemctl', 'poweroff']}
         if act not in cmds:
             raise ValueError('Unknown action')
