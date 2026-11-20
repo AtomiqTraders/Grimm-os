@@ -36,6 +36,130 @@ if command -v fzf >/dev/null; then
   eval "$(fzf --bash 2>/dev/null)"
 fi
 
+# ---------- saved commands, Discord style:  ,save "cmd" [uses] [name]   ,run name   ,delete name   ,list   ,help
+# Kept in ~/.config/grimm/commands.tsv (name, uses left or -1 for unlimited, command). Enter is caught before
+# bash reads the line; only these exact words (with a space or nothing after them) count.
+_GRIMM_CMDS=${XDG_CONFIG_HOME:-$HOME/.config}/grimm/commands.tsv
+
+_grimm_qsay() { printf '\e[35m◆\e[0m %s\n' "$*"; }
+_grimm_qerr() { printf '\e[31m◆\e[0m %s\n' "$*"; return 1; }
+
+_grimm_qfind() {  # name -> "uses<TAB>command", case-insensitive
+  [ -f "$_GRIMM_CMDS" ] || return 1
+  local n u c want=${1,,}
+  while IFS=$'\t' read -r n u c; do
+    [ "${n,,}" = "$want" ] && { printf '%s\t%s\n' "$u" "$c"; return 0; }
+  done < "$_GRIMM_CMDS"
+  return 1
+}
+
+_grimm_qwrite() {  # name, uses (empty: delete), command
+  local dir=${_GRIMM_CMDS%/*} tmp n u c want=${1,,}
+  mkdir -p "$dir"
+  tmp=$(mktemp "$dir/.commands.XXXXXX") || return 1
+  chmod 600 "$tmp"
+  if [ -f "$_GRIMM_CMDS" ]; then
+    while IFS=$'\t' read -r n u c; do
+      [ "${n,,}" = "$want" ] || printf '%s\t%s\t%s\n' "$n" "$u" "$c"
+    done < "$_GRIMM_CMDS" > "$tmp"
+  fi
+  [ -n "$2" ] && printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$tmp"
+  mv -f "$tmp" "$_GRIMM_CMDS"
+}
+
+_grimm_q() {
+  local line=$1 verb rest
+  history -s -- "$line"  # history keeps what was typed (HISTIGNORE drops the _grimm_q line itself)
+  verb=${line%%[[:space:]]*}; verb=${verb#,}; verb=${verb,,}
+  rest=${line#"${line%%[[:space:]]*}"}; rest=${rest#"${rest%%[![:space:]]*}"}
+  case $verb in
+    save)
+      local cmd uses=-1 name msg=Saved
+      local -a words
+      if [[ $rest =~ ^\"(.*)\"(.*)$ || $rest =~ ^\'(.*)\'(.*)$ ]]; then
+        cmd=${BASH_REMATCH[1]}; rest=${BASH_REMATCH[2]}
+      else
+        _grimm_qerr 'Put the command in quotes:  ,save "ls -la" 3 mylist'; return
+      fi
+      cmd=${cmd#"${cmd%%[![:space:]]*}"}; cmd=${cmd%"${cmd##*[![:space:]]}"}
+      [ -n "$cmd" ] || { _grimm_qerr 'That command is empty.'; return; }
+      [[ $cmd == *$'\t'* ]] && { _grimm_qerr 'Commands with tabs cannot be saved.'; return; }
+      if [[ ${cmd,,} =~ (password|passwd|secret|token|api[_-]?key|bearer\ |sk-[a-z0-9]|ghp_|gho_|github_pat_|akia[0-9a-z]|xox[bpa]-) ]]; then
+        _grimm_qerr "Not saved: it looks like it holds a password or token (${BASH_REMATCH[1]}), and saved commands are a plain file."; return
+      fi
+      read -r -a words <<< "$rest"
+      if [[ ${words[0]} =~ ^[0-9]+$ ]]; then
+        uses=${words[0]}; words=("${words[@]:1}")
+        [ "$uses" -gt 0 ] || { _grimm_qerr 'Uses must be 1 or more (leave it out for unlimited).'; return; }
+      fi
+      name=${words[*]}
+      if [ -z "$name" ]; then  # named after the command, made unique
+        name=${cmd%%[[:space:]]*}; name=${name##*/}
+        local base=$name i=2
+        while _grimm_qfind "$name" >/dev/null; do name=$base-$i; i=$((i + 1)); done
+      fi
+      _grimm_qfind "$name" >/dev/null && msg=Replaced
+      _grimm_qwrite "$name" "$uses" "$cmd" || { _grimm_qerr 'Could not write the saved commands file.'; return; }
+      _grimm_qsay "$msg \"$name\": $cmd  ($([ "$uses" = -1 ] && echo 'unlimited uses' || echo "$uses use$([ "$uses" = 1 ] || echo s)"))"
+      ;;
+    run)
+      [ -n "$rest" ] || { _grimm_qerr 'Which one?  ,run <name>   (,list shows them)'; return; }
+      local found uses cmd
+      found=$(_grimm_qfind "$rest") || { _grimm_qerr "No saved command called \"$rest\". ,list shows them."; return; }
+      uses=${found%%$'\t'*}; cmd=${found#*$'\t'}
+      if [ "$uses" = 1 ]; then
+        _grimm_qwrite "$rest" ''
+        _grimm_qsay "$cmd   (last use: \"$rest\" is deleted)"
+      elif [ "$uses" -gt 1 ] 2>/dev/null; then
+        _grimm_qwrite "$rest" $((uses - 1)) "$cmd"
+        _grimm_qsay "$cmd   ($((uses - 1)) use$([ $((uses - 1)) = 1 ] || echo s) left)"
+      else
+        _grimm_qsay "$cmd"
+      fi
+      eval -- "$cmd"
+      ;;
+    delete|del|remove)
+      [ -n "$rest" ] || { _grimm_qerr 'Which one?  ,delete <name>'; return; }
+      _grimm_qfind "$rest" >/dev/null || { _grimm_qerr "No saved command called \"$rest\"."; return; }
+      _grimm_qwrite "$rest" '' && _grimm_qsay "Deleted \"$rest\"."
+      ;;
+    list|saved)
+      if [ ! -s "$_GRIMM_CMDS" ]; then _grimm_qsay 'Nothing saved yet. Try:  ,save "git pull" pull'; return; fi
+      local n u c
+      while IFS=$'\t' read -r n u c; do
+        printf '  \e[1m%-16s\e[0m \e[90m%-10s\e[0m %s\n' "$n" "$([ "$u" = -1 ] && echo '∞' || echo "$u left")" "$c"
+      done < "$_GRIMM_CMDS"
+      ;;
+    help|'')
+      printf '  \e[1m,save\e[0m "command" [uses] [name]   save it (no uses: unlimited; no name: named after the command)\n'
+      printf '  \e[1m,run\e[0m name                       run it (the last use deletes it)\n'
+      printf '  \e[1m,delete\e[0m name                    delete it\n'
+      printf '  \e[1m,list\e[0m                           everything saved\n'
+      ;;
+  esac
+}
+
+_grimm_qenter() {  # bound to Enter: a ,command becomes a safe call before bash expands anything
+  if [[ $READLINE_LINE =~ ^[[:space:]]*,(save|run|delete|del|remove|list|saved|help)([[:space:]]|$) ]]; then
+    local q
+    printf -v q '%q' "${READLINE_LINE#"${READLINE_LINE%%[![:space:]]*}"}"
+    READLINE_LINE="_grimm_q $q"
+    READLINE_POINT=${#READLINE_LINE}
+  fi
+}
+if bind -x '"\C-x\C-q": _grimm_qenter' 2>/dev/null && bind '"\C-x\C-a": accept-line' 2>/dev/null; then
+  bind '"\C-m": "\C-x\C-q\C-x\C-a"' 2>/dev/null  # only once both halves exist, so Enter always works
+  bind '"\C-j": "\C-x\C-q\C-x\C-a"' 2>/dev/null
+fi
+
+_grimm_qcomplete() {  # Tab after ,run and ,delete: the saved names
+  local n u c names=()
+  [ -f "$_GRIMM_CMDS" ] && while IFS=$'\t' read -r n u c; do names+=("$n"); done < "$_GRIMM_CMDS"
+  mapfile -t COMPREPLY < <(compgen -W "${names[*]}" -- "${COMP_WORDS[COMP_CWORD]}")
+}
+complete -F _grimm_qcomplete ,run ,delete ,del
+HISTIGNORE=${HISTIGNORE:+$HISTIGNORE:}'_grimm_q *'
+
 # ---------- the prompt
 _grimm_git_dir() {  # finds .git without starting a program
   local d=$PWD
