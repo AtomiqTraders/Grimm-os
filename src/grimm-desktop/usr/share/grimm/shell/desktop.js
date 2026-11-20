@@ -103,6 +103,19 @@ function morph(change) {
   morphAnim.onfinish = morphAnim.oncancel = () => { morphAnim = null; };
 }
 
+/* The island is centred, so it may use twice the smaller of the two gaps beside it, less a little air. */
+function fitIsland() {
+  const isl = $('#island'), c = innerWidth / 2;
+  const left = $('#islApps').getBoundingClientRect().right, right = $('#islRight').getBoundingClientRect().left;
+  const room = Math.max(120, Math.floor(2 * Math.min(c - left, right - c) - 40));  // 20 px of air on each side
+  isl.style.maxWidth = Math.min(560, room) + 'px';
+  isl.classList.toggle('tight', room < 360);
+  isl.classList.toggle('tiny', room < 250);
+}
+new ResizeObserver(fitIsland).observe($('#islApps'));
+new ResizeObserver(fitIsland).observe($('#islRight'));
+addEventListener('resize', fitIsland);
+
 let media = null;
 function renderMedia(m) {
   const changed = !!m !== !!media || (m && media && (m.title !== media.title || m.artist !== media.artist));
