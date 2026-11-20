@@ -61,13 +61,13 @@ body.glass .isl,body.glass #side{background:linear-gradient(180deg,color-mix(in 
 /* the living island: centred between the other two. It holds the clock and, when there is something to show,
    grows to fit it: what is playing, or a moment of volume, brightness or charging. Width changes are animated by
    morph() in desktop.js (a spring from the old width to the new one); nothing moves while nothing changes. */
-#island{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;max-width:560px;padding:0 4px;overflow:hidden;gap:0}
-/* fitIsland() in desktop.js lowers max-width to the space really free between the dock and the status island */
+#island{position:absolute;left:var(--il,calc(50% - 80px));width:max-content;max-width:560px;padding:0 4px;overflow:hidden;gap:0}
+/* fitIsland() in desktop.js pins the island so the clock sits in the middle of the screen; anything the island
+   holds besides the clock grows to the right, into the free space before the status island, never towards the dock */
 #clockBtn{display:flex;align-items:center;height:30px;padding:0 14px;gap:10px;border-radius:var(--r-pill);font-variant-numeric:tabular-nums;flex:none}
 #clockBtn:active{transform:scale(.97);transition-duration:var(--t-fast)}
 #clockT{font-weight:700;font-size:15px;letter-spacing:.01em}
 #clockD{color:var(--muted);font-size:13px}
-#island.has-media #clockD{display:none}
 #media{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto;padding-right:2px}
 #media[hidden],#osd[hidden]{display:none}
 #mArt{width:24px;height:24px;border-radius:7px;flex:none;object-fit:cover;box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent)}

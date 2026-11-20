@@ -103,17 +103,21 @@ function morph(change) {
   morphAnim.onfinish = morphAnim.oncancel = () => { morphAnim = null; };
 }
 
-/* The island is centred, so it may use twice the smaller of the two gaps beside it, less a little air. */
+/* The clock stays in the middle of the screen; the rest of the island grows to the right, up to the status island. */
 function fitIsland() {
-  const isl = $('#island'), c = innerWidth / 2;
-  const left = $('#islApps').getBoundingClientRect().right, right = $('#islRight').getBoundingClientRect().left;
-  const room = Math.max(120, Math.floor(2 * Math.min(c - left, right - c) - 40));  // 20 px of air on each side
+  const isl = $('#island'), clock = $('#clockBtn');
+  if (!isl.classList.contains('moment')) fitIsland.half = clock.getBoundingClientRect().width / 2 + 4;  // + the island's padding
+  const half = fitIsland.half || 80;  // while a moment hides the clock, the island keeps its place
+  const left = Math.round(innerWidth / 2 - half);
+  const room = Math.max(120, Math.floor($('#islRight').getBoundingClientRect().left - left - 28));
+  isl.style.setProperty('--il', left + 'px');
   isl.style.maxWidth = Math.min(560, room) + 'px';
   isl.classList.toggle('tight', room < 360);
   isl.classList.toggle('tiny', room < 250);
 }
 new ResizeObserver(fitIsland).observe($('#islApps'));
 new ResizeObserver(fitIsland).observe($('#islRight'));
+new ResizeObserver(fitIsland).observe($('#clockBtn'));
 addEventListener('resize', fitIsland);
 
 let media = null;
