@@ -84,8 +84,8 @@ function renderBat(bt) {
   if (!bt || bt.level == null) { el.hidden = true; return; }
   el.hidden = false; el.classList.toggle('low', bt.level <= 15 && !bt.charging); el.classList.toggle('charging', !!bt.charging);
   const fill = h('i'); fill.style.width = Math.max(6, Math.min(100, bt.level)) + '%';  /* a capsule filled to the level */
-  el.replaceChildren(h('i', { class: 'batcap', 'aria-hidden': 'true' }, fill), bt.level + '%', bt.charging ? icon('bolt') : null);
-  el.title = 'Battery ' + bt.level + '%' + (bt.charging ? ', charging' : '');
+  el.replaceChildren(...[h('i', { class: 'batcap', 'aria-hidden': 'true' }, fill), bt.level + '%', bt.charging ? icon('bolt') : null].filter(Boolean));  /* replaceChildren prints null as text */
+  el.title = 'Battery ' + bt.level + '%' + (bt.filling ? ', charging' : bt.charging ? ', on the charger' : '');
 }
 
 /* ---------- the living island ---------- */
@@ -148,7 +148,7 @@ function moment(o) {
     $('#osd').hidden = false; $('#osd').classList.toggle('charge', o.kind === 'charge');
     $('#oIc').replaceChildren(icon(kinds[o.kind] || 'vol'));
     $('#oBar i').style.width = (o.muted ? 0 : Math.max(0, Math.min(100, o.pct))) + '%';
-    $('#oPct').textContent = o.kind === 'charge' ? o.pct + '% · Charging' : o.muted ? 'Muted' : o.pct + '%';
+    $('#oPct').textContent = o.kind === 'charge' ? o.pct + '% · ' + (o.filling ? 'Charging' : 'Plugged in') : o.muted ? 'Muted' : o.pct + '%';
   };
   if ($('#island').classList.contains('moment')) draw(); else morph(draw);
   clearTimeout(momentT);

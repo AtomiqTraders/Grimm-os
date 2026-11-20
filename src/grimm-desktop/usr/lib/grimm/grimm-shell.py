@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.2'
+VERSION = '0.9.3'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -915,7 +915,7 @@ class Shell:
             self.battery = bat
             self.broadcast('battery', bat)
             if bat.get('charging') and not was and bat.get('level') is not None:
-                self.broadcast('osd', {'kind': 'charge', 'pct': bat['level']})
+                self.broadcast('osd', {'kind': 'charge', 'pct': bat['level'], 'filling': bool(bat.get('filling'))})
         self.battery_alerts(bat)
         return True
 
@@ -2170,24 +2170,34 @@ class Shell:
 
     # ---------- system info
     def read_battery(self):
+        """The battery level, and whether the laptop is on its charger. 'charging' means plugged in: a battery that is
+        kept at its limit reports "Not charging" (Dell at 100%, ThinkPads at their threshold) while the charger runs
+        the laptop, so the mains supply's own 'online' decides, and the battery's status only when there is none."""
         base = '/sys/class/power_supply'
+        level, status, mains = None, '', None
         try:
-            for n in sorted(os.listdir(base)):
-                p = os.path.join(base, n)
-                try:
-                    with open(os.path.join(p, 'type')) as f:
-                        if f.read().strip() != 'Battery':
-                            continue
+            names = sorted(os.listdir(base))
+        except OSError:
+            names = []
+        for n in names:
+            p = os.path.join(base, n)
+            try:
+                with open(os.path.join(p, 'type')) as f:
+                    kind = f.read().strip()
+                if kind == 'Mains' or (kind == 'USB' and os.path.exists(os.path.join(p, 'online'))):
+                    with open(os.path.join(p, 'online')) as f:
+                        mains = bool(mains) or f.read().strip() == '1'
+                elif kind == 'Battery' and level is None:
                     with open(os.path.join(p, 'capacity')) as f:
                         level = int(f.read().strip())
                     with open(os.path.join(p, 'status')) as f:
                         status = f.read().strip()
-                    return {'level': level, 'charging': status in ('Charging', 'Full')}
-                except (OSError, ValueError):
-                    continue
-        except OSError:
-            pass
-        return {'level': None}
+            except (OSError, ValueError):
+                continue
+        if level is None:
+            return {'level': None}
+        plugged = mains if mains is not None else status in ('Charging', 'Full', 'Not charging')
+        return {'level': level, 'charging': bool(plugged), 'filling': status == 'Charging'}
 
     @staticmethod
     def battery_health():
