@@ -1,0 +1,27 @@
+Grimm OS
+Copyright (C) 2026 Sanskar Tiwari ("Grimm")
+
+Grimm OS's own code and artwork (everything in this repository unless a file says
+otherwise) is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.
+
+Built on Debian
+  The Grimm OS image is built from Debian 13 ("trixie") packages and the Linux
+  kernel. Each of those keeps its own licence (see /usr/share/doc/*/copyright on
+  an installed system), and its source code is available from Debian
+  (https://www.debian.org/distrib/packages, https://snapshot.debian.org).
+  Grimm OS is not affiliated with or endorsed by the Debian Project.
+
+Third-party files in this repository
+  Wallpapers in src/grimm-desktop/usr/share/grimm/walls: public domain or CC0,
+  credited one by one in walls/CREDITS.
+
+The name "Grimm OS", the name "Rune" for its terminal, and the Grimm logo are
+trademarks of Sanskar Tiwari. The licence covers the code, not the names or the
+logo: see TRADEMARKS.md.

@@ -1,4 +1,4 @@
-# Grimm OS 0.6 (Eclipse)
+# Grimm OS 0.8
 
 **Grimm OS makes an old laptop feel fast and calm.** Nothing runs that you didn't ask for, every feature has to justify its memory, and the whole desktop idles at well under 1% CPU.
 
@@ -30,7 +30,10 @@ Built for 4 GB RAM, dual-core, integrated graphics.
 - **Performance Mode**: turns itself on only with 2 GB RAM or 2 CPU threads. It removes transitions and shadows, uses a pre-rendered wallpaper and refreshes stats less often.
 - **Low-RAM helpers**: zram (compressed swap in RAM) and earlyoom (closes a runaway app before the system freezes), with memory settings tuned for zram.
 - **Old-hardware tuning**: the BFQ scheduler on spinning hard drives, video decoding on the graphics chip (Firefox and mpv), Firefox capped at 4 content processes with tab unloading and uBlock Origin, and thermald for Intel CPUs.
-- **Apps included**: Firefox ESR, PCManFM (files), Xfce Terminal, Mousepad, mpv.
+- **Rune**, Grimm's own terminal: pill tabs that show the folder and git branch, a dot while a command runs and ✓ or ✕ when one finishes in another tab, split panes, search, and a drop-down (Super+\`) that slides out under the islands. Its prompt shows the git branch, how long slow commands took and a red ❯ after a failure; Ctrl+R searches your history.
+- **Saved commands** in any terminal: `,save "git pull" pull` keeps a command (optionally for a number of uses, after which it deletes itself), `,run pull` runs it, `,list` and `,delete` manage them.
+- **Closing an app quits it**: apps that would hide in a tray when you click ✕ (and keep using memory) are ended, with everything they started. Switch it off in Settings → Power.
+- **Apps included**: Firefox ESR, PCManFM (files), Rune (terminal), Mousepad, mpv.
 - **Get apps**: Discord, VS Code and Spotify install from Settings → Get apps, using their official sources. On 4 GB of RAM a web app is the lighter choice.
 
 ## Moving in from your old computer
@@ -100,7 +103,8 @@ Boot from the USB, try it live, then click **Install Grimm OS**.
 | Super+I | Grimm Settings |
 | Ctrl+Shift+Esc | System Monitor |
 | Super+E | Files |
-| Super+Enter or Ctrl+Alt+T | Terminal |
+| Super+Enter or Ctrl+Alt+T | Rune (terminal) |
+| Super+\` | Drop-down terminal |
 | Super+L | Lock |
 | Super+Left / Right | Snap window to half the screen |
 | Super+Up / Down | Maximize / restore |
@@ -185,3 +189,17 @@ The first build or first boot may need a fix or two. Send me the error or a phot
 - X11 only.
 - 64-bit PCs only.
 - Apps installed in the live session are gone after a restart.
+
+## Licence and name
+
+Copyright (C) 2026 Sanskar Tiwari ("Grimm").
+
+Grimm OS's own code is free software under the **GNU General Public License, version 3 or later**
+(`LICENSE`): use it, study it, change it and share it, as long as what you share stays under the
+same licence with this notice kept. Details and third-party credits are in `NOTICE`.
+
+**The names "Grimm OS" and "Rune" and the Grimm logo are not covered by the licence.** Forks are
+welcome under their own name and logo; see `TRADEMARKS.md`.
+
+Grimm OS is built on Debian 13 and the Linux kernel, and is not affiliated with or endorsed by the
+Debian Project. Each Debian package keeps its own licence, and its source is available from Debian.

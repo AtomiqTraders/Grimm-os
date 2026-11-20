@@ -8,6 +8,9 @@ out="dist/grimm-desktop_${ver}_all.deb"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -a "$src" "$tmp/pkg"
+# only system folders at the top of the package: a stray file there would be installed into / on every machine
+stray=$(find "$tmp/pkg" -mindepth 1 -maxdepth 1 ! -name DEBIAN ! -name usr ! -name etc -printf '%f ')
+if [ -n "$stray" ]; then echo "Not building: unexpected files at the top of $src: $stray"; exit 1; fi
 find "$tmp/pkg" -name __pycache__ -prune -exec rm -rf {} +
 find "$tmp/pkg" -type d -exec chmod 755 {} +
 find "$tmp/pkg" -type f -exec chmod 644 {} +

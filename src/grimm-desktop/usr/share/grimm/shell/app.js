@@ -429,7 +429,9 @@ function settings(host) {
           ['Memory', fmtBytes(a.memKb)], ['Disk (/)', fmtBytes(a.diskKb)], ['Computer name', a.host], ['Session', a.live ? 'Live (not installed)' : 'Installed']].concat(a.batHealth ? [['Battery health', batHealthText(a.batHealth)]] : [])
           .flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: String(v) })])),
           h('h2', { text: 'Shell' }), h('button', { class: 'btn ghost', text: 'Restart the Grimm shell', onclick: () => G.call('shell.reload') }),
-          h('p', { class: 'note', style: 'margin-top:6px', text: 'Reloads the desktop, launcher and dock. Your open apps keep running.' }));
+          h('p', { class: 'note', style: 'margin-top:6px', text: 'Reloads the desktop, launcher and dock. Your open apps keep running.' }),
+          h('h2', { text: 'Licence' }),
+          h('p', { class: 'note', text: '© 2026 Sanskar Tiwari (Grimm). Grimm OS is free software under the GNU GPL, version 3 or later: you may use, change and share it. The names Grimm OS and Rune and the Grimm logo are trademarks. Built on Debian and the Linux kernel; each Debian package keeps its own licence. Details: /usr/share/doc/grimm-desktop/copyright' }));
       });
     },
   };

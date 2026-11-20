@@ -27,3 +27,9 @@ live/binary.modified_timestamps
 live/build.log
 # dev tooling (shadcn MCP); never part of the OS build
 node_modules/
+
+# personal, never public
+CLAUDE.local.md
+tools/move-day/
+# stray logs
+*.err
