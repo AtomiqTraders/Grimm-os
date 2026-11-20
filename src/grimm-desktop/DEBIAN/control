@@ -1,11 +1,11 @@
 Package: grimm-desktop
-Version: 0.9.3
+Version: 0.9.4
 Architecture: all
 Maintainer: Grimm OS <grimm@localhost>
 Section: x11
 Priority: optional
 Depends: python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-vte-2.91, gir1.2-gudev-1.0, python3-xlib, openbox, lightdm, lightdm-gtk-greeter, x11-xserver-utils, xdg-utils, xdg-user-dirs, fonts-inter, papirus-icon-theme, librsvg2-common, dunst, lxpolkit, plymouth, plymouth-label, network-manager, wireplumber, brightnessctl, wget, gnupg, sudo
-Recommends: pcmanfm, xfce4-terminal, firefox-esr, mousepad, zram-tools, earlyoom, xss-lock, maim, xclip, x11-utils, redshift, bluez, libspa-0.2-bluetooth, power-profiles-daemon, thermald, unattended-upgrades, webext-ublock-origin-firefox, rfkill, zstd, picom
+Recommends: pcmanfm, xfce4-terminal, firefox-esr, mousepad, xarchiver, unzip, zip, 7zip, zram-tools, earlyoom, xss-lock, maim, xclip, x11-utils, redshift, bluez, libspa-0.2-bluetooth, power-profiles-daemon, thermald, unattended-upgrades, webext-ublock-origin-firefox, rfkill, zstd, picom
 Provides: x-session-manager
 Description: Grimm OS desktop
  The Grimm OS desktop: top bar, dock, launcher, dashboard and built-in apps,

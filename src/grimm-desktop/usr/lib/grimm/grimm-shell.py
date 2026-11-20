@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.3'
+VERSION = '0.9.4'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -477,6 +477,7 @@ class Shell:
         self.read_volume()
         self.read_bright()
         self.apply_night()
+        self.archiver_default()
         self.apply_theme_files()
         # xrender (CPU compositing): verified that the WebKit panels show and hide correctly with it. With glx,
         # re-shown WebKit windows kept stale pictures in testing (Xvfb's software GL); try glx on real hardware later.
@@ -905,6 +906,26 @@ class Shell:
             return
         self.notify(title, '%d%%' % pct, 'low', icon, 'Grimm OSD',
                     ('string:x-dunst-stack-tag:grimm-osd', 'int:value:%d' % pct))
+
+    def archiver_default(self):
+        """Files (PCManFM) extracts archives only through the archiver named in libfm.conf, and an existing user's
+        file has none: name xarchiver once, if it is installed and nothing else was chosen."""
+        if not have('xarchiver'):
+            return
+        path = os.path.join(GLib.get_user_config_dir(), 'libfm', 'libfm.conf')
+        try:
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+        except OSError:
+            return  # first start of Files writes it from /etc/skel, which already names xarchiver
+        if re.search(r'^archiver=', text, re.M) or '[config]' not in text:
+            return
+        try:
+            with open(path + '.tmp', 'w', encoding='utf-8') as f:
+                f.write(text.replace('[config]\n', '[config]\narchiver=xarchiver\n', 1))
+            os.replace(path + '.tmp', path)
+        except OSError as e:
+            log('archiver default', e)
 
     # ---------- the living island: power and media
     def power_changed(self):

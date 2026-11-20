@@ -118,6 +118,11 @@ redshift
 
 # apps
 pcmanfm
+# archives: open and extract zip, 7z, rar and tar from Files (right-click > Extract here)
+xarchiver
+unzip
+zip
+7zip
 gvfs
 gvfs-backends
 gvfs-fuse
