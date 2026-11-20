@@ -43,7 +43,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.8.0'
+VERSION = '0.8.1'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -859,7 +859,8 @@ class Shell:
             if key != 'grimm-installer.desktop' and not info.should_show():
                 continue
             cats = set((info.get_categories() or '').split(';'))
-            mine = [c for c, need in CAT_MAP if cats & need] or ['util']
+            # Grimm's own apps (X-Grimm, such as Rune) sit only under Grimm, with the built-ins
+            mine = ['grimm'] if 'X-Grimm' in cats else [c for c, need in CAT_MAP if cats & need] or ['util']
             kw = ' '.join([info.get_generic_name() or '', ' '.join(info.get_keywords() or []), info.get_description() or ''])
             a = {'key': key, 'name': info.get_name() or key[:-8], 'icon': self.icon_uri(info.get_icon()),
                  'cats': mine, 'kw': kw.lower()[:300], 'info': info}

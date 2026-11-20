@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Grimm Terminal: the Grimm OS terminal. GTK 3 + VTE (the engine xfce4-terminal and GNOME's terminals use).
+"""Rune: the Grimm OS terminal (the command stays grimm-terminal). GTK 3 + VTE (the engine xfce4-terminal and GNOME's terminals use).
 
 One process for every window (GtkApplication), so a new window costs almost nothing. Pill tabs that show the
 folder, the git branch and whether a command is running or has finished; split panes; search; the drop-down
@@ -31,7 +31,7 @@ gi.require_version('Vte', '2.91')
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Vte  # noqa: E402
 
 GLib.set_prgname('grimm-terminal')
-GLib.set_application_name('Terminal')
+GLib.set_application_name('Rune')
 
 APP_ID = 'org.grimmos.Terminal'
 CONF = os.path.join(GLib.get_user_config_dir(), 'grimm')
@@ -172,7 +172,7 @@ class Pane(Gtk.Box):
 
     def spawned(self, term, pid, error, *data):
         if error or pid < 0:
-            self.term.feed(('\r\nGrimm Terminal could not start the program: %s\r\n' % (error.message if error else '?')).encode())
+            self.term.feed(('\r\nRune could not start the program: %s\r\n' % (error.message if error else '?')).encode())
             return
         self.child_pid = pid
 
@@ -315,7 +315,7 @@ class Tab:
             (ctx.add_class if c == st else ctx.remove_class)(c)
         self.x.set_visible(self.win.current() is self and len(self.win.tabs) > 1)
         if self.win.current() is self:
-            self.win.set_title(('%s — %s' % (nice_dir(p.cwd), b)) if b else nice_dir(p.cwd))
+            self.win.set_title('%s — Rune' % (('%s %s' % (nice_dir(p.cwd), b)) if b else nice_dir(p.cwd)))
 
     def status(self, pane, st):
         if os.environ.get('GRIMM_TERMINAL_DEBUG'):
@@ -386,7 +386,7 @@ class Window(Gtk.ApplicationWindow):
             self.set_skip_taskbar_hint(True)
             self.set_skip_pager_hint(True)
             self.set_type_hint(Gdk.WindowTypeHint.UTILITY)
-            self.set_title('Drop-down terminal')
+            self.set_title('Rune drop-down')
         # No GTK frame: the window is exactly its content, and picom rounds and shadows it like every Grimm
         # window (GTK's own frame needs a compositor at start-up, and Performance Mode turns picom off).
         self.set_decorated(False)
@@ -394,7 +394,7 @@ class Window(Gtk.ApplicationWindow):
         self.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK)
         self.connect('motion-notify-event', self.edge_cursor)
         self.connect('button-press-event', self.edge_press)
-        self.set_icon_name('utilities-terminal')
+        self.set_icon_name('grimm-terminal')
 
         head = Gtk.HeaderBar()
         head.get_style_context().add_class('gt-head')
