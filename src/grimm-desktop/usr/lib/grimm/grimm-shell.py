@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.5'
+VERSION = '0.9.6'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')

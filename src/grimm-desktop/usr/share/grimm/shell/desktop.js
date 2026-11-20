@@ -85,6 +85,7 @@ function renderBat(bt) {
   el.hidden = false; el.classList.toggle('low', bt.level <= 15 && !bt.charging); el.classList.toggle('charging', !!bt.charging);
   const fill = h('i'); fill.style.width = Math.max(6, Math.min(100, bt.level)) + '%';  /* a capsule filled to the level */
   el.replaceChildren(...[h('i', { class: 'batcap', 'aria-hidden': 'true' }, fill), bt.level + '%', bt.charging ? icon('bolt') : null].filter(Boolean));  /* replaceChildren prints null as text */
+  $('#island').classList.toggle('plugged', !!bt.charging); fitIsland();
   el.title = 'Battery ' + bt.level + '%' + (bt.filling ? ', charging' : bt.charging ? ', on the charger' : '');
 }
 

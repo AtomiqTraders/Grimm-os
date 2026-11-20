@@ -68,6 +68,9 @@ body.glass .isl,body.glass #side{background:linear-gradient(180deg,color-mix(in 
 #clockBtn:active{transform:scale(.97);transition-duration:var(--t-fast)}
 #clockT{font-weight:700;font-size:15px;letter-spacing:.01em}
 #clockD{color:var(--muted);font-size:13px}
+/* on the charger: a small, still bolt beside the date (no glow pulse: nothing loops) */
+#clockBolt{display:none;width:13px;height:13px;margin-left:-4px;color:var(--good);stroke-width:2.2}
+#island.plugged #clockBolt{display:block}
 #media{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto;padding-right:2px}
 #media[hidden],#osd[hidden]{display:none}
 #mArt{width:24px;height:24px;border-radius:7px;flex:none;object-fit:cover;box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent)}
@@ -154,7 +157,7 @@ body.ready #side{animation:g-up .6s var(--spring-soft) .18s both}
     <div id="dockApps"></div>
   </nav>
   <div id="island" class="isl">
-    <button id="clockBtn" aria-label="Calendar and quick settings" title="Quick settings (Super + D)"><b id="clockT"></b><span id="clockD"></span></button>
+    <button id="clockBtn" aria-label="Calendar and quick settings" title="Quick settings (Super + D)"><b id="clockT"></b><span id="clockD"></span><svg id="clockBolt" class="ic" aria-hidden="true"><use href="#i-bolt"/></svg></button>
     <div id="media" hidden>
       <i class="vsep" aria-hidden="true"></i>
       <img id="mArt" alt="">
