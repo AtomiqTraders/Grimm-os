@@ -15,7 +15,9 @@ dm=/etc/calamares/modules/displaymanager.conf
 if [ -f "$dm" ] && ! grep -q '^defaultDesktopEnvironment' "$dm"; then
   printf '\ndefaultDesktopEnvironment:\n    executable: "grimm-session"\n    desktopFile: "grimm"\n' >> "$dm"
 fi
-for f in /usr/share/applications/install-debian.desktop /usr/share/applications/calamares.desktop; do
+# (xfce4-terminal stays installed as a fallback, but Grimm Terminal is the one in the launcher)
+for f in /usr/share/applications/install-debian.desktop /usr/share/applications/calamares.desktop \
+         /usr/share/applications/xfce4-terminal.desktop /usr/share/applications/xfce4-terminal-settings.desktop; do
   if [ -f "$f" ] && ! grep -q '^NoDisplay=true' "$f"; then sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$f"; fi
 done
 

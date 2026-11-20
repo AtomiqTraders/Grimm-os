@@ -2,5 +2,6 @@
 set -e
 if [ "$1" = remove ]; then
   update-alternatives --remove x-session-manager /usr/bin/grimm-session || true
+  update-alternatives --remove x-terminal-emulator /usr/bin/grimm-terminal || true
 fi
 exit 0

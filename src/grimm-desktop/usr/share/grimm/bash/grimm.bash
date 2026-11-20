@@ -1,10 +1,13 @@
 # Grimm OS: the terminal's prompt, history and completion. Sourced at the end of ~/.bashrc
 # (new users get the line from /etc/skel/.bashrc). To turn it off, remove that line or set GRIMM_PROMPT=0 above it.
 #
-#   ~/projects/grimm-os  main ●  12s
+#   ✓ make · 12s                       after a command that took 2 s or more (✕ exit 2 when it failed)
+#
+#   ~/projects/grimm-os  main ●
 #   ❯                                  red when the last command failed
 #
 # Pure bash: one `git diff` per prompt inside a git folder, nothing outside one.
+# In Grimm Terminal ($GRIMM_TERMINAL) it also reports each command's start and exit code and the folder to the tab.
 
 case $- in *i*) ;; *) return ;; esac
 [ "${GRIMM_PROMPT:-1}" = 0 ] && return
@@ -52,9 +55,7 @@ _grimm_took() {  # 75 -> "1m 15s"
 
 # a long command finished while you were in another window: say so
 _grimm_notify() {
-  local status=$1 took=$2 cmd
-  cmd=$(HISTTIMEFORMAT='' history 1)
-  cmd=${cmd#*[0-9]  }
+  local status=$1 took=$2 cmd=$3
   case ${cmd%% *} in vi|vim|nvim|nano|less|more|man|ssh|top|htop|btop|watch|tail|mpv|python|python3|node|bash|sh|su|sudoedit|mousepad|fzf) return ;; esac
   command -v notify-send >/dev/null || return
   if [ -n "$WINDOWID" ] && command -v xprop >/dev/null; then
@@ -79,15 +80,28 @@ _grimm_r=$(_grimm_c 0) _grimm_dirc=$(_grimm_c 1) _grimm_brc=$(_grimm_c 35) _grim
 _grimm_ok=$(_grimm_c 35) _grimm_bad=$(_grimm_c 31)
 
 _grimm_prompt() {
-  local status=$? took='' dir=$PWD line
+  local status=$? dir=$PWD line
   history -a; history -n
   if [ -n "$_grimm_t0" ]; then
-    local secs=$((EPOCHSECONDS - _grimm_t0))
-    if [ "$secs" -ge 5 ]; then
+    local secs=$((EPOCHSECONDS - _grimm_t0)) took cmd
+    # Grimm Terminal: the command ended, with this exit code (its tab shows ✓ or ✕)
+    [ -n "$GRIMM_TERMINAL" ] && printf '\e]666;vte.shell.postexec=%d\e\\' "$status"
+    if [ "$secs" -ge 2 ]; then
       took=$(_grimm_took "$secs")
-      [ "$secs" -ge 10 ] && _grimm_notify "$status" "$took"
+      cmd=$(HISTTIMEFORMAT='' history 1); cmd=${cmd#*[0-9]  }
+      [ ${#cmd} -gt 60 ] && cmd="${cmd:0:57}…"
+      # the result chip under the command's output
+      if [ "$status" = 0 ]; then printf '\e[32m✓\e[0m \e[90m%s · %s\e[0m\n' "$cmd" "$took"
+      elif [ "$status" = 130 ]; then printf '\e[90m⏹ stopped · %s · %s\e[0m\n' "$cmd" "$took"
+      else printf '\e[31m✕ exit %d\e[0m \e[90m· %s · %s\e[0m\n' "$status" "$cmd" "$took"; fi
+      [ "$secs" -ge 10 ] && _grimm_notify "$status" "$took" "$cmd"
     fi
     unset _grimm_t0
+  fi
+  # Grimm Terminal: the folder, for the tab's name
+  if [ -n "$GRIMM_TERMINAL" ]; then
+    local u=${PWD//%/%25}; u=${u// /%20}; u=${u//#/%23}; u=${u//\?/%3F}
+    printf '\e]7;file://%s%s\e\\' "${HOSTNAME:-localhost}" "$u"
   fi
   line=''
   [ -n "$VIRTUAL_ENV" ] && line+="$_grimm_dimc(${VIRTUAL_ENV##*/})$_grimm_r "
@@ -114,13 +128,14 @@ _grimm_prompt() {
       git --no-optional-locks diff --no-ext-diff --quiet HEAD -- 2>/dev/null || [ $? = 128 ] || line+=" $_grimm_dotc●$_grimm_r"
     fi
   fi
-  [ -n "$took" ] && line+="  $_grimm_dimc$took$_grimm_r"
   _grimm_line=$line
   _grimm_mark=$_grimm_ok; [ "$status" != 0 ] && _grimm_mark=$_grimm_bad
 }
 
 # PS0 is shown just before a command runs: it starts the timer (the array is never set, so it prints nothing)
 PS0='${_grimm_noop[_grimm_t0=EPOCHSECONDS]}'
+# Grimm Terminal: a command started (its tab shows a dot while it runs)
+[ -n "$GRIMM_TERMINAL" ] && PS0+='\e]666;vte.shell.preexec!\e\\'
 VIRTUAL_ENV_DISABLE_PROMPT=1
 PROMPT_COMMAND="_grimm_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 # the window title, an empty line, the info line, then the ❯ line

@@ -43,7 +43,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.7.5'
+VERSION = '0.8.0'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -55,7 +55,7 @@ SHELL_PAGES = ('desktop.html', 'overlay.html', 'app.html')  # the only pages the
 EXIT_RELOAD = 75
 BAR_H, DOCK_W, GAP = 54, 0, 8  # floating islands: 8 + 38 + 8 px at the top, no side dock (matches rc.xml <margins>)
 
-DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'xfce4-terminal.desktop', 'org.xfce.mousepad.desktop',
+DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'grimm-terminal.desktop', 'org.xfce.mousepad.desktop',
                   'grimm:settings']
 BUILTINS = {  # name: (title, theme icon, default size)
     'welcome': ('Welcome to Grimm OS', 'preferences-desktop', (760, 560)),
@@ -364,6 +364,8 @@ class Shell:
         for k, ok in SETTING_CHOICES.items():
             if d[k] not in ok:
                 d[k] = ok[0]
+        # 0.8: Grimm Terminal takes xfce4-terminal's place in the dock
+        d['pinned'] = ['grimm-terminal.desktop' if k == 'xfce4-terminal.desktop' else k for k in d['pinned']]
         return d
 
     def light_now(self):
@@ -641,6 +643,25 @@ class Shell:
                         'gtk-application-prefer-dark-theme=%d\ngtk-icon-theme-name=%s\ngtk-font-name=Inter 10\n'
                         'gtk-enable-animations=%d\ngtk-overlay-scrolling=0\n') % (look, 0 if light else 1, 'Papirus-Light' if light else 'Papirus-Dark',
                                                                      0 if self.s['calm'] else 1)
+        # Grimm Terminal reads its colours from here and follows changes at once
+        term = {k: tok[k] for k in ('bg', 'panel', 'panel2', 'line', 'text', 'muted', 'accent', 'ink', 'bad') if k in tok}
+        term.update(light=bool(light), top=BAR_H, palette=tok['palette'].split(';'))
+        try:
+            out = json.dumps(term, indent=1)
+            dst = os.path.join(CONF_DIR, 'terminal.json')
+            old = None
+            try:
+                with open(dst, encoding='utf-8') as f:
+                    old = f.read()
+            except OSError:
+                pass
+            if old != out:
+                os.makedirs(CONF_DIR, exist_ok=True)
+                with open(dst + '.tmp', 'w', encoding='utf-8') as f:
+                    f.write(out)
+                os.replace(dst + '.tmp', dst)
+        except OSError as e:
+            log('terminal theme', e)
         jobs = [(os.path.join(conf, 'gtk-3.0', 'gtk.css'), 'gtk-3.0.css', None),
                 (os.path.join(conf, 'gtk-4.0', 'gtk.css'), 'gtk-4.0.css', None),
                 (os.path.join(conf, 'xfce4', 'terminal', 'terminalrc'), 'terminalrc', None),

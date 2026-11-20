@@ -8,6 +8,8 @@ if [ "$1" = configure ]; then
     ln -sf "$ours" "$target"
   done
   update-alternatives --install /usr/bin/x-session-manager x-session-manager /usr/bin/grimm-session 90
+  # Grimm Terminal is the terminal everything opens (Super+Enter, Open in terminal, launcher > commands)
+  update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/grimm-terminal 60
   if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     plymouth-set-default-theme grimm || true
   fi

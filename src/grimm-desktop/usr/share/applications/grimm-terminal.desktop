@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+GenericName=Terminal
+Comment=Type commands: tabs, split panes and a drop-down (Super+`)
+Exec=grimm-terminal
+TryExec=grimm-terminal
+Icon=utilities-terminal
+Terminal=false
+StartupNotify=true
+StartupWMClass=grimm-terminal
+Categories=System;TerminalEmulator;GTK;
+Keywords=shell;prompt;command;commandline;cmd;bash;console;
+Actions=new-window;drop-down;
+
+[Desktop Action new-window]
+Name=New window
+Exec=grimm-terminal
+
+[Desktop Action drop-down]
+Name=Drop-down terminal
+Exec=grimm-terminal --drop-down
