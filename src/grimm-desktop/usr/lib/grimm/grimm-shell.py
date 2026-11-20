@@ -74,7 +74,7 @@ WALLPAPERS = ('eclipse', 'aurora', 'ember', 'neon', 'lake', 'mist')  # bundled p
 WALLS = WALLPAPERS + ('art', 'custom')
 OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # theme names before 0.4
 SETTING_KEYS = {'mode': str, 'color': str, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
-                'wall': str, 'widget': str, 'effects': bool}
+                'wall': str, 'widget': str, 'effects': bool, 'quit': bool}
 WIDGET_PARTS = ('hello', 'clock', 'date', 'quote', 'cpu', 'ram', 'disk')  # the desktop widget; '' hides it
 SETTING_CHOICES = {'mode': ('dark', 'light', 'auto'), 'color': ('wallpaper',) + tuple(P.PRESETS),
                    'night': ('off', 'on', 'auto'), 'wall': WALLS}
@@ -144,17 +144,47 @@ def have(cmd):
 
 
 # ---------------------------------------------------------------- X11 windows
+def proc_id(pid):
+    """(pid, start time): a process id that cannot be mistaken for a later process given the same number."""
+    try:
+        with open('/proc/%d/stat' % pid) as f:
+            return pid, int(f.read().rsplit(')', 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def proc_tree(root):
+    """pid and every process started under it, as (pid, start time), the root first."""
+    kids = {}
+    for name in os.listdir('/proc'):
+        if name.isdigit():
+            try:
+                with open('/proc/%s/stat' % name) as f:
+                    rest = f.read().rsplit(')', 1)[1].split()
+                kids.setdefault(int(rest[1]), []).append((int(name), int(rest[19])))
+            except (OSError, ValueError, IndexError):
+                pass
+    out, todo = [root], [root[0]]
+    while todo:
+        for kid in kids.get(todo.pop(), ()):
+            out.append(kid)
+            todo.append(kid[0])
+    return out
+
+
 class Windows:
     """Tracks normal app windows through EWMH properties. Event driven, no polling."""
 
     NAMES = ['_NET_CLIENT_LIST', '_NET_CLIENT_LIST_STACKING', '_NET_ACTIVE_WINDOW', '_NET_WM_NAME', 'WM_NAME',
              'UTF8_STRING', '_NET_WM_STATE', '_NET_WM_STATE_HIDDEN', '_NET_WM_STATE_SKIP_TASKBAR',
              '_NET_WM_WINDOW_TYPE', '_NET_WM_WINDOW_TYPE_NORMAL', '_NET_CLOSE_WINDOW', 'WM_CHANGE_STATE',
-             '_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ', '_NET_WM_STATE_FULLSCREEN']
+             '_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ', '_NET_WM_STATE_FULLSCREEN', '_NET_WM_PID']
 
-    def __init__(self, on_change):
-        self.on_change = on_change
+    def __init__(self, on_change, on_app_gone=None):
+        self.on_change, self.on_app_gone = on_change, on_app_gone
         self.list, self.active, self.watched, self.timer = [], 0, set(), 0
+        self.xpid = {}  # window -> (pid, start time) of the program that owns it
+        self.app_pids = set()  # programs that have shown an app window and still have a window of any kind
         self.d = xdisplay.Display()
         self.d.set_error_handler(lambda *a: None)  # windows vanish all the time; ignore BadWindow
         self.root = self.d.screen().root
@@ -202,7 +232,7 @@ class Windows:
             ids = self._prop(self.root, '_NET_CLIENT_LIST') or []
         act = self._prop(self.root, '_NET_ACTIVE_WINDOW')
         self.active = int(act[0]) if act is not None and len(act) else 0
-        out = []
+        out, owners = [], set()
         for xid in ids:
             xid = int(xid)
             w = self.d.create_resource_object('window', xid)
@@ -212,6 +242,11 @@ class Windows:
                 except Exception:
                     pass
                 self.watched.add(xid)
+            if xid not in self.xpid:
+                pid = self._prop(w, '_NET_WM_PID')
+                self.xpid[xid] = proc_id(int(pid[0])) if pid is not None and len(pid) else None
+            if self.xpid[xid]:
+                owners.add(self.xpid[xid])
             types = list(self._prop(w, '_NET_WM_WINDOW_TYPE') or [])
             if types and self.a['_NET_WM_WINDOW_TYPE_NORMAL'] not in types:
                 continue
@@ -231,8 +266,16 @@ class Windows:
                 self.a['_NET_WM_STATE_MAXIMIZED_VERT'] in state and self.a['_NET_WM_STATE_MAXIMIZED_HORZ'] in state)
             out.append({'xid': xid, 'title': str(title), 'inst': (cls[0] or '').lower(), 'cls': (cls[1] or '').lower(),
                         'hidden': self.a['_NET_WM_STATE_HIDDEN'] in state, 'big': big})
+            if self.xpid[xid]:
+                self.app_pids.add(self.xpid[xid])
         self.watched &= {int(i) for i in ids}
+        self.xpid = {x: p for x, p in self.xpid.items() if x in self.watched}
         self.list = out
+        # a program whose last window went away (closed, or hidden in a tray Grimm does not have)
+        for gone in self.app_pids - owners:
+            self.app_pids.discard(gone)
+            if self.on_app_gone:
+                self.on_app_gone(gone)
 
     def _send(self, xid, atom, data):
         w = self.d.create_resource_object('window', xid)
@@ -283,7 +326,7 @@ class Shell:
         self.wins = None
         if X is not None and os.environ.get('DISPLAY'):
             try:
-                self.wins = Windows(self.on_windows)
+                self.wins = Windows(self.on_windows, self.on_app_gone)
             except Exception as e:
                 log('window tracking unavailable:', e)
         self.build_desktop()
@@ -307,7 +350,7 @@ class Shell:
         raw = load_json('settings.json', {})
         d = {'mode': 'dark', 'color': 'wallpaper', 'wall': 'eclipse', 'perf': None, 'calm': False,
              'quote': 'Better things are coming.', 'night': 'off', 'dnd': False, 'widget': ','.join(WIDGET_PARTS),
-             'effects': True, 'pinned': list(DEFAULT_PINNED)}
+             'effects': True, 'quit': True, 'pinned': list(DEFAULT_PINNED)}
         d.update({k: v for k, v in raw.items() if k in d})
         if 'mode' not in raw and 'skin' in raw:
             # 0.4 to 0.6: a 'skin' theme, an optional fixed 'accent' and 'auto' theme. Keep what the person saw.
@@ -922,6 +965,49 @@ class Shell:
         if covered != self.covered:  # a maximized window hides the desktop: its widget stops polling
             self.covered = covered
             self.broadcast('covered', covered)
+
+    # ---------- closing an app quits it
+    KEEP_RUNNING = {'grimm-terminal', 'xfce4-terminal'}  # their hidden drop-down terminal is meant to stay
+
+    def on_app_gone(self, ident):
+        """An app's last window went away. Apps such as Claude, Discord and Brave keep running in a tray when their
+        window is closed; Grimm has no tray to bring them back, so after a short grace (a splash screen swapping for
+        the main window, a restart) the app and everything it started are ended."""
+        if self.s.get('quit', True):
+            GLib.timeout_add_seconds(3, lambda: self.quit_app(ident) and False)
+
+    def quit_app(self, ident):
+        if not self.s.get('quit', True) or proc_id(ident[0]) != ident or ident in self.wins.app_pids:
+            return  # gone by itself, a different process now, or it opened a window again
+        if any(p == ident for p in self.wins.xpid.values()):
+            return  # it still has a window of some kind (a dialog)
+        try:
+            with open('/proc/%d/status' % ident[0]) as f:
+                st = dict(l.split(':', 1) for l in f if ':' in l)
+        except OSError:
+            return
+        name = st.get('Name', '').strip()
+        if int(st.get('Uid', '-1').split()[0]) != os.getuid() or name in PROTECTED or name in self.KEEP_RUNNING \
+                or ident[0] == os.getpid():
+            return
+        tree = [t for t in proc_tree(ident) if proc_id(t[0]) == t and t[0] != os.getpid()]
+        log('closed app still running, ending it:', name, 'and', len(tree) - 1, 'processes it started')
+        for pid, _ in tree:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+
+        def force():
+            for t in tree:
+                if proc_id(t[0]) == t:
+                    try:
+                        os.kill(t[0], signal.SIGKILL)
+                    except OSError:
+                        pass
+            return False
+        GLib.timeout_add_seconds(4, force)
+        return False
 
     def dock_click(self, key):
         ws = [w for w in self.win_list() if self.key_for(w) == key]

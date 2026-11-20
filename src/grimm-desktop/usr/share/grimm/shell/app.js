@@ -240,7 +240,8 @@ function settings(host) {
       head('Power', 'Battery, power mode and Performance Mode. Grimm OS turns Performance Mode on by itself only on very weak machines (2 GB of RAM or two CPU threads).');
       const prof = h('div'), bat = h('div');
       const r = [swRow('Performance Mode', 'No transitions or animations, and system stats update every 15 seconds instead of 5.', () => G.S.perfNow, v => set('perf', v)),
-        swRow('Reduce motion', 'Keep the look, drop the transitions', () => G.S.calm, v => set('calm', v))];
+        swRow('Reduce motion', 'Keep the look, drop the transitions', () => G.S.calm, v => set('calm', v)),
+        swRow('Quit apps when you close them', 'Apps that keep running in the background after you click ✕ (Claude, Discord, Brave) are closed fully, so they stop using memory.', () => G.S.quit !== false, v => set('quit', v))];
       main.append(prof, h('div', null, r), h('p', { class: 'note', text: G.S.lowSpec ? 'This machine counts as low-spec.' : 'This machine does not count as low-spec.' }), bat);
       syncs.push(() => r.forEach(x => x.sync()));
       const NAMES = { 'power-saver': 'Saver', balanced: 'Balanced', performance: 'Fast' };
