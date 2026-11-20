@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.4'
+VERSION = '0.9.5'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -477,6 +477,7 @@ class Shell:
         self.read_volume()
         self.read_bright()
         self.apply_night()
+        self.ensure_locker()
         self.archiver_default()
         self.apply_theme_files()
         # xrender (CPU compositing): verified that the WebKit panels show and hide correctly with it. With glx,
@@ -906,6 +907,37 @@ class Shell:
             return
         self.notify(title, '%d%%' % pct, 'low', icon, 'Grimm OSD',
                     ('string:x-dunst-stack-tag:grimm-osd', 'int:value:%d' % pct))
+
+    def ensure_locker(self):
+        """xss-lock is started once, at login (grimm-start). If it runs an older locker command (a package update
+        since login), restart it with the current one, so a fix to locking applies without logging out."""
+        if LIVE or not have('xss-lock') or not os.environ.get('DISPLAY'):
+            return
+        want = '/usr/lib/grimm/grimm-lock'
+        stale, current = [], False
+        for pid in os.listdir('/proc'):
+            if not pid.isdigit():
+                continue
+            try:
+                if os.stat('/proc/' + pid).st_uid != os.getuid():
+                    continue
+                with open('/proc/%s/cmdline' % pid, 'rb') as f:
+                    argv = f.read().split(b'\0')
+            except OSError:
+                continue
+            if argv and os.path.basename(argv[0].decode(errors='replace')) == 'xss-lock':
+                if want.encode() in argv:
+                    current = True
+                else:
+                    stale.append(int(pid))
+        for pid in stale:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+        if stale and not current:
+            log('xss-lock ran an old locker; restarted with', want)
+            subprocess.Popen(['xss-lock', '--', want], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     def archiver_default(self):
         """Files (PCManFM) extracts archives only through the archiver named in libfm.conf, and an existing user's

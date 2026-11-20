@@ -9,7 +9,7 @@ sid=${XDG_SESSION_ID:-}
 if [ -n "$sid" ] && command -v loginctl >/dev/null 2>&1; then
   active() { [ "$(loginctl show-session "$sid" -p Active --value 2>/dev/null)" = yes ]; }
   i=0
-  while active && [ "$i" -lt 20 ]; do sleep 0.25; i=$((i + 1)); done  # the greeter takes the screen
+  while active && [ "$i" -lt 120 ]; do sleep 0.25; i=$((i + 1)); done  # the greeter takes the screen (up to 30 s on a slow start)
   n=0
   while ! active && [ "$n" -lt 172800 ]; do sleep 1; n=$((n + 1)); done  # until you unlock (gives up after 2 days)
 else
