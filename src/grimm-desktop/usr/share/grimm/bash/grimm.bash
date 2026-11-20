@@ -68,7 +68,11 @@ _grimm_qwrite() {  # name, uses (empty: delete), command
 }
 
 _grimm_q() {
-  local line=$1 verb rest
+  local line=$1 verb rest q rows
+  # Enter showed the rewritten line (_grimm_q '...'): put the typed one back in its place
+  printf -v q '%q' "$line"
+  rows=$(( (2 + 9 + ${#q} + ${COLUMNS:-80} - 1) / ${COLUMNS:-80} ))
+  printf '\e[%dA\r\e[J%s❯\e[0m %s\n' "$rows" "${_grimm_mark//[$'\001\002']/}" "$line"
   history -s -- "$line"  # history keeps what was typed (HISTIGNORE drops the _grimm_q line itself)
   verb=${line%%[[:space:]]*}; verb=${verb#,}; verb=${verb,,}
   rest=${line#"${line%%[[:space:]]*}"}; rest=${rest#"${rest%%[![:space:]]*}"}

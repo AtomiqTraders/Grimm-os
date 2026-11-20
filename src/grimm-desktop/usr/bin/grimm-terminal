@@ -787,7 +787,10 @@ class Window(Gtk.ApplicationWindow):
 
 class App(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
+        if os.environ.get('GRIMM_TERMINAL_ALONE'):  # tests: never hand off to the Rune already running
+            flags |= Gio.ApplicationFlags.NON_UNIQUE
+        super().__init__(application_id=APP_ID, flags=flags)
         self.theme = load_theme()
         self.zoom = 1.0
         self.dropwin = None
@@ -799,8 +802,9 @@ class App(Gtk.Application):
         settings = Gtk.Settings.get_default()
         settings.set_property('gtk-application-prefer-dark-theme', not self.theme.get('light'))
         self.apply_css()
+        # one above USER: the GTK theme file the Grimm shell writes (~/.config/gtk-3.0/gtk.css) styles every button
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.provider,
-                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         f = Gio.File.new_for_path(THEME_FILE)
         try:
             self.monitor = f.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
