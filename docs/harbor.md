@@ -32,3 +32,11 @@ the name "macOS". The arrangement and the feel are fair to borrow; the assets an
 3. Control Centre with elastic sliders; notification centre with the animated list.
 4. The Downloads stack.
 5. Settings switch, welcome-screen choice, Xvfb screenshots, then the website.
+
+## Ideas from trying a web macOS (2026-11-21)
+- Menu-bar menus instead of big panels: the clock opens a small menu (date, recent notifications, calendar);
+  Wi-Fi opens the network list, sound a slider, battery its status. Control Centre stays for everything at once.
+- The Grimm mark opens a system menu: About this computer, Settings, Lock, Sleep, Restart, Shut down.
+- Files on the desktop: ~/Desktop shown as icons on the wallpaper (top right, newest first), opened with a
+  double click, dragged to the dock's Downloads stack. Read with a file monitor, never polled.
+- Not possible here: an app's own File/Edit menus in the bar (X11 apps keep their menus in their windows).
