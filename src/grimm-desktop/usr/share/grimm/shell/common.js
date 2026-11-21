@@ -181,6 +181,8 @@ function applyLook(s) {
   if (s.pal) for (const k in s.pal) if (typeof s.pal[k] === 'string') r.style.setProperty('--' + (PAL_VARS[k] || k), s.pal[k]);
   const mode = s.lightNow ? 'light' : 'dark';
   if (r.dataset.mode !== mode) r.dataset.mode = mode;
+  const layout = ['harbor', 'atlas'].includes(s.layout) ? s.layout : 'grimm';  /* Atlas: graphite, flat, its own shapes (common.css) */
+  if (r.dataset.layout !== layout) r.dataset.layout = layout;
   document.body.classList.toggle('perf', !!s.perfNow);
   document.body.classList.toggle('calm', !!s.calm);
 }

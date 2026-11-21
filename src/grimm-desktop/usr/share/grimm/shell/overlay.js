@@ -269,10 +269,14 @@ function glassFor(s) {
 G.on('geom', g => { const r = document.documentElement.style;
   r.setProperty('--gx', -g.x + 'px'); r.setProperty('--gy', -g.y + 'px'); r.setProperty('--gw', g.sw + 'px'); r.setProperty('--gh', g.sh + 'px'); });
 function show(name) {
-  /* Harbor has its own Control Centre ('dash', #hcc in overlay-harbor.js), and the clock's menu ('clock') shows the
+  /* Harbor and Atlas have their own Control Centre ('dash', #hcc in overlay-harbor.js), and the clock's menu ('clock') shows the
      dashboard's calendar, notifications and to-do. The Grimm layout shows the whole dashboard at once. */
-  const isDash = name === 'dash' || name === 'clock', cc = name === 'dash' && !!G.S && G.S.layout === 'harbor';
-  $('#launcher').hidden = name !== 'launcher'; $('#dash').hidden = !isDash || cc; $('#hcc').hidden = !cc;  /* the window itself grows in (picom) */
+  const lay = G.S ? G.S.layout : 'grimm', bar = lay === 'harbor' || lay === 'atlas';  /* bar = the menu-bar-and-dock layouts */
+  const isDash = name === 'dash' || name === 'clock', cc = name === 'dash' && bar, sp = name === 'launcher' && lay === 'atlas';
+  $('#launcher').hidden = name !== 'launcher' || sp; $('#dash').hidden = !isDash || cc; $('#hcc').hidden = !cc;  /* the window itself grows in (picom) */
+  $('#spot').hidden = !sp; $('#pad').hidden = name !== 'apps';  /* Atlas: Spotlight and the app grid (overlay-harbor.js) */
+  if (sp) { openSpot(); return; }
+  if (name === 'apps') { openPad(); return; }
   $('#dash').dataset.mode = name === 'clock' ? 'clock' : 'full';
   if (name === 'clock') name = 'dash';
   if (name === 'launcher') {
@@ -296,9 +300,10 @@ document.addEventListener('keydown', e => {
   $('#q').focus();
 });
 /* the page is built before the window maps, so the search box gets its focus when the window does */
-addEventListener('focus', () => { if (!$('#launcher').hidden && !$('#apps').contains(document.activeElement)) $('#q').focus(); });
+addEventListener('focus', () => { if (!$('#launcher').hidden && !$('#apps').contains(document.activeElement)) $('#q').focus();
+  if (!$('#spot').hidden && spot.q) spot.q.focus(); if (!$('#pad').hidden && pad.q && !pad.grid.contains(document.activeElement)) pad.q.focus(); });
 G.on('panel', show);
-G.on('apps', a => { ST.apps = a; if (!$('#launcher').hidden) drawLauncher(); });
+G.on('apps', a => { ST.apps = a; if (!$('#launcher').hidden) drawLauncher(); if (!$('#spot').hidden) drawSpot(false); if (!$('#pad').hidden) drawPad(); });
 G.on('settings', s => glassFor(s));
 G.on('settings', () => { if (dash.sws) dash.sws.forEach(r => r.sync()); if (!$('#launcher').hidden) drawLauncher(); });
 G.on('net', drawNet);

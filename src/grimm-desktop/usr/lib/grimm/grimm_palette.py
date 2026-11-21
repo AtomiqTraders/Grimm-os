@@ -160,3 +160,23 @@ def scheme(hue, chroma, light):
     p['light'] = light
     p['hue'] = round(hue, 1)
     return p
+
+
+def graphite(light):
+    """Harbor's colours: neutral greys with one solid blue accent, the same in every wallpaper. Same keys as
+    scheme(); accent2 equals accent, so the gradients Grimm draws from the two become plain colour."""
+    if not light:
+        p = {'bg': '#1c1c1e', 'panel': '#242426', 'panel2': '#2c2c2e', 'panel3': '#3a3a3c', 'line': '#48484a',
+             'text': '#f5f5f7', 'muted': '#a1a1a6', 'accent': '#0a84ff', 'accent2': '#0a84ff', 'ink': '#ffffff',
+             'container': '#1d3554', 'oncontainer': '#d4e6ff', 'good': '#30d158', 'warn': '#ffd60a', 'bad': '#ff453a',
+             'sky1': '#141416', 'sky2': '#3a3a3e', 'ridge': '#2a2a2e', 'mtn': '#161618', 'snow': '#e6e6ea',
+             'ring': '#f2f2f5', 'disc': '#101012', 'cloud': '#4a4a4f'}
+    else:
+        p = {'bg': '#ececee', 'panel': '#fbfbfd', 'panel2': '#f2f2f4', 'panel3': '#e5e5ea', 'line': '#d1d1d6',
+             'text': '#1d1d1f', 'muted': '#6e6e73', 'accent': '#007aff', 'accent2': '#007aff', 'ink': '#ffffff',
+             'container': '#d8e9ff', 'oncontainer': '#003b80', 'good': '#28a745', 'warn': '#c98a00', 'bad': '#ff3b30',
+             'sky1': '#c9c9cf', 'sky2': '#f5f5f7', 'ridge': '#b4b4bb', 'mtn': '#6a6a72', 'snow': '#ffffff',
+             'ring': '#ffffff', 'disc': '#c4c4ca', 'cloud': '#ffffff'}
+    p['light'] = light
+    p['hue'] = 255.0
+    return p

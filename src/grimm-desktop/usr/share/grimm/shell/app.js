@@ -170,12 +170,14 @@ function settings(host) {
       } }, n));
       const quote = h('input', { id: 'quote', class: 'field', style: 'flex:1', maxlength: '80', 'aria-label': 'Desktop quote' }); quote.value = G.S.quote || '';
       const qform = h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); set('quote', quote.value.trim() || 'Better things are coming.'); } }, quote, h('button', { class: 'btn', type: 'submit', text: 'Save' }));
-      const layout = segRow('Layout', 'Grimm: floating islands along the top. Harbor: a menu bar at the top and a dock at the bottom.',
-        [['grimm', 'Grimm'], ['harbor', 'Harbor']], () => G.S.layout || 'grimm', v => set('layout', v));
+      const layout = segRow('Layout', 'Grimm: floating islands along the top. Harbor: a menu bar at the top and a dock at the bottom. Atlas: Harbor in graphite, with Spotlight and an app grid.',
+        [['grimm', 'Grimm'], ['harbor', 'Harbor'], ['atlas', 'Atlas']], () => G.S.layout || 'grimm', v => set('layout', v));
+      const colourBox = h('div', null, h('div', { class: 'accs' }, cBtns), cname);  /* Atlas is always graphite: no colour to pick */
+      const colourAtlas = h('p', { class: 'note', text: 'Atlas is graphite with a blue accent, whatever the wallpaper. Pick Grimm or Harbor to colour the desktop from your wallpaper.' });
       main.append(h('h2', { text: 'Layout' }), layout,
         h('h2', { text: 'Style' }), h('div', { class: 'mgrid' }, mcards),
         h('p', { class: 'note', style: 'margin-top:8px', text: 'Auto is light by day (07:00 to 18:00) and dark at night.' }),
-        h('h2', { text: 'Colour' }), h('div', { class: 'accs' }, cBtns), cname,
+        h('h2', { text: 'Colour' }), colourBox, colourAtlas,
         h('h2', { text: 'Wallpaper' }), h('div', { class: 'wgrid' }, wcards), wmsg,
         h('p', { class: 'note', style: 'margin-top:6px', text: 'Photos by NASA and others, all public domain or CC0. Click Your picture again to change it.' }),
         h('h2', { text: 'Window effects' }), h('div', null, fx),
@@ -190,6 +192,7 @@ function settings(host) {
           x.style.setProperty('--mp', m.panel); x.style.setProperty('--mt', m.text); x.style.setProperty('--ma', m.accent); x.style.setProperty('--ma2', m.accent2); });
         cBtns.forEach(b => { if (sw[b.dataset.v]) b.style.setProperty('--c', sw[b.dataset.v]); b.setAttribute('aria-pressed', String(color === b.dataset.v)); });
         cname.textContent = (COLORS.find(c => c[0] === color) || COLORS[0])[1];
+        colourBox.hidden = G.S.layout === 'atlas'; colourAtlas.hidden = G.S.layout !== 'atlas';
         wcards.forEach(c => { c.setAttribute('aria-pressed', String((G.S.wall || 'eclipse') === c.dataset.id));
           if (c.dataset.id === 'custom' && G.S.wallUri && c.pv.src !== G.S.wallUri) c.pv.replaceWith(c.pv = h('img', { alt: '', src: G.S.wallUri })); });
         wShow.sync(); fx.sync(); layout.sync();

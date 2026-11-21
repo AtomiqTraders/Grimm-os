@@ -1,13 +1,13 @@
 #!/usr/bin/python3
 """Send a command to the running Grimm shell.
 
-  grimmctl launcher | dash          toggle the launcher or dashboard
+  grimmctl launcher | dash | apps   toggle the launcher, dashboard or (Atlas) the app grid
   grimmctl open notes|calc|monitor|settings [section]
   grimmctl volume up|down|mute      (shows a popup)
   grimmctl bright up|down           screen brightness (shows a popup)
   grimmctl updates                  check for updates again
   grimmctl dnd                      Do Not Disturb on/off
-  grimmctl layout grimm|harbor      switch the desktop layout
+  grimmctl layout grimm|harbor|atlas  switch the desktop layout
   grimmctl reload                   restart the shell (apps keep running)
   grimmctl quit                     stop the shell
 """

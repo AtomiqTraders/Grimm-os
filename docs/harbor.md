@@ -46,3 +46,14 @@ the name "macOS". The arrangement and the feel are fair to borrow; the assets an
 - Files on the desktop: ~/Desktop shown as icons on the wallpaper (top right, newest first), opened with a
   double click, dragged to the dock's Downloads stack. Read with a file monitor, never polled.
 - Not possible here: an app's own File/Edit menus in the bar (X11 apps keep their menus in their windows).
+
+## Atlas, the third layout (2026-11-22)
+Sanskar found Harbor still felt like Grimm (same colours, launcher, buttons). Rather than change Harbor, its
+graphite version became a third layout, **Atlas**, and Harbor keeps Grimm's look with the bar and dock:
+- graphite palette (neutral greys, one blue accent) for everything, whatever the wallpaper; flat: no gradient,
+  no glow, rounded rectangles instead of capsules
+- red, yellow and green window buttons on the left, title in the middle
+- Spotlight instead of the launcher: one search field, results as an Animated List (ported from React Bits,
+  licence in /usr/share/doc/grimm-desktop/REACT-BITS-LICENSE)
+- an app grid (Launchpad) from the dock's All apps tile
+- the same bento Control Centre as Harbor

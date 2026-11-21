@@ -8,4 +8,8 @@ export GTK_OVERLAY_SCROLLING=0
 # the portal and keyring services start from systemd and D-Bus: give them the same name
 command -v dbus-update-activation-environment >/dev/null && dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP >/dev/null 2>&1
 mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/grimm"
-exec openbox --config-file /usr/share/grimm/openbox/rc.xml --startup /usr/lib/grimm/grimm-start
+# the shell keeps its own copy of rc.xml (the window-button order differs between the Grimm and Harbor layouts)
+rc=/usr/share/grimm/openbox/rc.xml
+own="${XDG_CONFIG_HOME:-$HOME/.config}/grimm/openbox-rc.xml"
+grep -q '</openbox_config>' "$own" 2>/dev/null && rc=$own
+exec openbox --config-file "$rc" --startup /usr/lib/grimm/grimm-start

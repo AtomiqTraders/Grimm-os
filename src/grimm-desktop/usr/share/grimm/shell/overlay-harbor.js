@@ -174,3 +174,138 @@ function hccSync() {
     hcc.mPrev.disabled = !m.prev; hcc.mNext.disabled = !m.next;
   }
 }
+
+/* ---------- Animated List (React Bits, by David Haz; MIT + Commons Clause, see
+   /usr/share/doc/grimm-desktop/REACT-BITS-LICENSE), ported to plain JS: rows pop in one after another on a
+   spring, and a ring glides between rows on a damped spring as the selection moves. The ring's spring runs
+   only until it settles; scrolling fades the edges of the list. ---------- */
+function animatedList(viewport) {
+  const track = h('div', { class: 'al-track' }), ring = h('div', { class: 'al-ring', 'aria-hidden': 'true' });
+  viewport.classList.add('al-vp'); viewport.replaceChildren(track, ring);
+  const els = new Map(); let items = [], sel = -1, raf = 0, last = 0;
+  const m = { y: 0, h: 0, vy: 0, vh: 0, ty: 0, th: 0, ready: false };
+  const still = () => document.body.classList.contains('perf') || document.body.classList.contains('calm');
+  const paint = () => { ring.style.transform = `translate3d(0,${m.y.toFixed(2)}px,0)`; ring.style.height = m.h.toFixed(2) + 'px'; };
+  const step = t => {  /* the same damped spring as the original (omega, zeta), stepped per frame until it rests */
+    const dt = Math.min(1 / 30, (t - last) / 1000 || 1 / 60); last = t;
+    const w = 24, z = 0.74;
+    m.vy += (w * w * (m.ty - m.y) - 2 * z * w * m.vy) * dt; m.vh += (w * w * (m.th - m.h) - 2 * z * w * m.vh) * dt;
+    m.y += m.vy * dt; m.h += m.vh * dt;
+    if (Math.abs(m.ty - m.y) > 0.05 || Math.abs(m.th - m.h) > 0.05 || Math.abs(m.vy) + Math.abs(m.vh) > 0.5) raf = requestAnimationFrame(step);
+    else { m.y = m.ty; m.h = m.th; m.vy = m.vh = 0; raf = 0; }
+    paint();
+  };
+  const fades = () => {
+    const top = viewport.scrollTop, rest = viewport.scrollHeight - viewport.clientHeight - top;
+    viewport.style.setProperty('--fade-t', Math.min(28, top) + 'px'); viewport.style.setProperty('--fade-b', Math.min(28, Math.max(0, rest)) + 'px');
+  };
+  viewport.addEventListener('scroll', fades, { passive: true });
+  const api = {
+    get selected() { return sel; },
+    set(list, entrance) {
+      items = list; const keep = new Set(list.map(i => i.id));
+      for (const [id, el] of els) if (!keep.has(id)) { el.remove(); els.delete(id); }
+      let order = 0;
+      const rowsNow = list.map((it, i) => {
+        let el = els.get(it.id), fresh = !el || entrance;
+        if (!el) {
+          el = h('button', { class: 'al-item', type: 'button' }, h('span', { class: 'al-lead' }, it.lead), h('span', { class: 'al-text' },
+            h('b', { class: 'al-title', text: it.title }), it.sub ? h('small', { class: 'al-desc', text: it.sub }) : null),
+            h('span', { class: 'al-meta', text: it.meta || '' }), h('i', { class: 'al-rim', 'aria-hidden': 'true' }));
+          els.set(it.id, el);
+        }
+        el.onclick = () => it.fn(); el.onmousemove = () => { if (sel !== i) api.select(i); };
+        el.querySelector('.al-meta').textContent = it.meta || '';  /* a kept row may have been first before */
+        if (fresh && !still()) {  /* below and small, then up into place, each a little after the one before */
+          el.dataset.state = 'below'; el.style.transitionDelay = '';
+          const d = entrance ? Math.min(order++, 8) * 0.035 : 0;
+          requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transitionDelay = d ? `${d}s, ${d}s, 0s` : ''; el.dataset.state = 'in'; }));
+        } else el.dataset.state = 'in';
+        return el;
+      });
+      track.replaceChildren(...rowsNow);
+      viewport.scrollTop = 0; m.ready = false; api.select(list.length ? 0 : -1); fades();
+    },
+    select(i) {
+      sel = Math.max(-1, Math.min(items.length - 1, i));
+      const rowsNow = [...track.children];
+      rowsNow.forEach((r, j) => { if (j === sel) r.dataset.selected = ''; else delete r.dataset.selected; });
+      const el = rowsNow[sel];
+      if (!el) { ring.style.opacity = '0'; return; }
+      ring.style.opacity = '1'; m.ty = el.offsetTop; m.th = el.offsetHeight;
+      const vt = viewport.scrollTop, vb = vt + viewport.clientHeight;
+      if (m.ty < vt) viewport.scrollTop = m.ty - 6; else if (m.ty + m.th > vb) viewport.scrollTop = m.ty + m.th - viewport.clientHeight + 6;
+      if (!m.ready || still()) { m.y = m.ty; m.h = m.th; m.vy = m.vh = 0; m.ready = true; cancelAnimationFrame(raf); raf = 0; paint(); return; }
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+    },
+    move(d) { if (items.length) api.select(sel < 0 ? 0 : sel + d); },
+    activate() { const it = items[sel]; if (it) it.fn(); },
+  };
+  return api;
+}
+
+/* ---------- Spotlight: Harbor's launcher. One search field, the results as an Animated List ---------- */
+const spot = {};
+function buildSpot() {
+  spot.q = h('input', { id: 'sq', type: 'search', placeholder: 'Spotlight Search', 'aria-label': 'Search apps, settings, sums, > commands, ? the web', autocomplete: 'off', spellcheck: 'false' });
+  spot.list = h('div', { class: 'spot-list', role: 'listbox', 'aria-label': 'Results' });
+  spot.head = h('div', { class: 'spot-head' });
+  $('#spot').append(h('label', { class: 'spot-bar' }, icon('search'), spot.q), spot.head, spot.list);
+  spot.al = animatedList(spot.list);
+  spot.q.addEventListener('input', () => drawSpot(false));
+  spot.q.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { spot.al.move(e.key === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
+    else if (e.key === 'Enter') spot.al.activate();
+  });
+}
+function drawSpot(entrance) {
+  const raw = spot.q.value.trim(), q = raw.toLowerCase(), apps = (ST && ST.apps) || [];
+  const appItem = a => ({ id: 'app:' + a.key, lead: appImg(a), title: a.name, sub: 'Application', meta: '', fn: () => launch(a.key) });
+  let list;
+  if (!q) {  /* nothing typed: what you open most, then the rest of the dock's apps */
+    const byKey = Object.fromEntries(apps.map(a => [a.key, a]));
+    const seen = new Set(), pick = [];
+    for (const k of [...freq, ...(G.S.pinned || [])]) if (byKey[k] && !seen.has(k)) { seen.add(k); pick.push(byKey[k]); }
+    list = pick.slice(0, 8).map(appItem);
+    spot.head.textContent = list.length ? 'Suggestions' : '';
+  } else {
+    const acts = actionRows(raw).map((r, i) => ({ id: 'act:' + r.label, lead: icon(r.ic), title: r.label, sub: r.sub || 'Action', fn: () => { r.fn(); hide(); } }));
+    const found = /^[>?]/.test(raw) ? [] : apps.filter(a => a.name.toLowerCase().includes(q) || a.kw.includes(q))
+      .sort((a, b) => a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q) || a.name.localeCompare(b.name));
+    list = [...found.slice(0, 12).map(appItem), ...acts];
+    if (!list.length) list.push({ id: 'web', lead: icon('globe'), title: 'Search the web for “' + raw + '”', sub: 'DuckDuckGo', fn: () => { G.call('web.search', { q: raw }); hide(); } });
+    spot.head.textContent = found.length ? 'Top hits' : 'Suggestions';
+  }
+  if (list[0]) list[0].meta = '↵';
+  spot.al.set(list, entrance);
+}
+function openSpot() {
+  if (!spot.q) buildSpot();
+  spot.q.value = ''; drawSpot(true); spot.q.focus();
+  G.call('apps.frequent').then(f => { if (String(f) === String(freq)) return; freq = f; if (!spot.q.value) drawSpot(false); }).catch(() => {});
+}
+
+/* ---------- the app grid (Launchpad): every app, big, over the dimmed wallpaper; type to filter ---------- */
+const pad = { tiles: new Map() };
+function buildPad() {
+  pad.q = h('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search apps', autocomplete: 'off', spellcheck: 'false' });
+  pad.grid = h('div', { class: 'pad-grid' });
+  $('#pad').append(h('label', { class: 'pad-search' }, icon('search'), pad.q), pad.grid);
+  pad.q.addEventListener('input', drawPad);
+  pad.q.addEventListener('keydown', e => { if (e.key === 'Enter') { const f = pad.grid.querySelector('button'); if (f) f.click(); } });
+  $('#pad').addEventListener('click', e => { if (e.target === $('#pad') || e.target === pad.grid) hide(); });  /* a click on the empty space closes it */
+}
+function drawPad() {
+  const q = pad.q.value.trim().toLowerCase(), apps = (ST && ST.apps) || [];
+  if (pad.tiles.apps !== apps) { pad.tiles.clear(); pad.tiles.apps = apps; }
+  const shown = apps.filter(a => !q || a.name.toLowerCase().includes(q) || a.kw.includes(q));
+  pad.grid.replaceChildren(...shown.map(a => {
+    if (!pad.tiles.has(a.key)) pad.tiles.set(a.key, h('button', { class: 'pad-app', title: a.name.length > 22 ? a.name : null, onclick: () => launch(a.key) }, appImg(a), h('span', { text: a.name })));
+    return pad.tiles.get(a.key);
+  }));
+  if (!shown.length) pad.grid.append(h('p', { class: 'note', text: 'No apps match “' + pad.q.value.trim() + '”.' }));
+}
+function openPad() {
+  if (!pad.q) buildPad();
+  pad.q.value = ''; drawPad(); pad.grid.scrollTop = 0; replay(pad.grid, 'pad-in'); pad.q.focus();
+}

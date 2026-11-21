@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.7~harbor2'
+VERSION = '0.9.7~harbor3'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -62,10 +62,11 @@ BAR_H, DOCK_W, GAP = 54, 0, 8  # floating islands: 8 + 38 + 8 px at the top, no 
 # The space each desktop layout keeps free of app windows (top, bottom). The desktop window declares it as a strut
 # (_NET_WM_STRUT_PARTIAL), which Openbox applies at once, so switching layouts needs no logout; rc.xml's <margins>
 # stay at 0. Grimm: the floating islands. Harbor: a 30 px menu bar and a dock floating 8 px above the bottom edge.
-LAYOUTS = {'grimm': (BAR_H, 0), 'harbor': (30, 84)}
-LAYOUT_PAGES = {'grimm': 'desktop.html', 'harbor': 'desktop-harbor.html'}
-LAYOUT_PICOM = {'grimm': 'picom.conf', 'harbor': 'picom-harbor.conf'}  # window motion toward each layout's dock
-HARBOR_CC_H, HARBOR_MEDIA_H = 516, 66  # Harbor's Control Centre: its bento's height, and the now-playing card's
+# Atlas: Harbor's bar and dock in graphite, with Spotlight, an app grid and red/yellow/green window buttons.
+LAYOUTS = {'grimm': (BAR_H, 0), 'harbor': (30, 84), 'atlas': (30, 84)}
+LAYOUT_PAGES = {'grimm': 'desktop.html', 'harbor': 'desktop-harbor.html', 'atlas': 'desktop-harbor.html'}
+LAYOUT_PICOM = {'grimm': 'picom.conf', 'harbor': 'picom-harbor.conf', 'atlas': 'picom-harbor.conf'}  # window motion toward each layout's dock
+HARBOR_CC_H, HARBOR_MEDIA_H = 516, 66  # Harbor's and Atlas's Control Centre: its bento's height, and the now-playing card's
 
 DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'grimm-terminal.desktop', 'org.xfce.mousepad.desktop',
                   'grimm:settings']
@@ -530,10 +531,10 @@ class Shell:
 
     def palette(self):
         """The colours of everything (grimm_palette.scheme), from the wallpaper's colour or a fixed one."""
-        src = self.color_source()
-        key = (src, self.light_now())
+        src, atlas = self.color_source(), self.s.get('layout') == 'atlas'  # Atlas: graphite, whatever the wallpaper
+        key = (src, self.light_now(), atlas)
         if getattr(self, '_pal_key', None) != key:
-            self._pal_key, self._pal = key, P.scheme(src[0], src[1], key[1])
+            self._pal_key, self._pal = key, P.graphite(key[1]) if atlas else P.scheme(src[0], src[1], key[1])
         return self._pal
 
     def wall_source(self):
@@ -591,7 +592,8 @@ class Shell:
             wall_uri = GLib.filename_to_uri(custom, None) + '?' + str(int(os.path.getmtime(custom)))
         pal, src = self.palette(), self.color_source()
         # a few colours of both styles, for the Dark / Light / Auto previews in Settings
-        modes = {m: {k: P.scheme(src[0], src[1], m == 'light')[k] for k in ('panel', 'panel3', 'text', 'accent', 'accent2')}
+        look = (lambda light: P.graphite(light)) if self.s.get('layout') == 'atlas' else (lambda light: P.scheme(src[0], src[1], light))
+        modes = {m: {k: look(m == 'light')[k] for k in ('panel', 'panel3', 'text', 'accent', 'accent2')}
                  for m in ('dark', 'light')}
         return dict(self.s, perfNow=perf, nightNow=self.night_now(), lowSpec=self.low_spec, live=LIVE,
                     wallUri=wall_uri, wallSrc=self.wall_src(), wallBlur=self.wall_blur, lightNow=pal['light'],
@@ -728,27 +730,39 @@ class Shell:
                 '#928da8': muted, '#8f6ff7': accent, '#c9bdf9': accent, '#ebe9f3': text, '#ffffff': ink, '#fd7273': pal['bad']}
         recolour = lambda t: re.sub(r'#[0-9a-fA-F]{6}', lambda m: cmap.get(m.group(0).lower(), m.group(0)), t)
         share = os.path.normpath(os.path.join(SHELL_DIR, '..', '..'))
-        jobs = [(os.path.join(share, 'themes', 'Grimm', 'openbox-3', 'themerc'),
-                 os.path.join(GLib.get_user_data_dir(), 'themes', 'Grimm', 'openbox-3', 'themerc'), ['openbox', '--reconfigure']),
-                (os.path.join(share, 'grimm', 'dunstrc'), os.path.join(CONF_DIR, 'dunstrc'), None)]
-        # the round title-bar buttons live beside the theme that Openbox loads
+        atlas = self.s.get('layout') == 'atlas'
+        # Openbox always loads the theme named Grimm; in Atlas its files come from the Atlas theme (traffic-light
+        # buttons on the left). The button order is rc.xml's <titleLayout>, so the shell keeps its own copy of rc.xml
+        # (grimm-session starts Openbox with it; a session started before the copy existed needs one new login).
+        title = lambda t: re.sub(r'<titleLayout>\w*</titleLayout>', '<titleLayout>%s</titleLayout>' % ('CIML' if atlas else 'LIMC'), t)
+        jobs = [(os.path.join(share, 'themes', 'Atlas' if atlas else 'Grimm', 'openbox-3', 'themerc'),
+                 os.path.join(GLib.get_user_data_dir(), 'themes', 'Grimm', 'openbox-3', 'themerc'), ['openbox', '--reconfigure'], recolour),
+                (os.path.join(share, 'grimm', 'dunstrc'), os.path.join(CONF_DIR, 'dunstrc'), None, recolour),
+                (os.path.join(share, 'grimm', 'openbox', 'rc.xml'), os.path.join(CONF_DIR, 'openbox-rc.xml'), ['openbox', '--reconfigure'], title)]
+        # the title-bar buttons live beside the theme that Openbox loads (and an Atlas button left behind would win)
         obsrc, obdst = os.path.dirname(jobs[0][0]), os.path.dirname(jobs[0][1])
-        for name in os.listdir(obsrc) if os.path.isdir(obsrc) else ():
-            if name.endswith('.xbm'):
+        names = [n for n in os.listdir(obsrc) if n.endswith('.xbm')] if os.path.isdir(obsrc) else []
+        for name in os.listdir(obdst) if names and os.path.isdir(obdst) else ():
+            if name.endswith('.xbm') and name not in names:
                 try:
-                    with open(os.path.join(obsrc, name), 'rb') as f:
-                        data = f.read()
-                    dst = os.path.join(obdst, name)
-                    if not os.path.exists(dst) or open(dst, 'rb').read() != data:
-                        os.makedirs(obdst, exist_ok=True)
-                        with open(dst, 'wb') as f:
-                            f.write(data)
+                    os.remove(os.path.join(obdst, name))
                 except OSError as e:
                     log('theme file', name, e)
-        for src, dst, after in jobs:
+        for name in names:
+            try:
+                with open(os.path.join(obsrc, name), 'rb') as f:
+                    data = f.read()
+                dst = os.path.join(obdst, name)
+                if not os.path.exists(dst) or open(dst, 'rb').read() != data:
+                    os.makedirs(obdst, exist_ok=True)
+                    with open(dst, 'wb') as f:
+                        f.write(data)
+            except OSError as e:
+                log('theme file', name, e)
+        for src, dst, after, change in jobs:
             try:
                 with open(src, encoding='utf-8') as f:
-                    out = recolour(f.read())
+                    out = change(f.read())
                 try:
                     with open(dst, encoding='utf-8') as f:
                         if f.read() == out:
@@ -1423,10 +1437,12 @@ class Shell:
         r = self.monitor_rect()
         top_h, bottom_h = self.reserved()
         free = r.height - top_h - bottom_h
-        if self.s.get('layout') == 'harbor':
-            if panel == 'launcher':  # search in the middle of the screen, a little above centre
-                w, h = 640, min(480, free - 2 * GAP)
+        if self.s.get('layout') in ('harbor', 'atlas'):  # the bar-and-dock layouts
+            if panel == 'launcher':  # search in the middle of the screen, a little above centre (Atlas: Spotlight)
+                w, h = (680, min(430, free - 2 * GAP)) if self.s['layout'] == 'atlas' else (640, min(480, free - 2 * GAP))
                 return r.x + (r.width - w) // 2, r.y + top_h + max(GAP, free // 7), w, h
+            if panel == 'apps':  # the app grid (Launchpad) fills the space between the menu bar and the dock
+                return r.x, r.y + top_h, r.width, free  # (Openbox keeps a normal window off the struts anyway)
             if panel == 'clock':  # the clock's menu: calendar, notifications, to-do
                 w, h = 360, min(600, free - 2 * GAP)
                 return r.x + r.width - w - GAP, r.y + top_h + 6, w, h
@@ -1439,7 +1455,7 @@ class Shell:
         w, h = 380, min(760, free - 2 * GAP)
         return r.x + r.width - w - GAP, top, w, h
 
-    # ---------- desktop layouts (Grimm, Harbor)
+    # ---------- desktop layouts (Grimm, Harbor, Atlas)
     def reserved(self):
         return LAYOUTS.get(self.s.get('layout'), LAYOUTS['grimm'])
 
@@ -1472,7 +1488,7 @@ class Shell:
             GLib.timeout_add(400, lambda: self.apply_effects() and False)
         page = LAYOUT_PAGES.get(self.s['layout'], 'desktop.html')
         self.desk_view.load_uri(self.page_uri(page, win='desktop'))
-        self.apply_app_theme(self.palette())  # the drop-down terminal hangs under the new top bar
+        self.look_changed()  # Atlas is graphite with its own window buttons; also moves the drop-down terminal
 
     def toggle_overlay(self, panel):
         if panel is None:
@@ -2495,7 +2511,7 @@ class Shell:
         if not words:
             return
         cmd = words[0]
-        if cmd in ('launcher', 'dash'):
+        if cmd in ('launcher', 'dash', 'apps'):  # apps: Atlas's app grid
             self.toggle_overlay(cmd)
         elif cmd == 'open' and len(words) > 1:
             self.open_builtin(words[1], words[2] if len(words) > 2 else None)

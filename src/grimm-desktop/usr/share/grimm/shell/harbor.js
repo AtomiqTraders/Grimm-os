@@ -55,7 +55,7 @@ let dockKeys = null;
 function renderDock(items) {
   const seen = dockKeys, firstOpen = items.findIndex(it => !it.pinned);
   dockKeys = new Set(items.map(it => it.key));
-  const all = h('button', { class: 'dk', id: 'allApps', 'data-label': 'All apps', 'aria-label': 'All apps', onclick: () => panel('launcher') },
+  const all = h('button', { class: 'dk', id: 'allApps', 'data-label': 'All apps', 'aria-label': 'All apps', onclick: () => panel(G.S.layout === 'atlas' ? 'apps' : 'launcher') },
     h('span', { class: 'ai' }, icon('grid')));
   const tiles = items.flatMap((it, i) => {
     const label = it.name + (it.running > 1 ? ' (' + it.running + ' windows)' : '');
