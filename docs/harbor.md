@@ -1,0 +1,34 @@
+# Harbor: a second desktop layout for Grimm OS
+
+A Mac-like arrangement offered beside the Grimm layout (which stays exactly as it is), chosen in Settings.
+Plain JavaScript and CSS like the rest of the shell; no React. Grimm's rules still hold: nothing animates
+while idle, no live blur (WebKit draws on the CPU), every motion answers something the user did.
+
+Not Apple's: no Apple logo, fonts (San Francisco is licensed for Apple devices only), wallpapers, icons or
+the name "macOS". The arrangement and the feel are fair to borrow; the assets and the name are not.
+
+## Layout
+- A slim menu bar along the top (about 28 px): the Grimm mark (opens the launcher), the active app's name,
+  then on the right status icons, the clock and the Control Centre button.
+- A dock centred along the bottom, floating, with magnification.
+- Openbox margins: top for the menu bar, bottom for the dock (the Grimm layout reserves only the top 54 px).
+  The shell will write the margins for the chosen layout and reconfigure Openbox.
+
+## Components (picked from React Bits, rebuilt in our own code; React Bits' licence has a Commons
+## Clause, so nothing is copied)
+- **Dock**: magnification by mouse distance (a cosine bell), slots widen so neighbours make room, a launch
+  bounce. Prototype already on this branch (written for the top dock; Harbor flips it to grow upwards).
+- **Elastic Slider**: Control Centre volume and brightness stretch like rubber past their ends and spring back.
+- **Animated List**: the notification centre and the search results spring in row by row; a highlight
+  glides between rows with the arrow keys.
+- **Folder**: a Downloads stack at the dock's right end; clicking it fans out the newest files.
+- **Glass Surface (look only)**: menu bar, dock and panels as liquid glass, made from Grimm's pre-blurred
+  wallpaper plus a bright rim and inner highlight. No backdrop-filter, no SVG displacement.
+
+## Order of work
+1. A `layout` setting (grimm | harbor) through SETTING_KEYS; desktop-harbor.html chosen by the shell;
+   Openbox margins per layout.
+2. Menu bar and bottom dock (with the magnification moved over from the prototype).
+3. Control Centre with elastic sliders; notification centre with the animated list.
+4. The Downloads stack.
+5. Settings switch, welcome-screen choice, Xvfb screenshots, then the website.
