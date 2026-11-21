@@ -5,7 +5,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); D=$(cd "$HERE/../../src/grimm-desktop" && pwd); out=$1; mkdir -p "$out"
 T=$(mktemp -d); RT=/run/user/$(id -u)/gisl-$$; mkdir -p "$T/cfg/grimm" "$T/cache" "$RT"; chmod 700 "$RT"
-printf '{"mode":"dark","color":"wallpaper","wall":"aurora","effects":true}' > "$T/cfg/grimm/settings.json"; date > "$T/cfg/grimm/welcome-done"
+printf '{"mode":"dark","color":"wallpaper","wall":"starlake","effects":true}' > "$T/cfg/grimm/settings.json"; date > "$T/cfg/grimm/welcome-done"
 SCR=:$(( 90 + $$ % 9 ))
 export DISPLAY=$SCR XDG_CONFIG_HOME=$T/cfg XDG_CACHE_HOME=$T/cache XDG_RUNTIME_DIR=$RT GRIMM_SHELL_DIR=$D/usr/share/grimm/shell PATH=$HERE/demobin:$D/usr/bin:$PATH
 Xvfb "$SCR" -screen 0 1600x900x24 >/dev/null 2>&1 & XV=$!; sleep 1

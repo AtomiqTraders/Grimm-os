@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.7~harbor3'
+VERSION = '0.9.7~harbor4'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -83,9 +83,11 @@ CAT_MAP = [('web', {'X-Grimm-Web'}), ('dev', {'Development'}),
            ('util', {'Utility', 'Accessories'})]
 HIDE_IDS = {'install-debian.desktop', 'calamares.desktop', 'debian-xterm.desktop', 'debian-uxterm.desktop',
             'openbox.desktop', 'lxpolkit.desktop', 'pcmanfm-desktop-pref.desktop'}
-WALLPAPERS = ('eclipse', 'aurora', 'ember', 'neon', 'lake', 'mist')  # bundled photos, usr/share/grimm/walls
+WALLPAPERS = ('eclipse', 'nebula', 'starlake', 'beacon', 'fjord', 'lake', 'mist', 'pines', 'dusk')  # bundled photos, usr/share/grimm/walls
+RETIRED_WALLS = {'aurora': 'starlake', 'ember': 'nebula', 'neon': 'beacon'}  # dropped in 0.9.7, and what replaces each
+LAYOUT_WALLS = {'grimm': 'eclipse', 'harbor': 'beacon', 'atlas': 'pines'}  # each layout's own wallpaper
 WALLS = WALLPAPERS + ('art', 'custom')
-OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # theme names before 0.4
+OLD_SKINS = {'dark': 'eclipse', 'cyber': 'beacon', 'light': 'lake'}  # theme names before 0.4
 SETTING_KEYS = {'mode': str, 'color': str, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
                 'wall': str, 'widget': str, 'effects': bool, 'quit': bool, 'layout': str}
 WIDGET_PARTS = ('hello', 'clock', 'date', 'quote', 'cpu', 'ram', 'disk')  # the desktop widget; '' hides it
@@ -513,6 +515,7 @@ class Shell:
             if raw.get('accent'):
                 hue = P.hex_to_oklch(raw['accent'])[2]
                 d['color'] = min(P.PRESETS, key=lambda n: min(abs(P.PRESETS[n][0] - hue), 360 - abs(P.PRESETS[n][0] - hue)))
+        d['wall'] = RETIRED_WALLS.get(d['wall'], d['wall'])
         for k, ok in SETTING_CHOICES.items():
             if d[k] not in ok:
                 d[k] = ok[0]
@@ -1479,6 +1482,12 @@ class Shell:
             log('struts', e)
         return False
 
+    def layout_wall(self, new):
+        """Each layout has its own wallpaper (LAYOUT_WALLS): switching brings it along, unless you picked another."""
+        old = self.s.get('layout')
+        if new != old and self.s['wall'] == LAYOUT_WALLS.get(old) and new in LAYOUT_WALLS:
+            self.s['wall'] = LAYOUT_WALLS[new]  # layout_changed() recolours with it
+
     def layout_changed(self):
         self.hide_overlay()
         self.set_struts()
@@ -1626,6 +1635,8 @@ class Shell:
             raise ValueError('Bad setting')
         if k in SETTING_CHOICES and v not in SETTING_CHOICES[k]:
             raise ValueError('Bad value for ' + k)
+        if k == 'layout':
+            self.layout_wall(v)
         if k == 'widget':  # keep the parts in their fixed order, drop anything unknown
             v = ','.join(p for p in WIDGET_PARTS if p in v.split(','))
         self.s[k] = v[:80] if isinstance(v, str) else v
@@ -2539,6 +2550,7 @@ class Shell:
                 self.notify('Do Not Disturb is off', '', 'low', 'notifications')
         elif cmd == 'layout' and len(words) > 1 and words[1] in LAYOUTS:
             if self.s.get('layout') != words[1]:
+                self.layout_wall(words[1])
                 self.s['layout'] = words[1]
                 self.save_settings()
                 self.layout_changed()

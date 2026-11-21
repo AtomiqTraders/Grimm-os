@@ -15,8 +15,9 @@ PRESETS = {
 DEFAULT_SOURCE = PRESETS['violet']  # Grimm's own colour, used when a wallpaper has no real colour (the eclipse)
 # The bundled wallpapers ship with a hand-picked colour each (like macOS): chosen for their mood, and so the six
 # looks differ. Your own pictures get theirs picked by source_from_file().
-WALL_SOURCES = {'eclipse': (300.0, 0.15), 'aurora': (158.0, 0.13), 'ember': (62.0, 0.14),
-                'neon': (350.0, 0.15), 'lake': (250.0, 0.13), 'mist': (192.0, 0.08)}
+WALL_SOURCES = {'eclipse': (300.0, 0.15), 'nebula': (52.0, 0.14), 'starlake': (262.0, 0.10),
+                'beacon': (240.0, 0.13), 'fjord': (225.0, 0.08), 'lake': (250.0, 0.13), 'mist': (192.0, 0.08),
+                'pines': (200.0, 0.05), 'dusk': (285.0, 0.09)}
 
 
 # ---------------------------------------------------------------- colour maths (sRGB <-> OKLab <-> OKLCH)

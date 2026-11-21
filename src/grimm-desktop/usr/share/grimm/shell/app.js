@@ -104,7 +104,8 @@ function monitor() {
 }
 
 /* The current wallpaper as a CSS background: a bundled photo, your own picture, or the illustrated eclipse */
-const PHOTOS = ['eclipse', 'aurora', 'ember', 'neon', 'lake', 'mist'];
+const PHOTOS = ['eclipse', 'nebula', 'starlake', 'beacon', 'fjord', 'lake', 'mist', 'pines', 'dusk'];
+const PHOTO_NAMES = { starlake: 'Star lake' };
 function wallBg(thumb) {
   const w = G.S.wall || 'eclipse';
   if (PHOTOS.includes(w)) return 'url("../walls/' + w + (thumb ? '-thumb' : '') + '.jpg")';
@@ -150,7 +151,7 @@ function settings(host) {
       const COLORS = [['wallpaper', 'From your wallpaper'], ['violet', 'Violet'], ['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['pink', 'Pink']];
       const cname = h('p', { class: 'cname' });
       const cBtns = COLORS.map(([id, n]) => h('button', { class: 'acc' + (id === 'wallpaper' ? ' own' : ''), 'data-v': id, title: n, 'aria-label': n, onclick: () => set('color', id) }));
-      const walls = [...PHOTOS.map(id => [id, id[0].toUpperCase() + id.slice(1)]), ['art', 'Grimm art'], ['custom', 'Your picture']];
+      const walls = [...PHOTOS.map(id => [id, PHOTO_NAMES[id] || id[0].toUpperCase() + id.slice(1)]), ['art', 'Grimm art'], ['custom', 'Your picture']];
       const wmsg = h('p', { class: 'note' });
       const wcards = walls.map(([id, n]) => {
         const pv = id === 'art' ? h('i', { class: 'art' }) : id === 'custom' ? h('i', { class: 'pick' }, icon('dl')) : h('img', { alt: '', src: '../walls/' + id + '-thumb.jpg' });

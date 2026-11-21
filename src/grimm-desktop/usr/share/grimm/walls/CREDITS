@@ -1,24 +1,30 @@
 Grimm OS wallpapers. All are public domain or CC0: free to use, change and share.
+Each layout has its own: Grimm eclipse, Harbor beacon, Atlas pines (LAYOUT_WALLS in grimm-shell.py).
 
-eclipse.jpg
+eclipse.jpg (Grimm)
   "2017 Total Solar Eclipse (AFRC2017-0233-008)"
   NASA Armstrong Flight Research Center / NASA/Carla Thomas. Public domain.
   https://commons.wikimedia.org/wiki/File:2017_Total_Solar_Eclipse_(AFRC2017-0233-008).jpg
 
-aurora.jpg
-  "ISS-39 Aurora Borealis over northeastern Kazakhstan"
-  NASA. Public domain.
-  https://commons.wikimedia.org/wiki/File:ISS-39_Aurora_Borealis_over_northeastern_Kazakhstan.jpg
+nebula.jpg (Grimm)
+  "NASA's Webb Reveals Cosmic Cliffs, Glittering Landscape of Star Birth" (the Carina Nebula)
+  NASA, ESA, CSA, STScI (James Webb Space Telescope). Public domain.
+  https://commons.wikimedia.org/wiki/File:NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs,_Glittering_Landscape_of_Star_Birth.jpg
 
-ember.jpg
-  "ISS-62 City lights of Mumbai to Goa, India"
-  NASA. Public domain.
-  https://commons.wikimedia.org/wiki/File:ISS-62_City_lights_of_Mumbai_to_Goa,_India.jpg
+starlake.jpg (Grimm)
+  "Stars and Milky Way over Åbyfjorden 8"
+  W.carter. CC0.
+  https://commons.wikimedia.org/wiki/File:Stars_and_Milky_Way_over_%C3%85byfjorden_8.jpg
 
-neon.jpg
-  "ISS-53 New York City, Night Lights"
-  NASA. Public domain.
-  https://commons.wikimedia.org/wiki/File:ISS-53_New_York_City,_Night_Lights.jpg
+beacon.jpg (Harbor)
+  "Night before the arrival (Unsplash)"
+  Dmitry Pavlov. CC0.
+  https://commons.wikimedia.org/wiki/File:Night_before_the_arrival_(Unsplash).jpg
+
+fjord.jpg (Harbor)
+  "Brofjorden at Loddebo"
+  W.carter. CC0.
+  https://commons.wikimedia.org/wiki/File:Brofjorden_at_Loddebo.jpg
 
 lake.jpg
   "Landscape-mountains-nature-lake (24326735085)"
@@ -29,3 +35,13 @@ mist.jpg
   "Lake Mountain Landscape"
   Bonnie Moreland. CC0.
   https://commons.wikimedia.org/wiki/File:Lake_Mountain_Landscape.jpg
+
+pines.jpg (Atlas)
+  "Misty forest 1 Whatcom County"
+  U.S. Department of Agriculture. CC0.
+  https://commons.wikimedia.org/wiki/File:Misty_forest_1_Whatcom_County.jpg
+
+dusk.jpg (Atlas)
+  "Clouds over Silverthorne mountains (Unsplash)"
+  Nathan Anderson. CC0.
+  https://commons.wikimedia.org/wiki/File:Clouds_over_Silverthorne_mountains_(Unsplash).jpg
