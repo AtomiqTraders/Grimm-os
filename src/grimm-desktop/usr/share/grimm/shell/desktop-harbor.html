@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file: data:; font-src file:; base-uri 'none'; form-action 'none'">
+<title>Grimm OS Desktop (Harbor)</title>
+<link rel="stylesheet" href="common.css">
+<style>
+/* Harbor: a slim menu bar along the top and a floating dock at the bottom, both made of "liquid glass".
+   The glass is the pre-blurred wallpaper (no live blur: WebKit draws on the CPU) with a bright rim, a soft inner
+   highlight and a sheen, all static. The shell keeps app windows off both bars with a strut (LAYOUTS['harbor']). */
+body{background:var(--bg);user-select:none;overflow:hidden}
+#stage{position:absolute;inset:0;background:var(--bg) center/cover no-repeat}
+#stage.art{background-image:radial-gradient(120% 90% at 50% 20%,var(--sky1),var(--sky2))}
+
+/* ---------- liquid glass ---------- */
+.glass{position:relative;isolation:isolate;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 46%,transparent),color-mix(in srgb,var(--panel) 30%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.10),inset 0 -1px 0 rgba(0,0,0,.18),0 10px 30px rgba(0,0,0,.28)}
+body.glassy .glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 40%,transparent),color-mix(in srgb,var(--panel) 24%,transparent)),
+  var(--wblur) center/cover fixed}
+:root[data-mode="light"] body.glassy .glass{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 62%,transparent),color-mix(in srgb,var(--panel) 46%,transparent)),
+  var(--wblur) center/cover fixed}
+/* the sheen: light caught along the top edge, as on curved glass */
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 46%),
+             radial-gradient(60% 120% at 50% 0%,rgba(255,255,255,.10),transparent 70%)}
+
+/* ---------- menu bar ---------- */
+#bar{position:absolute;top:0;left:0;right:0;height:30px;display:flex;align-items:center;gap:2px;padding:0 8px;z-index:3;border-radius:0;
+  box-shadow:inset 0 -1px 0 rgba(255,255,255,.10),0 2px 14px rgba(0,0,0,.18)}
+.mb{display:flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:7px;font-size:13px;white-space:nowrap}
+.mb:hover,.mb.on{background:color-mix(in srgb,var(--text) 13%,transparent)}
+.mb .ic{width:15px;height:15px}
+#mark{padding:0 8px}
+#mark .ic{width:17px;height:17px;stroke-width:2.5}
+#app{font-weight:700;letter-spacing:.005em}
+#bar .sp{flex:1}
+#clock{font-variant-numeric:tabular-nums;font-weight:500;gap:7px}
+#bat{gap:5px;font-variant-numeric:tabular-nums;font-size:12.5px}
+.batcap{position:relative;width:21px;height:10px;border:1.4px solid currentColor;border-radius:3.5px;opacity:.9}
+.batcap::after{content:"";position:absolute;right:-3.5px;top:2.2px;width:1.8px;height:3px;border-radius:0 2px 2px 0;background:currentColor}
+.batcap i{position:absolute;left:1.2px;top:1.2px;bottom:1.2px;border-radius:1.5px;background:currentColor;max-width:calc(100% - 2.4px)}
+#bat.charging .batcap i{background:var(--good)}
+#bat.low{color:var(--bad)}
+#bat .ic{width:12px;height:12px;color:var(--good)}
+
+/* ---------- dock ---------- */
+#dockWrap{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;z-index:3;pointer-events:none}
+#dock{pointer-events:auto;display:flex;align-items:flex-end;gap:4px;height:62px;padding:0 9px 8px;border-radius:22px;max-width:calc(100% - 32px)}
+.dk{position:relative;flex:none;width:calc(48px + (var(--s,1) - 1) * 30px);height:46px;display:flex;justify-content:center;align-items:flex-end;
+  border-radius:14px;transition:width .4s var(--spring-soft)}
+.dk .ai{width:44px;height:44px;transform-origin:50% 100%;transform:scale(var(--s,1));transition:transform .4s var(--spring-soft);
+  filter:drop-shadow(0 3px 6px rgba(0,0,0,.28))}
+#dock.mag .dk,#dock.mag .dk .ai{transition-duration:.09s;transition-timing-function:linear}
+.dk .dot{position:absolute;bottom:-6px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--text);opacity:.75}
+.dk.cur .dot{background:var(--accent);opacity:1;box-shadow:0 0 6px var(--accent)}
+.dk.launch .ai{animation:h-launch .6s var(--spring) 2}
+@keyframes h-launch{0%,100%{translate:0 0}40%{translate:0 -12px}}
+.dsep{flex:none;width:1px;height:40px;margin:0 6px 2px;background:color-mix(in srgb,var(--text) 22%,transparent)}
+/* the label above an icon under the mouse */
+#tip{position:absolute;bottom:92px;transform:translateX(-50%);padding:4px 10px;border-radius:8px;font-size:12.5px;white-space:nowrap;
+  pointer-events:none;opacity:0;transition:opacity .12s;z-index:4}
+#tip.on{opacity:1}
+#allApps .ai{display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 80%,#fff),var(--accent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+#allApps .ai .ic{width:24px;height:24px;color:var(--accent-ink);stroke-width:2.2}
+
+body.perf .dk,body.perf .dk .ai,body.calm .dk,body.calm .dk .ai{transition:none}
+body:not(.ready) #bar,body:not(.ready) #dockWrap{visibility:hidden}
+body.ready #bar{animation:g-drop var(--t-soft) var(--spring-soft) both}
+body.ready #dockWrap{animation:h-rise .55s var(--spring-soft) .08s both}
+@keyframes h-rise{from{transform:translateY(90px)}}
+</style>
+</head>
+<body data-tips="native">
+<header id="bar" class="glass">
+  <button id="mark" class="mb" aria-label="All apps" title="All apps (Super + Space)"><svg class="ic" aria-hidden="true"><use href="#i-g"/></svg></button>
+  <span id="app" class="mb"></span>
+  <span class="sp"></span>
+  <button id="dndBtn" class="mb" hidden title="Do Not Disturb is on. Click to turn it off." aria-label="Turn off Do Not Disturb"><svg class="ic" aria-hidden="true"><use href="#i-belloff"/></svg></button>
+  <button id="netBtn" class="mb" aria-label="Network"></button>
+  <button id="volBtn" class="mb" aria-label="Volume"></button>
+  <span id="bat" class="mb" hidden></span>
+  <button id="ccBtn" class="mb" aria-label="Control Centre" title="Control Centre (Super + D)"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button>
+  <button id="clock" class="mb" aria-label="Calendar and Control Centre"></button>
+</header>
+<main id="stage"></main>
+<div id="dockWrap"><nav id="dock" class="glass" aria-label="Dock"></nav></div>
+<span id="tip" class="glass"></span>
+<script src="common.js"></script>
+<script src="harbor.js"></script>
+</body>
+</html>

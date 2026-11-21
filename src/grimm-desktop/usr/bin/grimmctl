@@ -7,6 +7,7 @@
   grimmctl bright up|down           screen brightness (shows a popup)
   grimmctl updates                  check for updates again
   grimmctl dnd                      Do Not Disturb on/off
+  grimmctl layout grimm|harbor      switch the desktop layout
   grimmctl reload                   restart the shell (apps keep running)
   grimmctl quit                     stop the shell
 """

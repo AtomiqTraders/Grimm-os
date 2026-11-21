@@ -26,7 +26,8 @@
   <desktops><number>1</number><firstdesk>1</firstdesk><names><name>Grimm</name></names><popupTime>0</popupTime></desktops>
   <resize><drawContents>no</drawContents><popupShow>Never</popupShow></resize>
   <!-- keep app windows below the floating islands (8 + 38 + 8 px); matches BAR_H in grimm-shell.py -->
-  <margins><top>54</top><bottom>0</bottom><left>0</left><right>0</right></margins>
+  <!-- no margins: the Grimm desktop window reserves its bars with a strut, per layout (grimm-shell.py LAYOUTS) -->
+  <margins><top>0</top><bottom>0</bottom><left>0</left><right>0</right></margins>
   <dock><noStrut>yes</noStrut><autoHide>no</autoHide></dock>
   <keyboard>
     <chainQuitKey>C-g</chainQuitKey>

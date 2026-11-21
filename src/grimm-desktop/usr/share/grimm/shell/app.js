@@ -170,7 +170,10 @@ function settings(host) {
       } }, n));
       const quote = h('input', { id: 'quote', class: 'field', style: 'flex:1', maxlength: '80', 'aria-label': 'Desktop quote' }); quote.value = G.S.quote || '';
       const qform = h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); set('quote', quote.value.trim() || 'Better things are coming.'); } }, quote, h('button', { class: 'btn', type: 'submit', text: 'Save' }));
-      main.append(h('h2', { text: 'Style' }), h('div', { class: 'mgrid' }, mcards),
+      const layout = segRow('Layout', 'Grimm: floating islands along the top. Harbor: a menu bar at the top and a dock at the bottom.',
+        [['grimm', 'Grimm'], ['harbor', 'Harbor']], () => G.S.layout || 'grimm', v => set('layout', v));
+      main.append(h('h2', { text: 'Layout' }), layout,
+        h('h2', { text: 'Style' }), h('div', { class: 'mgrid' }, mcards),
         h('p', { class: 'note', style: 'margin-top:8px', text: 'Auto is light by day (07:00 to 18:00) and dark at night.' }),
         h('h2', { text: 'Colour' }), h('div', { class: 'accs' }, cBtns), cname,
         h('h2', { text: 'Wallpaper' }), h('div', { class: 'wgrid' }, wcards), wmsg,
@@ -189,7 +192,7 @@ function settings(host) {
         cname.textContent = (COLORS.find(c => c[0] === color) || COLORS[0])[1];
         wcards.forEach(c => { c.setAttribute('aria-pressed', String((G.S.wall || 'eclipse') === c.dataset.id));
           if (c.dataset.id === 'custom' && G.S.wallUri && c.pv.src !== G.S.wallUri) c.pv.replaceWith(c.pv = h('img', { alt: '', src: G.S.wallUri })); });
-        wShow.sync(); fx.sync();
+        wShow.sync(); fx.sync(); layout.sync();
         const on = new Set(parts()); if (on.size) lastParts = [...on];
         wBtns.forEach(b => { b.setAttribute('aria-pressed', String(on.has(b.dataset.id))); b.disabled = !on.size; });
       };

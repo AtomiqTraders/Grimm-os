@@ -56,9 +56,14 @@ RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp/grimm-%d' % os.getuid()
 SOCK = os.path.join(RUNTIME, 'grimm-shell.sock')
 LIVE = os.path.isdir('/run/live/medium')
 DEBUG = bool(os.environ.get('GRIMM_DEBUG'))
-SHELL_PAGES = ('desktop.html', 'overlay.html', 'app.html')  # the only pages the views may show (on_policy)
+SHELL_PAGES = ('desktop.html', 'desktop-harbor.html', 'overlay.html', 'app.html')  # the only pages the views may show (on_policy)
 EXIT_RELOAD = 75
-BAR_H, DOCK_W, GAP = 54, 0, 8  # floating islands: 8 + 38 + 8 px at the top, no side dock (matches rc.xml <margins>)
+BAR_H, DOCK_W, GAP = 54, 0, 8  # floating islands: 8 + 38 + 8 px at the top, no side dock
+# The space each desktop layout keeps free of app windows (top, bottom). The desktop window declares it as a strut
+# (_NET_WM_STRUT_PARTIAL), which Openbox applies at once, so switching layouts needs no logout; rc.xml's <margins>
+# stay at 0. Grimm: the floating islands. Harbor: a 30 px menu bar and a dock floating 8 px above the bottom edge.
+LAYOUTS = {'grimm': (BAR_H, 0), 'harbor': (30, 84)}
+LAYOUT_PAGES = {'grimm': 'desktop.html', 'harbor': 'desktop-harbor.html'}
 
 DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'grimm-terminal.desktop', 'org.xfce.mousepad.desktop',
                   'grimm:settings']
@@ -79,10 +84,10 @@ WALLPAPERS = ('eclipse', 'aurora', 'ember', 'neon', 'lake', 'mist')  # bundled p
 WALLS = WALLPAPERS + ('art', 'custom')
 OLD_SKINS = {'dark': 'eclipse', 'cyber': 'neon', 'light': 'lake'}  # theme names before 0.4
 SETTING_KEYS = {'mode': str, 'color': str, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
-                'wall': str, 'widget': str, 'effects': bool, 'quit': bool}
+                'wall': str, 'widget': str, 'effects': bool, 'quit': bool, 'layout': str}
 WIDGET_PARTS = ('hello', 'clock', 'date', 'quote', 'cpu', 'ram', 'disk')  # the desktop widget; '' hides it
 SETTING_CHOICES = {'mode': ('dark', 'light', 'auto'), 'color': ('wallpaper',) + tuple(P.PRESETS),
-                   'night': ('off', 'on', 'auto'), 'wall': WALLS}
+                   'night': ('off', 'on', 'auto'), 'wall': WALLS, 'layout': tuple(LAYOUTS)}
 NIGHT_K = 4200  # night light colour temperature
 BAT_ALERTS = ((3, 'critical', 'Battery at {}%', 'Grimm OS will sleep in 30 seconds unless you plug in.'),
               (5, 'critical', 'Battery at {}%', 'Plug in now.'),
@@ -494,7 +499,7 @@ class Shell:
         raw = load_json('settings.json', {})
         d = {'mode': 'dark', 'color': 'wallpaper', 'wall': 'eclipse', 'perf': None, 'calm': False,
              'quote': 'Better things are coming.', 'night': 'off', 'dnd': False, 'widget': ','.join(WIDGET_PARTS),
-             'effects': True, 'quit': True, 'pinned': list(DEFAULT_PINNED)}
+             'effects': True, 'quit': True, 'layout': 'grimm', 'pinned': list(DEFAULT_PINNED)}
         d.update({k: v for k, v in raw.items() if k in d})
         if 'mode' not in raw and 'skin' in raw:
             # 0.4 to 0.6: a 'skin' theme, an optional fixed 'accent' and 'auto' theme. Keep what the person saw.
@@ -785,7 +790,7 @@ class Shell:
                                                                      0 if self.s['calm'] else 1)
         # Grimm Terminal reads its colours from here and follows changes at once
         term = {k: tok[k] for k in ('bg', 'panel', 'panel2', 'line', 'text', 'muted', 'accent', 'ink', 'bad') if k in tok}
-        term.update(light=bool(light), top=BAR_H, palette=tok['palette'].split(';'))
+        term.update(light=bool(light), top=self.reserved()[0], palette=tok['palette'].split(';'))
         try:
             out = json.dumps(term, indent=1)
             dst = os.path.join(CONF_DIR, 'terminal.json')
@@ -848,7 +853,7 @@ class Shell:
         if m:
             sh = self.monitor_rect().height
             free = sh - sh * int(m.group(1)) // 100
-            vert = min(100, -(-BAR_H * 100 // free)) if free > 0 else 0
+            vert = min(100, -(-self.reserved()[0] * 100 // free)) if free > 0 else 0
             rc = re.sub(r'^DropdownPositionVertical=\d+$', 'DropdownPositionVertical=%d' % vert, rc, flags=re.M)
         try:
             with open(os.path.join(CONF_DIR, 'terminal-dropdown'), encoding='utf-8') as f:
@@ -1379,14 +1384,16 @@ class Shell:
         Gdk.Screen.get_default().connect('monitors-changed', lambda *a: (self.place_desktop(), self.apply_night(True),
                                                                             self.broadcast('settings', self.settings_state())))
         win.connect('delete-event', lambda *a: True)
-        view.load_uri(self.page_uri('desktop.html', win='desktop'))
+        view.load_uri(self.page_uri(LAYOUT_PAGES.get(self.s.get('layout'), 'desktop.html'), win='desktop'))
         win.show_all()
+        GLib.idle_add(self.set_struts)
 
     def place_desktop(self):
         r = self.monitor_rect()
         self.desk.move(r.x, r.y)
         self.desk.set_default_size(r.width, r.height)
         self.desk.resize(r.width, r.height)
+        GLib.idle_add(self.set_struts)  # the strut spans the monitor's width
 
     def related_view(self, win_id):
         view = WebKit2.WebView.new_with_related_view(self.desk_view)  # same web process, same message handler
@@ -1412,12 +1419,51 @@ class Shell:
 
     def overlay_rect(self, panel):
         r = self.monitor_rect()
-        top = r.y + BAR_H  # just below the islands
+        top_h, bottom_h = self.reserved()
+        free = r.height - top_h - bottom_h
+        if self.s.get('layout') == 'harbor':
+            if panel == 'launcher':  # search in the middle of the screen, a little above centre
+                w, h = 640, min(480, free - 2 * GAP)
+                return r.x + (r.width - w) // 2, r.y + top_h + max(GAP, free // 7), w, h
+            w, h = 360, min(700, free - 2 * GAP)  # Control Centre hangs from the menu bar, at the right
+            return r.x + r.width - w - GAP, r.y + top_h + 6, w, h
+        top = r.y + top_h  # just below the islands
         if panel == 'launcher':
-            w, h = 560, min(540, r.height - BAR_H - 2 * GAP)
+            w, h = 560, min(540, free - 2 * GAP)
             return r.x + GAP, top, w, h
-        w, h = 380, min(760, r.height - BAR_H - 2 * GAP)
+        w, h = 380, min(760, free - 2 * GAP)
         return r.x + r.width - w - GAP, top, w, h
+
+    # ---------- desktop layouts (Grimm, Harbor)
+    def reserved(self):
+        return LAYOUTS.get(self.s.get('layout'), LAYOUTS['grimm'])
+
+    def set_struts(self):
+        """Keep app windows off the layout's bars: a strut on the desktop window, which Openbox honours live."""
+        if X is None or not getattr(self, 'desk', None) or not self.desk.get_window():
+            return False
+        top_h, bottom_h = self.reserved()
+        r = self.monitor_rect()
+        try:
+            from Xlib import Xatom
+            d = xdisplay.Display()
+            w = d.create_resource_object('window', self.desk.get_window().get_xid())
+            x0, x1 = r.x, r.x + r.width - 1
+            w.change_property(d.intern_atom('_NET_WM_STRUT_PARTIAL'), Xatom.CARDINAL, 32,
+                              [0, 0, top_h, bottom_h, 0, 0, 0, 0, x0, x1, x0, x1])
+            w.change_property(d.intern_atom('_NET_WM_STRUT'), Xatom.CARDINAL, 32, [0, 0, top_h, bottom_h])
+            d.flush()
+            d.close()
+        except Exception as e:
+            log('struts', e)
+        return False
+
+    def layout_changed(self):
+        self.hide_overlay()
+        self.set_struts()
+        page = LAYOUT_PAGES.get(self.s['layout'], 'desktop.html')
+        self.desk_view.load_uri(self.page_uri(page, win='desktop'))
+        self.apply_app_theme(self.palette())  # the drop-down terminal hangs under the new top bar
 
     def toggle_overlay(self, panel):
         if panel is None:
@@ -1474,7 +1520,7 @@ class Shell:
         win.set_wmclass('grimm-' + name, 'Grimm')
         win.set_icon_name(ico)
         r = self.monitor_rect()
-        win.set_default_size(min(w, r.width - DOCK_W - 2 * GAP), min(h, r.height - BAR_H - 2 * GAP))
+        win.set_default_size(min(w, r.width - DOCK_W - 2 * GAP), min(h, r.height - sum(self.reserved()) - 2 * GAP))
         win.set_position(Gtk.WindowPosition.CENTER)
         view = self.related_view(name)
         win.add(view)
@@ -1569,6 +1615,8 @@ class Shell:
             self.apply_dnd()
         if k == 'effects':
             self.apply_effects()
+        if k == 'layout':
+            GLib.idle_add(lambda: self.layout_changed() and False)
         self.save_settings()
 
     def cmd_apps_all(self, a, done, win):
@@ -2464,6 +2512,11 @@ class Shell:
             self.save_settings()
             if not self.s['dnd']:
                 self.notify('Do Not Disturb is off', '', 'low', 'notifications')
+        elif cmd == 'layout' and len(words) > 1 and words[1] in LAYOUTS:
+            if self.s.get('layout') != words[1]:
+                self.s['layout'] = words[1]
+                self.save_settings()
+                self.layout_changed()
         elif cmd == 'reload':
             self.quit(EXIT_RELOAD)
         elif cmd == 'quit':
