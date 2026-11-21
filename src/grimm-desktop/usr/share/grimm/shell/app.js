@@ -110,6 +110,8 @@ function wallBg(thumb) {
   const w = G.S.wall || 'eclipse';
   if (PHOTOS.includes(w)) return 'url("../walls/' + w + (thumb ? '-thumb' : '') + '.jpg")';
   if (w === 'custom' && G.S.wallUri) return 'url("' + G.S.wallUri + '")';
+  const mine = (G.S.userWalls || []).find(u => u.id === w);  /* one of your own pictures */
+  if (mine) return 'url("' + (thumb || !G.S.wallSrc ? mine.thumb : G.S.wallSrc) + '")';
   return 'radial-gradient(circle at 50% 46%,var(--disc) 0 15%,var(--ring) 16% 18%,transparent 19%),linear-gradient(var(--sky1),var(--sky2))';
 }
 
@@ -151,14 +153,24 @@ function settings(host) {
       const COLORS = [['wallpaper', 'From your wallpaper'], ['violet', 'Violet'], ['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['pink', 'Pink']];
       const cname = h('p', { class: 'cname' });
       const cBtns = COLORS.map(([id, n]) => h('button', { class: 'acc' + (id === 'wallpaper' ? ' own' : ''), 'data-v': id, title: n, 'aria-label': n, onclick: () => set('color', id) }));
-      const walls = [...PHOTOS.map(id => [id, PHOTO_NAMES[id] || id[0].toUpperCase() + id.slice(1)]), ['art', 'Grimm art'], ['custom', 'Your picture']];
+      /* Wallpapers in two groups: Grimm OS's own, and Yours (pictures you added, kept in ~/.local/share/grimm/wallpapers) */
+      const walls = [...PHOTOS.map(id => [id, PHOTO_NAMES[id] || id[0].toUpperCase() + id.slice(1)]), ['art', 'Grimm art']];
       const wmsg = h('p', { class: 'note' });
-      const wcards = walls.map(([id, n]) => {
-        const pv = id === 'art' ? h('i', { class: 'art' }) : id === 'custom' ? h('i', { class: 'pick' }, icon('dl')) : h('img', { alt: '', src: '../walls/' + id + '-thumb.jpg' });
-        const b = h('button', { class: 'wcard', 'data-id': id, onclick: () => {
-          if (id === 'custom' && (!G.S.wallUri || G.S.wall === 'custom')) { wmsg.textContent = 'Choose a picture…'; G.call('wall.pick').then(() => { wmsg.textContent = ''; }).catch(e => { wmsg.textContent = e.message === 'cancelled' ? '' : e.message; }); return; }
-          set('wall', id);
-        } }, pv, h('span', { text: n })); b.pv = pv; return b; });
+      const wcard = (id, n, pv) => h('button', { class: 'wcard', 'data-id': id, onclick: () => set('wall', id) }, pv, h('span', { text: n }));
+      const wcards = walls.map(([id, n]) => wcard(id, n, id === 'art' ? h('i', { class: 'art' }) : h('img', { alt: '', src: '../walls/' + id + '-thumb.jpg' })));
+      const addWalls = () => { wmsg.textContent = 'Choose one or more pictures…';
+        G.call('wall.add').then(r => { wmsg.textContent = r && r.failed ? r.failed + (r.failed === 1 ? ' picture' : ' pictures') + ' could not be used.' : ''; })
+          .catch(e => { wmsg.textContent = e.message === 'cancelled' ? '' : e.message; }); };
+      const addCard = h('button', { class: 'wcard wadd', onclick: addWalls }, h('i', { class: 'pick' }, icon('plus')), h('span', { text: 'Add pictures' }));
+      const yours = h('div', { class: 'wgrid' });
+      let yoursKey = null;
+      const drawYours = () => {
+        const list = G.S.userWalls || [], key = list.map(u => u.id).join();
+        if (key === yoursKey) return; yoursKey = key;
+        yours.replaceChildren(...list.map((u, i) => h('div', { class: 'wmine' }, wcard(u.id, 'Picture ' + (i + 1), h('img', { alt: '', src: u.thumb })),
+          h('button', { class: 'ibtn wdel', title: 'Remove from Yours', 'aria-label': 'Remove picture ' + (i + 1) + ' from your wallpapers',
+            onclick: () => G.call('wall.remove', { id: u.id }) }, icon('x')))), addCard);
+      };
       const fx = swRow('Rounded corners, shadows and fades', 'For every window. Uses the graphics chip; turn off if windows flicker.', () => G.S.effects !== false, v => set('effects', v));
       const PARTS = [['hello', 'Greeting'], ['clock', 'Clock'], ['date', 'Date'], ['quote', 'Quote'], ['cpu', 'CPU'], ['ram', 'RAM'], ['disk', 'Disk']];
       const parts = () => (typeof G.S.widget === 'string' ? G.S.widget : PARTS.map(p => p[0]).join(',')).split(',').filter(Boolean);
@@ -179,8 +191,10 @@ function settings(host) {
         h('h2', { text: 'Style' }), h('div', { class: 'mgrid' }, mcards),
         h('p', { class: 'note', style: 'margin-top:8px', text: 'Auto is light by day (07:00 to 18:00) and dark at night.' }),
         h('h2', { text: 'Colour' }), colourBox, colourAtlas,
-        h('h2', { text: 'Wallpaper' }), h('div', { class: 'wgrid' }, wcards), wmsg,
-        h('p', { class: 'note', style: 'margin-top:6px', text: 'Photos by NASA and others, all public domain or CC0. Click Your picture again to change it.' }),
+        h('h2', { text: 'Wallpaper' }), h('h3', { class: 'wgroup', text: 'Grimm OS' }), h('div', { class: 'wgrid' }, wcards),
+        h('p', { class: 'note', style: 'margin-top:6px', text: 'Photos by NASA and others, all public domain or CC0.' }),
+        h('h3', { class: 'wgroup', text: 'Yours' }), yours, wmsg,
+        h('p', { class: 'note', style: 'margin-top:6px', text: 'Pictures you add are copied into Grimm, so they stay even if you move or delete the originals. Removing one here never touches the original.' }),
         h('h2', { text: 'Window effects' }), h('div', null, fx),
         h('h2', { text: 'Home screen widget' }), wShow, h('div', { class: 'wparts' }, wBtns),
         h('p', { class: 'note', style: 'margin-top:8px', text: 'With CPU, RAM and Disk all off, the widget stops reading system stats, so the desktop uses even less power.' }),
@@ -194,8 +208,8 @@ function settings(host) {
         cBtns.forEach(b => { if (sw[b.dataset.v]) b.style.setProperty('--c', sw[b.dataset.v]); b.setAttribute('aria-pressed', String(color === b.dataset.v)); });
         cname.textContent = (COLORS.find(c => c[0] === color) || COLORS[0])[1];
         colourBox.hidden = G.S.layout === 'atlas'; colourAtlas.hidden = G.S.layout !== 'atlas';
-        wcards.forEach(c => { c.setAttribute('aria-pressed', String((G.S.wall || 'eclipse') === c.dataset.id));
-          if (c.dataset.id === 'custom' && G.S.wallUri && c.pv.src !== G.S.wallUri) c.pv.replaceWith(c.pv = h('img', { alt: '', src: G.S.wallUri })); });
+        drawYours();
+        main.querySelectorAll('.wcard[data-id]').forEach(c => c.setAttribute('aria-pressed', String((G.S.wall || 'eclipse') === c.dataset.id)));
         wShow.sync(); fx.sync(); layout.sync();
         const on = new Set(parts()); if (on.size) lastParts = [...on];
         wBtns.forEach(b => { b.setAttribute('aria-pressed', String(on.has(b.dataset.id))); b.disabled = !on.size; });

@@ -85,6 +85,11 @@ table.procs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-num
 .mcard:hover>i,.wcard:hover>i,.wcard:hover>img{transform:translateY(-2px)}
 .mcard[aria-pressed="true"],.wcard[aria-pressed="true"]{color:var(--text)}
 .mcard[aria-pressed="true"]>i,.wcard[aria-pressed="true"]>i,.wcard[aria-pressed="true"]>img{border-color:var(--accent);box-shadow:var(--glow)}
+.wgroup{font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 8px;letter-spacing:.02em}
+.wmine{position:relative;min-width:0;display:flex}.wmine>.wcard{flex:1}
+.wdel{position:absolute;top:6px;right:6px;width:24px;height:24px;background:color-mix(in srgb,var(--panel) 80%,transparent);color:var(--text);opacity:0;transition:opacity var(--t) var(--ease)}
+.wmine:hover .wdel,.wdel:focus-visible{opacity:1}.wdel .ic{width:13px;height:13px}.wdel:hover{background:var(--bad);color:#fff}
+.wadd>i{border-style:dashed}
 .wcard .art{background:radial-gradient(circle at 50% 46%,var(--disc) 0 15%,var(--ring) 16% 18%,transparent 19%),linear-gradient(var(--sky1),var(--sky2))}
 .wcard .pick{display:grid;place-items:center;color:var(--muted);background:var(--panel)}
 .mwin{position:absolute;left:16%;right:16%;top:24%;bottom:-10px;border-radius:9px;background:var(--mp);padding:11px 12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}

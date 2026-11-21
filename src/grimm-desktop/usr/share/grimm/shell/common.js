@@ -21,6 +21,7 @@ const ICONS = {
   power: '<path d="M12 3v8M7 6.3a7 7 0 1 0 10 0"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
   x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>',
   up: '<path d="M12 19V6M6 11l6-6 6 6"/>',
   down: '<path d="M12 5v13M6 13l6 6 6-6"/>',

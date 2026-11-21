@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.7~harbor4'
+VERSION = '0.9.7~harbor5'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -86,6 +86,11 @@ HIDE_IDS = {'install-debian.desktop', 'calamares.desktop', 'debian-xterm.desktop
 WALLPAPERS = ('eclipse', 'nebula', 'starlake', 'beacon', 'fjord', 'lake', 'mist', 'pines', 'dusk')  # bundled photos, usr/share/grimm/walls
 RETIRED_WALLS = {'aurora': 'starlake', 'ember': 'nebula', 'neon': 'beacon'}  # dropped in 0.9.7, and what replaces each
 LAYOUT_WALLS = {'grimm': 'eclipse', 'harbor': 'beacon', 'atlas': 'pines'}  # each layout's own wallpaper
+USER_WALL = re.compile(r'u-[0-9a-f]{10}')  # pictures you added (Settings > Appearance > Yours), named by their content
+
+
+def user_wall_dir():
+    return os.path.join(GLib.get_user_data_dir(), 'grimm', 'wallpapers')
 WALLS = WALLPAPERS + ('art', 'custom')
 OLD_SKINS = {'dark': 'eclipse', 'cyber': 'beacon', 'light': 'lake'}  # theme names before 0.4
 SETTING_KEYS = {'mode': str, 'color': str, 'perf': bool, 'calm': bool, 'quote': str, 'night': str, 'dnd': bool,
@@ -489,6 +494,7 @@ class Shell:
         self.apply_night()
         self.ensure_locker()
         self.archiver_default()
+        self.import_old_custom_wall()
         self.apply_theme_files()
         # xrender (CPU compositing): verified that the WebKit panels show and hide correctly with it. With glx,
         # re-shown WebKit windows kept stale pictures in testing (Xvfb's software GL); try glx on real hardware later.
@@ -517,6 +523,8 @@ class Shell:
                 d['color'] = min(P.PRESETS, key=lambda n: min(abs(P.PRESETS[n][0] - hue), 360 - abs(P.PRESETS[n][0] - hue)))
         d['wall'] = RETIRED_WALLS.get(d['wall'], d['wall'])
         for k, ok in SETTING_CHOICES.items():
+            if k == 'wall' and USER_WALL.fullmatch(d[k]) and os.path.exists(os.path.join(user_wall_dir(), d[k] + '.jpg')):
+                continue
             if d[k] not in ok:
                 d[k] = ok[0]
         # 0.8: Grimm Terminal takes xfce4-terminal's place in the dock
@@ -544,8 +552,8 @@ class Shell:
         w = self.s['wall']
         if w in P.WALL_SOURCES:
             return P.WALL_SOURCES[w]
-        if w == 'custom':
-            path = os.path.join(CONF_DIR, 'wall-custom.jpg')
+        if w == 'custom' or USER_WALL.fullmatch(w):
+            path = self.wall_file(w)
             try:
                 key = (path, os.path.getmtime(path))
             except OSError:
@@ -599,7 +607,7 @@ class Shell:
         modes = {m: {k: look(m == 'light')[k] for k in ('panel', 'panel3', 'text', 'accent', 'accent2')}
                  for m in ('dark', 'light')}
         return dict(self.s, perfNow=perf, nightNow=self.night_now(), lowSpec=self.low_spec, live=LIVE,
-                    wallUri=wall_uri, wallSrc=self.wall_src(), wallBlur=self.wall_blur, lightNow=pal['light'],
+                    wallUri=wall_uri, userWalls=self.user_walls(), wallSrc=self.wall_src(), wallBlur=self.wall_blur, lightNow=pal['light'],
                     pal=pal, swatches=self.swatches(), modes=modes)
 
     def wall_src(self):
@@ -609,8 +617,7 @@ class Shell:
         w = self.s['wall']
         if w == 'art':
             return ''
-        src = os.path.join(CONF_DIR, 'wall-custom.jpg') if w == 'custom' else \
-            os.path.normpath(os.path.join(SHELL_DIR, '..', 'walls', w + '.jpg'))
+        src = self.wall_file(w)
         if not os.path.exists(src):
             return ''
         try:
@@ -1633,7 +1640,7 @@ class Shell:
         k, v = a.get('k'), a.get('v')
         if k not in SETTING_KEYS or not isinstance(v, SETTING_KEYS[k]):
             raise ValueError('Bad setting')
-        if k in SETTING_CHOICES and v not in SETTING_CHOICES[k]:
+        if k in SETTING_CHOICES and v not in SETTING_CHOICES[k] and not (k == 'wall' and self.wall_ok(v)):
             raise ValueError('Bad value for ' + k)
         if k == 'layout':
             self.layout_wall(v)
@@ -1858,9 +1865,76 @@ class Shell:
         return ASYNC
 
     # ---------- your own wallpaper: scaled once to the screen and saved as a JPEG, so it is as cheap as the built-in ones
-    def cmd_wall_pick(self, a, done, win):
+    # ---------- your own wallpapers: copied in once (scaled to at most 2560 px, with a thumbnail), then one click away
+    def wall_file(self, w):
+        if w == 'custom':  # "Your picture" before 0.9.7
+            return os.path.join(CONF_DIR, 'wall-custom.jpg')
+        if USER_WALL.fullmatch(w or ''):
+            return os.path.join(user_wall_dir(), w + '.jpg')
+        return os.path.normpath(os.path.join(SHELL_DIR, '..', 'walls', w + '.jpg'))
+
+    def wall_ok(self, w):
+        return isinstance(w, str) and (w in WALLS or bool(USER_WALL.fullmatch(w)) and os.path.exists(self.wall_file(w)))
+
+    def user_walls(self):
+        """Your pictures, oldest first: [{id, thumb}] for Settings."""
+        d, items = user_wall_dir(), []
+        try:
+            names = os.listdir(d)
+        except OSError:
+            return []
+        for n in names:
+            if n.endswith('.jpg') and USER_WALL.fullmatch(n[:-4]):
+                items.append((os.path.getmtime(os.path.join(d, n)), n[:-4]))
+        out = []
+        for _, wid in sorted(items):
+            thumb = os.path.join(d, wid + '-thumb.jpg')
+            out.append({'id': wid, 'thumb': GLib.filename_to_uri(thumb if os.path.exists(thumb) else os.path.join(d, wid + '.jpg'), None)})
+        return out
+
+    def import_wall(self, path):
+        """Copy a picture into your wallpapers; returns its id (the same picture twice is kept once)."""
+        from gi.repository import GdkPixbuf
+        with open(path, 'rb') as f:
+            wid = 'u-' + hashlib.sha1(f.read()).hexdigest()[:10]
+        d = user_wall_dir()
+        if os.path.exists(os.path.join(d, wid + '.jpg')):
+            return wid
+        pb = GdkPixbuf.Pixbuf.new_from_file(path)
+        pb = pb.apply_embedded_orientation() or pb
+        w, h = pb.get_width(), pb.get_height()
+        sc = min(1.0, 2560 / max(w, h))
+        if sc < 1:
+            pb = pb.scale_simple(max(1, round(w * sc)), max(1, round(h * sc)), GdkPixbuf.InterpType.BILINEAR)
+            w, h = pb.get_width(), pb.get_height()
+        os.makedirs(d, exist_ok=True)
+        tsc = max(300 / w, 200 / h)  # the thumbnail: 300x200, cropped from the middle
+        tw, th = max(300, round(w * tsc)), max(200, round(h * tsc))
+        pb.scale_simple(tw, th, GdkPixbuf.InterpType.BILINEAR).new_subpixbuf((tw - 300) // 2, (th - 200) // 2, 300, 200) \
+          .savev(os.path.join(d, wid + '-thumb.jpg'), 'jpeg', ['quality'], ['82'])
+        pb.savev(os.path.join(d, wid + '.jpg.tmp'), 'jpeg', ['quality'], ['88'])
+        os.replace(os.path.join(d, wid + '.jpg.tmp'), os.path.join(d, wid + '.jpg'))
+        return wid
+
+    def import_old_custom_wall(self):
+        """0.9.7: the one "Your picture" becomes the first of your wallpapers."""
+        old = os.path.join(CONF_DIR, 'wall-custom.jpg')
+        if not os.path.exists(old):
+            return
+        try:
+            wid = self.import_wall(old)
+        except Exception as e:
+            log('could not move your picture into your wallpapers:', e)
+            return
+        if self.s['wall'] == 'custom':
+            self.s['wall'] = wid
+            save_json('settings.json', self.s)
+        os.unlink(old)
+
+    def cmd_wall_add(self, a, done, win):
         parent = self.bwins.get(win)
-        dlg = Gtk.FileChooserNative.new('Choose a wallpaper', parent, Gtk.FileChooserAction.OPEN, 'Use this picture', 'Cancel')
+        dlg = Gtk.FileChooserNative.new('Add wallpapers', parent, Gtk.FileChooserAction.OPEN, 'Add', 'Cancel')
+        dlg.set_select_multiple(True)
         f = Gtk.FileFilter()
         f.set_name('Pictures')
         for m in ('image/jpeg', 'image/png', 'image/webp'):
@@ -1871,31 +1945,43 @@ class Shell:
             dlg.set_current_folder(pics)
 
         def resp(d, r):
-            path = d.get_filename() if r == Gtk.ResponseType.ACCEPT else None
+            paths = d.get_filenames() if r == Gtk.ResponseType.ACCEPT else []
             d.destroy()
-            if not path:
+            if not paths:
                 done(False, 'cancelled')
                 return
-            try:
-                from gi.repository import GdkPixbuf
-                pb = GdkPixbuf.Pixbuf.new_from_file(path)
-                r_ = self.monitor_rect()
-                sc = max(r_.width / pb.get_width(), r_.height / pb.get_height())
-                if sc < 1:
-                    pb = pb.scale_simple(max(1, int(pb.get_width() * sc)), max(1, int(pb.get_height() * sc)), GdkPixbuf.InterpType.BILINEAR)
-                os.makedirs(CONF_DIR, exist_ok=True)
-                pb.savev(os.path.join(CONF_DIR, 'wall-custom.jpg'), 'jpeg', ['quality'], ['85'])
-            except Exception as e:
-                done(False, 'Could not use that picture: %s' % e)
+            added, bad = [], 0
+            for path in paths[:50]:
+                try:
+                    added.append(self.import_wall(path))
+                except Exception as e:
+                    log('could not add wallpaper', path, e)
+                    bad += 1
+            if not added:
+                done(False, 'Could not use %s.' % ('that picture' if len(paths) == 1 else 'those pictures'))
                 return
-            self.s['wall'] = 'custom'
-            self.look_changed()  # the picture's own colour may change the whole palette
+            self.s['wall'] = added[-1]  # the last one you added goes on the desktop
+            self.look_changed()  # its own colour may change the whole palette
             self.save_settings()
-            done(True)
+            done(True, {'added': len(added), 'failed': bad})
         dlg.connect('response', resp)
         self._wall_dlg = dlg  # keep a reference while it is open
         dlg.show()
         return ASYNC
+
+    def cmd_wall_remove(self, a, done, win):
+        wid = a.get('id')
+        if not isinstance(wid, str) or not USER_WALL.fullmatch(wid):
+            raise ValueError('No such wallpaper')
+        for n in (wid + '.jpg', wid + '-thumb.jpg'):
+            try:
+                os.unlink(os.path.join(user_wall_dir(), n))
+            except OSError:
+                pass
+        if self.s['wall'] == wid:
+            self.s['wall'] = LAYOUT_WALLS.get(self.s.get('layout'), 'eclipse')
+            self.look_changed()
+        self.save_settings()
 
     # ---------- welcome screen
     def cmd_welcome_done(self, a, done, win):
