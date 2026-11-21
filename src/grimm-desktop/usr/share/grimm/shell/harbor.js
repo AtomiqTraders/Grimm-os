@@ -105,7 +105,7 @@ function launchBounce(b) {
 /* ---------- wiring ---------- */
 const panel = name => G.call('overlay', { panel: name });
 $('#mark').onclick = () => panel('launcher');
-$('#clock').onclick = () => panel('dash');
+$('#clock').onclick = () => panel('clock');  /* calendar, notifications, to-do */
 $('#ccBtn').onclick = () => panel('dash');
 $('#netBtn').onclick = () => panel('dash');
 $('#volBtn').onclick = () => panel('dash');

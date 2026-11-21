@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.7~harbor1'
+VERSION = '0.9.7~harbor2'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -64,6 +64,8 @@ BAR_H, DOCK_W, GAP = 54, 0, 8  # floating islands: 8 + 38 + 8 px at the top, no 
 # stay at 0. Grimm: the floating islands. Harbor: a 30 px menu bar and a dock floating 8 px above the bottom edge.
 LAYOUTS = {'grimm': (BAR_H, 0), 'harbor': (30, 84)}
 LAYOUT_PAGES = {'grimm': 'desktop.html', 'harbor': 'desktop-harbor.html'}
+LAYOUT_PICOM = {'grimm': 'picom.conf', 'harbor': 'picom-harbor.conf'}  # window motion toward each layout's dock
+HARBOR_CC_H, HARBOR_MEDIA_H = 516, 66  # Harbor's Control Centre: its bento's height, and the now-playing card's
 
 DEFAULT_PINNED = ['pcmanfm.desktop', 'firefox-esr.desktop', 'grimm-terminal.desktop', 'org.xfce.mousepad.desktop',
                   'grimm:settings']
@@ -682,7 +684,7 @@ class Shell:
     def apply_effects(self):
         want = bool(self.s['effects']) and have('picom') and bool(os.environ.get('DISPLAY'))
         if want and not self.picom:
-            conf = os.path.normpath(os.path.join(SHELL_DIR, '..', 'picom.conf'))
+            conf = os.path.normpath(os.path.join(SHELL_DIR, '..', LAYOUT_PICOM.get(self.s.get('layout'), 'picom.conf')))
             try:
                 self.picom = Gio.Subprocess.new(['picom', '--config', conf, '--backend', self.picom_backend],
                                                 Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
@@ -1425,7 +1427,10 @@ class Shell:
             if panel == 'launcher':  # search in the middle of the screen, a little above centre
                 w, h = 640, min(480, free - 2 * GAP)
                 return r.x + (r.width - w) // 2, r.y + top_h + max(GAP, free // 7), w, h
-            w, h = 360, min(700, free - 2 * GAP)  # Control Centre hangs from the menu bar, at the right
+            if panel == 'clock':  # the clock's menu: calendar, notifications, to-do
+                w, h = 360, min(600, free - 2 * GAP)
+                return r.x + r.width - w - GAP, r.y + top_h + 6, w, h
+            w, h = 340, min(HARBOR_CC_H + (HARBOR_MEDIA_H if self.media_now else 0), free - 2 * GAP)  # Control Centre (bento)
             return r.x + r.width - w - GAP, r.y + top_h + 6, w, h
         top = r.y + top_h  # just below the islands
         if panel == 'launcher':
@@ -1461,6 +1466,10 @@ class Shell:
     def layout_changed(self):
         self.hide_overlay()
         self.set_struts()
+        if self.picom:  # window motion heads for the new layout's dock: restart picom with its config
+            p, self.picom = self.picom, None
+            p.send_signal(signal.SIGTERM)
+            GLib.timeout_add(400, lambda: self.apply_effects() and False)
         page = LAYOUT_PAGES.get(self.s['layout'], 'desktop.html')
         self.desk_view.load_uri(self.page_uri(page, win='desktop'))
         self.apply_app_theme(self.palette())  # the drop-down terminal hangs under the new top bar

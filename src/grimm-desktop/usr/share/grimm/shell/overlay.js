@@ -115,12 +115,12 @@ $('#apps').addEventListener('keydown', e => {
 $('#setBtn').onclick = () => { G.call('builtin.open', { name: 'settings' }); hide(); };
 
 /* ---------- dashboard ---------- */
-let calOff = 0, todos = [], netNow = null, volNow = null, profNow = null, btNow = null;
+let calOff = 0, todos = [], netNow = null, volNow = null, profNow = null, btNow = null, briNow = null, mediaNow = null;
 const dash = {};
 function buildDash() {
   /* calendar */
   dash.calTitle = h('h3'); dash.calBody = h('tbody');
-  const cal = h('div', { class: 'card' },
+  const cal = h('div', { class: 'card', 'data-part': 'clock' },
     h('div', { class: 'calh' }, dash.calTitle,
       h('button', { class: 'ibtn', 'aria-label': 'Previous month', onclick: () => { calOff--; drawCal(); } }, icon('left')),
       h('button', { class: 'ibtn', 'aria-label': 'Next month', onclick: () => { calOff++; drawCal(); } }, icon('right'))),
@@ -128,7 +128,7 @@ function buildDash() {
   /* to-do */
   dash.todo = h('ul', { class: 'list' });
   const inp = h('input', { id: 'todo-new', class: 'field', placeholder: 'New task', 'aria-label': 'New task' });
-  const todo = h('div', { class: 'card' }, h('h3', { text: 'To-do' }), dash.todo,
+  const todo = h('div', { class: 'card', 'data-part': 'clock' }, h('h3', { text: 'To-do' }), dash.todo,
     h('form', { class: 'addrow', onsubmit: e => { e.preventDefault(); const t = inp.value.trim(); if (t) { todos.push({ t, d: false }); inp.value = ''; saveTodos(); } } },
       inp, h('button', { class: 'btn', type: 'submit', text: 'Add' })));
   /* header: today's date, Settings and Lock */
@@ -163,9 +163,10 @@ function buildDash() {
     dash.tNight.set(G.S.night !== 'off', { off: 'Off', on: 'On', auto: 'Evenings' }[G.S.night]);
     dash.tDnd.set(G.S.dnd, G.S.dnd ? 'On' : 'Off');
     dash.tPerf.set(G.S.perfNow, G.S.perfNow ? 'On' : 'Off');
+    hccSync();
   };
   dash.sws = [{ sync: syncTiles }]; syncTiles();
-  const tiles = h('div', { class: 'tiles' }, dash.tWifi, dash.tBt, dash.tNight, dash.tDnd, dash.tProf, dash.tPerf);
+  const tiles = h('div', { class: 'tiles', 'data-part': 'cc' }, dash.tWifi, dash.tBt, dash.tNight, dash.tDnd, dash.tProf, dash.tPerf);
   /* sliders */
   dash.vol = h('input', { type: 'range', min: '0', max: '100', step: '1', id: 'vol', 'aria-label': 'Volume' });
   dash.volPct = h('span', { class: 'fval' });
@@ -177,7 +178,7 @@ function buildDash() {
   const setBri = throttled(v => G.call('bright.set', { pct: v }));
   dash.bri.addEventListener('input', () => { dash.briPct.textContent = dash.bri.value + '%'; fsFull(dash.briRow, dash.bri); setBri(+dash.bri.value); });
   dash.briRow = h('div', { class: 'fs', hidden: true }, dash.bri, h('span', { class: 'fic', 'aria-hidden': 'true' }, icon('sun')), dash.briPct);
-  const sliders = h('div', { class: 'sliders' }, dash.volRow, dash.briRow);
+  const sliders = h('div', { class: 'sliders', 'data-part': 'cc' }, dash.volRow, dash.briRow);
   /* power: Lock lives in the header; Restart, Shut down and Log out ask first in a dialog (ported from shadcn's Alert Dialog) */
   const ASK = { reboot: ['Restart now?', 'Open apps will close. Save your work first.'], shutdown: ['Shut down now?', 'Open apps will close. Save your work first.'],
     logout: ['Log out?', 'Open apps will close and you will be back at the login screen.'] };
@@ -186,12 +187,12 @@ function buildDash() {
     if (!confirm) { go(); return; }
     confirmDialog({ title: ASK[action][0], body: ASK[action][1], ok: label, danger: true }).then(yes => { if (yes) go(); });
   } }, icon(ic), h('span', { text: label }));
-  const power = h('div', { class: 'power' }, pbtn('moon', 'Sleep', 'suspend'), pbtn('restart', 'Restart', 'reboot', true),
+  const power = h('div', { class: 'power', 'data-part': 'cc' }, pbtn('moon', 'Sleep', 'suspend'), pbtn('restart', 'Restart', 'reboot', true),
     pbtn('power', 'Shut down', 'shutdown', true), pbtn('logout', 'Log out', 'logout', true));
   /* recent notifications */
   dash.notifs = h('ul', { class: 'nlist' });
   dash.nclear = h('button', { class: 'btn ghost', text: 'Clear', onclick: () => G.call('notifs.clear').then(drawNotifs) });
-  const nc = h('div', { class: 'card' }, h('div', { class: 'nhead' }, h('h3', { text: 'Notifications' }), dash.nclear), dash.notifs);
+  const nc = h('div', { class: 'card', 'data-part': 'clock' }, h('div', { class: 'nhead' }, h('h3', { text: 'Notifications' }), dash.nclear), dash.notifs);
   $('#dash').append(head, tiles, sliders, nc, cal, todo, power);
 }
 /* the value label sits on the right of a fat slider: once the fill reaches it, it switches to the on-fill colour */
@@ -202,21 +203,23 @@ function drawNotifs() {
     dash.notifs.replaceChildren(...(list.length ? list.map(n => h('li', null, h('b', { text: n.summary || n.app }),
       n.body ? h('span', { text: n.body }) : null, h('small', { text: (n.app ? n.app + ' · ' : '') + fmtAgo(n.ago) })))
       : [h('li', { class: 'note', text: 'Nothing new.' })]));
+    if ($('#dash').dataset.mode === 'clock') replay(dash.notifs, 'g-stagger');  /* Harbor: they rise in turn (Animated List) */
   }).catch(() => {});
 }
 function drawBright(b) {
+  briNow = b; hccSync();
   if (!dash.briRow) return;
   dash.briRow.hidden = !b || !b.available; if (!b || !b.available) return;
   if (document.activeElement !== dash.bri) { dash.bri.value = b.pct; dash.briPct.textContent = b.pct + '%'; fsFull(dash.briRow, dash.bri); }
 }
 const PROF_NAMES = { 'power-saver': 'Saver', balanced: 'Balanced', performance: 'Fast' };
 function drawProfile(p) {
-  profNow = p; if (!dash.tProf) return;
+  profNow = p; hccSync(); if (!dash.tProf) return;
   dash.tProf.hidden = !p || !p.available; if (!p || !p.available) return;
   dash.tProf.set(p.current === 'power-saver', PROF_NAMES[p.current] || p.current);
 }
 function drawBt(b) {
-  btNow = b; if (!dash.tBt) return;
+  btNow = b; hccSync(); if (!dash.tBt) return;
   dash.tBt.hidden = !b || !b.available; if (!b || !b.available) return;
   const on = b.devices.filter(d => d.connected);
   dash.tBt.set(b.powered, !b.powered ? 'Off' : on.length ? on.map(d => d.name).join(', ') : 'On');
@@ -245,12 +248,12 @@ function drawTodos() {
 }
 function saveTodos() { drawTodos(); G.call('todos.set', { items: todos }); }
 function drawNet(n) {
-  netNow = n; if (!dash.tWifi) return;
+  netNow = n; hccSync(); if (!dash.tWifi) return;
   dash.tWifi.hidden = !n || !n.available; if (!n || !n.available) return;
   dash.tWifi.set(n.wifiOn, n.state === 'wifi' ? n.name : n.state === 'wired' ? 'Wired: ' + n.name : n.wifiOn ? 'Not connected' : 'Off');
 }
 function drawVol(v) {
-  volNow = v; if (!dash.volRow) return;
+  volNow = v; hccSync(); if (!dash.volRow) return;
   dash.volRow.hidden = !v || !v.available; if (!v || !v.available) return;
   if (document.activeElement !== dash.vol) { dash.vol.value = Math.round(v.level * 100); dash.volPct.textContent = v.muted ? 'Muted' : Math.round(v.level * 100) + '%'; fsFull(dash.volRow, dash.vol); }
   dash.mute.replaceChildren(icon(v.muted ? 'mute' : 'vol'));
@@ -266,7 +269,12 @@ function glassFor(s) {
 G.on('geom', g => { const r = document.documentElement.style;
   r.setProperty('--gx', -g.x + 'px'); r.setProperty('--gy', -g.y + 'px'); r.setProperty('--gw', g.sw + 'px'); r.setProperty('--gh', g.sh + 'px'); });
 function show(name) {
-  $('#launcher').hidden = name !== 'launcher'; $('#dash').hidden = name !== 'dash';  /* the window itself grows in (picom) */
+  /* Harbor has its own Control Centre ('dash', #hcc in overlay-harbor.js), and the clock's menu ('clock') shows the
+     dashboard's calendar, notifications and to-do. The Grimm layout shows the whole dashboard at once. */
+  const isDash = name === 'dash' || name === 'clock', cc = name === 'dash' && !!G.S && G.S.layout === 'harbor';
+  $('#launcher').hidden = name !== 'launcher'; $('#dash').hidden = !isDash || cc; $('#hcc').hidden = !cc;  /* the window itself grows in (picom) */
+  $('#dash').dataset.mode = name === 'clock' ? 'clock' : 'full';
+  if (name === 'clock') name = 'dash';
   if (name === 'launcher') {
     $('#q').value = ''; cat = 'all'; $('#cats').classList.add('instant');  /* opening: the highlight starts at All Apps, no slide */
     drawLauncher(); $('#apps').scrollTop = 0; $('#q').focus(); setTimeout(() => $('#cats').classList.remove('instant'), 80);
@@ -296,10 +304,11 @@ G.on('settings', () => { if (dash.sws) dash.sws.forEach(r => r.sync()); if (!$('
 G.on('net', drawNet);
 G.on('volume', drawVol);
 G.on('bright', drawBright);
+G.on('media', m => { mediaNow = m; hccSync(); });
 
 G.call('hello').then(st => {
   ST = st; G.S = st.settings; applyLook(st.settings); glassFor(st.settings);
   $('#uname').textContent = st.user || 'Grimm'; $('#ava').textContent = (st.user || 'G').slice(0, 1).toUpperCase();
-  buildDash(); drawNet(st.net); drawVol(st.volume); drawBright(st.bright);
+  mediaNow = st.media || null; buildDash(); buildHcc(); drawNet(st.net); drawVol(st.volume); drawBright(st.bright);
   show(G.q.get('panel') || 'launcher');
 });

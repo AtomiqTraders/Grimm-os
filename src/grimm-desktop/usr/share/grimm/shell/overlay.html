@@ -79,6 +79,8 @@ body.glass .search{background:color-mix(in srgb,var(--panel2) 55%,transparent)}
 
 /* ---------- dashboard: a control centre ---------- */
 #dash{overflow:auto;gap:14px}
+/* Harbor's clock menu: the calendar, notifications and to-do (its Control Centre is #hcc below) */
+#dash[data-mode="clock"] [data-part="cc"]{display:none}
 .dhead{display:flex;align-items:center;gap:2px;padding:4px 4px 0 6px}
 .dhead-date{font-size:22px;font-weight:300;line-height:1.15;letter-spacing:-.015em}
 .dhead-date small{display:block;font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0;margin-top:2px}
@@ -143,6 +145,68 @@ button.fic:hover{background:color-mix(in srgb,var(--accent-ink) 14%,transparent)
   background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text)}
 .power .btn:hover{background:color-mix(in srgb,var(--text) 13%,transparent)}
 .power .btn .ic{width:18px;height:18px}
+
+/* ---------- Harbor's Control Centre (overlay-harbor.js): a bento of modules ---------- */
+#hcc{padding:10px;gap:0;overflow:auto;background-image:none}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+.bc{position:relative;isolation:isolate;overflow:hidden;min-width:0;border-radius:var(--r-l);padding:10px 12px;text-align:left;
+  background:color-mix(in srgb,var(--text) 6%,transparent);border:1px solid color-mix(in srgb,var(--text) 9%,transparent);box-shadow:var(--hi)}
+.bc.wide{grid-column:span 2}
+.bc h4{margin:0 0 7px;font-size:12px;font-weight:600}
+.bc b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the edge light (Magic Bento): a ring of accent that follows the pointer, only on the cards near it */
+.bc::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;opacity:var(--g,0);
+  background:radial-gradient(150px circle at var(--mx,50%) var(--my,50%),var(--accent),color-mix(in srgb,var(--accent2) 50%,transparent) 40%,transparent 70%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;transition:opacity var(--t) var(--ease)}
+.bc::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:calc(var(--g,0) * .5);
+  background:radial-gradient(180px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%)}
+.bc .rip{position:absolute;border-radius:50%;pointer-events:none;z-index:-1;background:color-mix(in srgb,var(--accent) 22%,transparent);
+  animation:h-rip .6s var(--ease) forwards}
+@keyframes h-rip{from{transform:scale(0);opacity:1}to{transform:scale(1);opacity:0}}
+/* round toggles: grey when off, the accent when on */
+.cic{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--text) 12%,transparent);color:var(--text)}
+.cic .ic{width:16px;height:16px}
+.on>.cic,.on .cic{background:var(--grad);color:var(--accent-ink);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 35%,transparent)}
+.cic:active,.bc.solo:active .cic{transform:scale(.9)}
+.conn{grid-row:span 2;display:flex;flex-direction:column;justify-content:space-around;gap:4px;padding:8px 10px}
+.crow{display:flex;align-items:center;gap:9px;min-width:0}
+.crow .ctext{flex:1;min-width:0;text-align:left;padding:2px 0;border-radius:var(--r-s)}
+.crow .ctext:hover b{color:var(--accent)}
+.bc.solo{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:72px}
+.bc.solo>span:last-child{min-width:0;max-width:100%}
+.bc.solo:hover{background:color-mix(in srgb,var(--text) 10%,transparent)}
+/* power mode: three choices */
+.seg3{display:flex;gap:6px}
+.seg3 button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:var(--r-pill);font-size:12px;font-weight:600;
+  background:color-mix(in srgb,var(--text) 8%,transparent)}
+.seg3 button .ic{width:14px;height:14px}
+.seg3 button:hover{background:color-mix(in srgb,var(--text) 14%,transparent)}
+.seg3 button.on{background:var(--grad);color:var(--accent-ink)}
+/* Elastic Slider: a thick track between two icons; dragging past an end stretches it, letting go springs it back */
+.es{display:flex;align-items:center;gap:8px;outline:0;border-radius:var(--r-pill)}
+.es:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 60%,transparent)}
+.es-ic{width:22px;height:22px;flex:none;display:grid;place-items:center;color:var(--muted);border-radius:50%;
+  transition:transform var(--t-spring) var(--spring),color var(--t) var(--ease)}
+.es-ic .ic{width:16px;height:16px}.es-ic.lo .ic{width:13px;height:13px}
+button.es-ic:hover{color:var(--text)}
+.es-track{flex:1;height:10px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 13%,transparent);overflow:hidden;cursor:pointer;touch-action:none;
+  transition:transform var(--t-spring) var(--spring),height var(--t) var(--ease)}
+.es-track>i{display:block;height:100%;width:0;border-radius:inherit;background:var(--grad)}
+.es:hover .es-track,.es.drag .es-track{height:14px}
+.es.drag .es-track,.es.drag .es-ic{transition:height var(--t) var(--ease)}
+.es.muted .es-track>i{opacity:.35}
+/* now playing */
+.bc.media{display:flex;align-items:center;gap:4px;padding:8px 10px}
+.media .mtext{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left}
+.media .mtext>span{min-width:0}
+.media img{width:38px;height:38px;border-radius:var(--r-s);object-fit:cover;flex:none}
+/* settings, lock and power */
+.pwrow{display:flex;justify-content:space-between;padding:8px 10px}
+.pw{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--text) 9%,transparent)}
+.pw .ic{width:16px;height:16px}
+.pw:hover{background:color-mix(in srgb,var(--text) 17%,transparent)}
+.pw:active{transform:scale(.9)}
 </style>
 </head>
 <body>
@@ -154,8 +218,10 @@ button.fic:hover{background:color-mix(in srgb,var(--accent-ink) 14%,transparent)
     <button class="ibtn" id="setBtn" aria-label="Grimm Settings" title="Grimm Settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button></div>
 </section>
 <section id="dash" class="panel" hidden aria-label="Dashboard"></section>
+<section id="hcc" class="panel" hidden aria-label="Control Centre"></section>
 
 <script src="common.js"></script>
+<script src="overlay-harbor.js"></script>
 <script src="overlay.js"></script>
 </body>
 </html>

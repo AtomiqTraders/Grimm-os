@@ -21,6 +21,10 @@ the name "macOS". The arrangement and the feel are fair to borrow; the assets an
 - **Elastic Slider**: Control Centre volume and brightness stretch like rubber past their ends and spring back.
 - **Animated List**: the notification centre and the search results spring in row by row; a highlight
   glides between rows with the arrow keys.
+- **Magic Bento** (added 2026-11-21, when Sanskar found Grimm's dashboard too big for Harbor): the Control
+  Centre is a bento of cards (Wi-Fi/Bluetooth/Night light, Do Not Disturb, Performance, power mode, Display,
+  Sound, now playing, power row). Kept: the edge light that follows the pointer, the press ripple. Dropped:
+  its floating particles (an always-running loop) and the tilt.
 - **Folder**: a Downloads stack at the dock's right end; clicking it fans out the newest files.
 - **Glass Surface (look only)**: menu bar, dock and panels as liquid glass, made from Grimm's pre-blurred
   wallpaper plus a bright rim and inner highlight. No backdrop-filter, no SVG displacement.
@@ -29,7 +33,9 @@ the name "macOS". The arrangement and the feel are fair to borrow; the assets an
 1. A `layout` setting (grimm | harbor) through SETTING_KEYS; desktop-harbor.html chosen by the shell;
    Openbox margins per layout.
 2. Menu bar and bottom dock (with the magnification moved over from the prototype).
-3. Control Centre with elastic sliders; notification centre with the animated list.
+3. Control Centre with elastic sliders; notification centre with the animated list. Done in 0.9.7~harbor2:
+   `#hcc` in overlay.html, built by overlay-harbor.js; the clock opens the calendar, notifications (rising in
+   turn) and to-do. Windows open, close and minimise toward the bottom dock (picom-harbor.conf).
 4. The Downloads stack.
 5. Settings switch, welcome-screen choice, Xvfb screenshots, then the website.
 
