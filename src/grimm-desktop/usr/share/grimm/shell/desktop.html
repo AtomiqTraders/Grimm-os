@@ -45,11 +45,21 @@ body.glass .isl,body.glass #side{background:linear-gradient(180deg,color-mix(in 
 
 /* dock: every icon in full colour. Open apps sit in a faint capsule with a glowing dot per window (up to three);
    the app in front gets the accent capsule and a bar. Pinned apps that are closed are just the icon. */
-#dockApps{display:flex;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0}
+/* The dock scrolls sideways only when it holds more than fits; otherwise it lets magnified icons grow below the island */
+#dockApps{display:flex;align-items:center;gap:2px;overflow:visible;scrollbar-width:none;min-width:0}
+#dockApps.scroll{overflow-x:auto;overflow-y:hidden}
 #dockApps::-webkit-scrollbar{display:none}
-.db{position:relative;width:34px;height:30px;border-radius:var(--r-m);display:grid;place-items:center;flex:none}
-.db .ai{width:22px;height:22px;transition:transform var(--t-spring) var(--spring)}
-.db:hover .ai{transform:translateY(-2px) scale(1.12)}
+/* magnification (desktop.js sets --s per icon from the mouse's distance): the icon grows downwards from the top
+   and its slot widens, so neighbours make room. Quick while the mouse moves, a soft spring back when it leaves. */
+.db{position:relative;width:calc(34px + (var(--s,1) - 1) * 20px);height:30px;border-radius:var(--r-m);display:grid;place-items:center;flex:none;
+  transition:width .38s var(--spring-soft)}
+.db .ai{width:22px;height:22px;transform-origin:50% 0;transform:translateY(calc(var(--s,1) * 1px - 1px)) scale(var(--s,1));
+  transition:transform .38s var(--spring-soft)}
+#dockApps.mag .db,#dockApps.mag .db .ai{transition-duration:.09s;transition-timing-function:linear}
+#dockApps:not(.mag) .db:hover .ai{transform:scale(1.1)}
+/* an app that was asked to open bounces (downwards, away from the top edge) until its window arrives */
+.db.launch .ai{animation:g-launch .62s var(--spring) 2}
+@keyframes g-launch{0%,100%{translate:0 0}40%{translate:0 7px}}
 .db .dots{position:absolute;bottom:1px;left:0;right:0;display:flex;justify-content:center;gap:3px}
 .db.on{background:color-mix(in srgb,var(--text) 8%,transparent)}
 .db .dots i{width:4px;height:3px;border-radius:2px;background:var(--accent);box-shadow:0 0 5px var(--accent);transition:width var(--t-spring) var(--spring)}

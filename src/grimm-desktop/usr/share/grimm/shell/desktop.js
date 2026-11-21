@@ -54,11 +54,44 @@ function renderDock(items) {
   $('#dockApps').replaceChildren(...items.flatMap((it, i) => {
     const label = it.name + (it.running > 1 ? ' (' + it.running + ' windows)' : it.running ? ' (open)' : '');
     const b = h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : '') + (seen && !seen.has(it.key) ? ' g-zoom' : ''), title: label, 'aria-label': label,
-      onclick: () => G.call('dock.click', { key: it.key }) }, appImg(it),
+      onclick: e => { if (!it.running) launchBounce(e.currentTarget); G.call('dock.click', { key: it.key }); } }, appImg(it),
       it.running ? h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(3, it.running) }, () => h('i'))) : null);
     return i === firstOpen && i > 0 ? [h('i', { class: 'dsep', 'aria-hidden': 'true' }), b] : [b];  /* divider: pinned | open */
   }));
+  requestAnimationFrame(dockFits);
 }
+
+/* ---------- dock magnification (only while the mouse is over the dock; off in Performance Mode and Reduce motion) ---------- */
+const MAG = 0.62, REACH = 92;  /* the icon under the mouse grows by 62%; neighbours within 92 px grow less */
+let magX = null, magRaf = 0;
+function magnify() {
+  magRaf = 0;
+  document.querySelectorAll('#dockApps .db').forEach(b => {
+    if (magX == null) { b.style.removeProperty('--s'); return; }
+    const r = b.getBoundingClientRect(), d = Math.abs(magX - (r.left + r.width / 2));
+    const k = Math.max(0, 1 - d / REACH);
+    b.style.setProperty('--s', (1 + MAG * (0.5 - 0.5 * Math.cos(Math.PI * k))).toFixed(3));  /* a smooth bell, not a cone */
+  });
+}
+const quietDock = () => document.body.classList.contains('perf') || document.body.classList.contains('calm');
+$('#dockApps').addEventListener('mousemove', e => {
+  if (quietDock()) return;
+  $('#dockApps').classList.add('mag'); magX = e.clientX;
+  if (!magRaf) magRaf = requestAnimationFrame(magnify);
+});
+$('#dockApps').addEventListener('mouseleave', () => { $('#dockApps').classList.remove('mag'); magX = null; if (!magRaf) magRaf = requestAnimationFrame(magnify); setTimeout(dockFits, 420); });
+function launchBounce(b) {
+  if (quietDock()) return;
+  b.classList.remove('launch'); void b.offsetWidth; b.classList.add('launch');
+  setTimeout(() => b.classList.remove('launch'), 1300);
+}
+/* scroll sideways only when the dock is too long to fit; otherwise let magnified icons grow out of the island */
+function dockFits() {
+  const d = $('#dockApps');
+  if (d.classList.contains('mag')) return;  /* magnified slots are wider for a moment: judge only at rest */
+  d.classList.toggle('scroll', d.scrollWidth > d.clientWidth + 1);
+}
+new ResizeObserver(dockFits).observe($('#dockApps'));
 
 /* ---------- status icons ---------- */
 function renderNet(n) {
