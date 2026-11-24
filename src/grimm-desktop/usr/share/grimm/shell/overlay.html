@@ -253,6 +253,17 @@ body:has(#pad:not([hidden])){border:0;border-radius:0}
 .pad-app:hover img{transform:scale(1.08)}.pad-app:active img{transform:scale(.94)}
 .pad-app span{font-size:12.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .pad-app:focus-visible{outline:2px solid var(--accent)}
+/* ---------- the dock's "+N": apps that did not fit, fanned out of the button (after React Bits' Folder) ---------- */
+#more{padding:12px 10px 10px;gap:8px;background-image:none;overflow:hidden}
+#moreH{margin:0 6px;font-size:12px;font-weight:600;color:var(--muted)}
+#moreGrid{display:grid;grid-template-columns:repeat(var(--cols,4),88px);gap:4px 0}
+#moreGrid button{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border-radius:var(--r-l);min-width:0}
+#moreGrid button:hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
+#moreGrid img{width:40px;height:40px}
+#moreGrid span{font-size:11.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#moreGrid i{position:absolute;top:44px;width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 5px var(--accent)}
+#moreGrid.fan button{animation:more-fan .42s var(--spring) both;animation-delay:calc(var(--i) * 30ms)}
+@keyframes more-fan{from{opacity:0;transform:translate(calc(var(--dx) * -1), -26px) scale(.35) rotate(-8deg)}}
 </style>
 </head>
 <body>
@@ -267,6 +278,7 @@ body:has(#pad:not([hidden])){border:0;border-radius:0}
 <section id="hcc" class="panel" hidden aria-label="Control Centre"></section>
 <section id="spot" class="panel" hidden aria-label="Spotlight"></section>
 <section id="pad" class="panel" hidden aria-label="All apps"></section>
+<section id="more" class="panel" hidden aria-label="More apps"><h3 id="moreH"></h3><div id="moreGrid"></div></section>
 
 <script src="common.js"></script>
 <script src="overlay-harbor.js"></script>

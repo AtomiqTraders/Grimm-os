@@ -275,6 +275,8 @@ function show(name) {
   const isDash = name === 'dash' || name === 'clock', cc = name === 'dash' && bar, sp = name === 'launcher' && lay === 'atlas';
   $('#launcher').hidden = name !== 'launcher' || sp; $('#dash').hidden = !isDash || cc; $('#hcc').hidden = !cc;  /* the window itself grows in (picom) */
   $('#spot').hidden = !sp; $('#pad').hidden = name !== 'apps';  /* Atlas: Spotlight and the app grid (overlay-harbor.js) */
+  $('#more').hidden = name !== 'more';
+  if (name === 'more') { replay($('#moreGrid'), 'fan'); return; }
   if (sp) { openSpot(); return; }
   if (name === 'apps') { openPad(); return; }
   $('#dash').dataset.mode = name === 'clock' ? 'clock' : 'full';
@@ -310,6 +312,17 @@ G.on('net', drawNet);
 G.on('volume', drawVol);
 G.on('bright', drawBright);
 G.on('media', m => { mediaNow = m; hccSync(); });
+/* the dock's "+N" panel: the apps that did not fit, each flying out of the button's corner in turn */
+G.on('more', items => {
+  $('#moreH').textContent = items.length + (items.length === 1 ? ' more app' : ' more apps');
+  $('#moreGrid').style.setProperty('--cols', Math.min(4, Math.max(1, items.length)));  /* the shell sizes the window for the same */
+  $('#moreGrid').replaceChildren(...items.map((it, i) => {
+    const b = h('button', { title: it.name, onclick: () => { G.call('dock.click', { key: it.key }); hide(); } },
+      appImg(it), it.running ? h('i', { 'aria-hidden': 'true' }) : null, h('span', { text: it.name }));
+    b.style.setProperty('--i', i); b.style.setProperty('--dx', (i % 4) * 88 + 'px');
+    return b;
+  }));
+});
 
 G.call('hello').then(st => {
   ST = st; G.S = st.settings; applyLook(st.settings); glassFor(st.settings);

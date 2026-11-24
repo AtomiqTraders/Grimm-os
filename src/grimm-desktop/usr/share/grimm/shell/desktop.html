@@ -51,9 +51,9 @@ body.glass .isl,body.glass #side{background:linear-gradient(180deg,color-mix(in 
 #dockApps::-webkit-scrollbar{display:none}
 /* magnification (desktop.js sets --s per icon from the mouse's distance): the icon grows downwards from the top
    and its slot widens, so neighbours make room. Quick while the mouse moves, a soft spring back when it leaves. */
-.db{position:relative;width:calc(34px + (var(--s,1) - 1) * 20px);height:30px;border-radius:var(--r-m);display:grid;place-items:center;flex:none;
+.db{position:relative;width:calc(var(--slot,34px) + (var(--s,1) - 1) * 20px);height:30px;border-radius:var(--r-m);display:grid;place-items:center;flex:none;
   transition:width .38s var(--spring-soft)}
-.db .ai{width:22px;height:22px;transform-origin:50% 0;transform:translateY(calc(var(--s,1) * 1px - 1px)) scale(var(--s,1));
+.db .ai{width:calc(var(--slot,34px) * .65);height:calc(var(--slot,34px) * .65);transform-origin:50% 0;transform:translateY(calc(var(--s,1) * 1px - 1px)) scale(var(--s,1));
   transition:transform .38s var(--spring-soft)}
 #dockApps.mag .db,#dockApps.mag .db .ai{transition-duration:.09s;transition-timing-function:linear}
 #dockApps:not(.mag) .db:hover .ai{transform:scale(1.1)}
@@ -67,6 +67,10 @@ body.glass .isl,body.glass #side{background:linear-gradient(180deg,color-mix(in 
 .db.cur .dots{gap:0}
 .db.cur .dots i{width:14px;background:var(--grad);opacity:1}
 .db.cur .dots i+i{display:none}
+/* "+N": the apps that did not fit; opens them in a small panel (overlay.js, panel 'more') */
+.db.more span{min-width:22px;height:20px;padding:0 5px;border-radius:var(--r-pill);display:grid;place-items:center;font-size:11px;font-weight:700;
+  background:color-mix(in srgb,var(--text) 12%,transparent);color:var(--text)}
+.db.more:hover span{background:var(--grad);color:var(--accent-ink)}
 
 /* the living island: centred between the other two. It holds the clock and, when there is something to show,
    grows to fit it: what is playing, or a moment of volume, brightness or charging. Width changes are animated by

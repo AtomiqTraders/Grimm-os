@@ -48,7 +48,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.7~harbor5'
+VERSION = '0.9.7~harbor6'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -1459,6 +1459,12 @@ class Shell:
             w, h = 340, min(HARBOR_CC_H + (HARBOR_MEDIA_H if self.media_now else 0), free - 2 * GAP)  # Control Centre (bento)
             return r.x + r.width - w - GAP, r.y + top_h + 6, w, h
         top = r.y + top_h  # just below the islands
+        if panel == 'more':  # the dock's overflow: a small grid under its "+N" button
+            n = max(1, len(getattr(self, 'ov_more', {}).get('keys', [])))
+            cols = min(4, n)
+            w, h = cols * 88 + 20, -(-n // cols) * 96 + 44
+            x = max(r.x + GAP, min(r.x + self.ov_more['x'] - 24, r.x + r.width - w - GAP))
+            return x, top, w, min(h, free - 2 * GAP)
         if panel == 'launcher':
             w, h = 560, min(540, free - 2 * GAP)
             return r.x + GAP, top, w, h
@@ -1526,6 +1532,9 @@ class Shell:
         self.emit('overlay', 'geom', {'x': x - r.x, 'y': y - r.y, 'sw': r.width, 'sh': r.height})
         # build the page first, then map: the window grows out of its island (picom) with its content already
         # drawn, instead of an empty panel that fills in afterwards
+        if panel == 'more':
+            want, model = getattr(self, 'ov_more', {}).get('keys', []), {it['key']: it for it in self.dock_model()}
+            self.emit('overlay', 'more', [model[k] for k in want if k in model])
         self.emit('overlay', 'panel', panel)
         self.ov.show()
         self.ov.move(x, y)
@@ -1693,6 +1702,12 @@ class Shell:
             self.broadcast('dock', self.dock_model())
 
     def cmd_overlay(self, a, done, win):
+        if a.get('panel') == 'more':  # the dock's "+N": which apps did not fit, and where its button is
+            keys, x = a.get('keys'), a.get('x')
+            if not isinstance(keys, list) or not keys or not isinstance(x, int):
+                raise ValueError('Bad dock overflow')
+            keys = [k for k in keys[:40] if isinstance(k, str) and len(k) < 300]
+            self.ov_more = {'keys': keys, 'x': x}
         GLib.idle_add(lambda: self.toggle_overlay(a.get('panel')) and False)
 
     def cmd_builtin_open(self, a, done, win):

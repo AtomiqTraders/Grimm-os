@@ -47,19 +47,44 @@ function poll() {
 }
 
 /* ---------- dock ---------- */
-let dockKeys = null;  /* what the dock showed last time: anything new pops in */
+let dockKeys = null, dockItems = [];  /* what the dock showed last time: anything new pops in */
+/* The dock island may be half the screen less 130 px wide (it must not reach the clock). When the icons do not fit,
+   they first get smaller (slot 34 -> 28 px, icons 22 -> 18 px); then pinned apps that are closed fold into a "+N" button, rightmost
+   first, and only after them open apps that are not in front. The app in front is never folded. */
+const SLOTS = [34, 31, 28], GAP = 2, SEP = 9;
+function dockRoom() {
+  const isl = $('#islApps'), d = $('#dockApps');
+  const others = [...isl.children].filter(c => c !== d).reduce((s, c) => s + c.offsetWidth + GAP, 0);
+  return $('#top').clientWidth / 2 - 130 - 8 - others;  /* 8: the island's own padding */
+}
+function dockFit(items) {
+  const room = dockRoom(), split = list => list.some(it => it.pinned) && list.some(it => !it.pinned);
+  const width = (list, slot, more) => (list.length + (more ? 1 : 0)) * (slot + GAP) + (split(list) ? SEP + GAP : 0);
+  for (const slot of SLOTS) if (width(items, slot, false) <= room) return { slot, shown: items, folded: [] };
+  const slot = SLOTS[SLOTS.length - 1], out = new Set();
+  const order = [...items.filter(it => it.pinned && !it.running).reverse(), ...items.filter(it => it.running && !it.active).reverse()];
+  let shown = items;
+  while (order.length && width(shown, slot, true) > room) { out.add(order.shift().key); shown = items.filter(it => !out.has(it.key)); }
+  return { slot, shown, folded: items.filter(it => out.has(it.key)) };
+}
 function renderDock(items) {
-  const firstOpen = items.findIndex(it => !it.pinned), seen = dockKeys;
+  dockItems = items;
+  const { slot, shown, folded } = dockFit(items);
+  $('#dockApps').style.setProperty('--slot', slot + 'px');
+  const firstOpen = shown.findIndex(it => !it.pinned), seen = dockKeys;
   dockKeys = new Set(items.map(it => it.key));
-  $('#dockApps').replaceChildren(...items.flatMap((it, i) => {
+  const more = folded.length ? [h('button', { class: 'db more', 'aria-label': folded.length + ' more apps: ' + folded.map(it => it.name).join(', '), onclick: e => G.call('overlay', { panel: 'more', keys: folded.map(it => it.key),
+      x: Math.round(e.currentTarget.getBoundingClientRect().left) }) }, h('span', { text: '+' + folded.length }))] : [];
+  $('#dockApps').replaceChildren(...shown.flatMap((it, i) => {
     const label = it.name + (it.running > 1 ? ' (' + it.running + ' windows)' : it.running ? ' (open)' : '');
     const b = h('button', { class: 'db' + (it.running ? ' on' : '') + (it.active ? ' cur' : '') + (seen && !seen.has(it.key) ? ' g-zoom' : ''), title: label, 'aria-label': label,
       onclick: e => { if (!it.running) launchBounce(e.currentTarget); G.call('dock.click', { key: it.key }); } }, appImg(it),
       it.running ? h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(3, it.running) }, () => h('i'))) : null);
     return i === firstOpen && i > 0 ? [h('i', { class: 'dsep', 'aria-hidden': 'true' }), b] : [b];  /* divider: pinned | open */
-  }));
+  }), ...more);
   requestAnimationFrame(dockFits);
 }
+addEventListener('resize', () => renderDock(dockItems));
 
 /* ---------- dock magnification (only while the mouse is over the dock; off in Performance Mode and Reduce motion) ---------- */
 const MAG = 0.62, REACH = 92;  /* the icon under the mouse grows by 62%; neighbours within 92 px grow less */
