@@ -18,6 +18,7 @@ import shlex
 import signal
 import socket
 import stat
+import struct
 import subprocess
 import sys
 import time
@@ -48,7 +49,7 @@ try:
 except ImportError:  # the shell still runs, without a window list
     X = None
 
-VERSION = '0.9.7~harbor6'
+VERSION = '0.9.7~harbor7'
 TERMINAL_DEFAULTS = '4'  # bump when terminalrc's non-colour defaults change, so existing users get them once
 SHELL_DIR = os.environ.get('GRIMM_SHELL_DIR', '/usr/share/grimm/shell')
 CONF_DIR = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'grimm')
@@ -171,6 +172,19 @@ def proc_id(pid):
             return pid, int(f.read().rsplit(')', 1)[1].split()[19])
     except (OSError, ValueError, IndexError):
         return None
+
+
+def proc_info(pid):
+    """(name, parent pid, uid) of a process, or None."""
+    try:
+        with open('/proc/%d/status' % pid) as f:
+            st = dict(l.split(':', 1) for l in f if ':' in l)
+        return st.get('Name', '').strip(), int(st.get('PPid', '0')), int(st.get('Uid', '-1').split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+SHELLS = {'sh', 'bash', 'dash', 'zsh', 'fish'}
 
 
 def proc_tree(root):
@@ -312,6 +326,59 @@ class Windows:
 
     def close(self, xid):
         self._send(xid, '_NET_CLOSE_WINDOW', [X.CurrentTime, 2])
+
+    def geometry(self, xid):
+        """Where a window's content sits on the screen: (x, y, width, height), or None."""
+        try:
+            w = self.d.create_resource_object('window', xid)
+            g = w.get_geometry()
+            at = self.root.translate_coords(w, 0, 0)
+            return int(at.x), int(at.y), int(g.width), int(g.height)
+        except Exception:
+            return None
+
+
+class SuperTap:
+    """Tapping Super on its own (pressed and let go within 600 ms, no other key or click in between) opens the
+    overview, as on Ubuntu. Openbox binds keys on press only, so it cannot tell a tap from Super+L; this watches
+    XInput 2 raw key events instead (event driven, nothing is kept or logged). python-xlib does not decode raw
+    events, so the key code is read from the event's bytes: device (2), time (4), detail (4)."""
+
+    def __init__(self, on_tap):
+        from Xlib import XK
+        from Xlib.ext import xinput
+        self.xi, self.on_tap = xinput, on_tap
+        self.d = xdisplay.Display()
+        self.op = self.d.query_extension('XInputExtension').major_opcode
+        self.d.screen().root.xinput_select_events([(xinput.AllMasterDevices, xinput.RawKeyPressMask
+                                                    | xinput.RawKeyReleaseMask | xinput.RawButtonPressMask)])
+        self.supers = {k for n in ('Super_L', 'Super_R') for k, _ in self.d.keysym_to_keycodes(XK.string_to_keysym(n))}
+        self.down, self.other, self.t0 = None, False, 0
+        self.d.flush()
+        GLib.io_add_watch(self.d.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN, self._io)
+
+    def _io(self, *_):
+        try:
+            while self.d.pending_events():
+                e = self.d.next_event()
+                if getattr(e, 'extension', None) != self.op or not isinstance(getattr(e, 'data', None), (bytes, bytearray)):
+                    continue
+                key = struct.unpack_from('<HII', e.data, 0)[2]
+                if e.evtype == self.xi.RawKeyPress:
+                    if key in self.supers and self.down is None:
+                        self.down, self.other, self.t0 = key, False, time.monotonic()
+                    elif self.down is not None:
+                        self.other = True
+                elif e.evtype == self.xi.RawButtonPress and self.down is not None:
+                    self.other = True
+                elif e.evtype == self.xi.RawKeyRelease and key == self.down:
+                    tap = not self.other and time.monotonic() - self.t0 < 0.6
+                    self.down = None
+                    if tap:
+                        GLib.idle_add(lambda: self.on_tap() and False)
+        except Exception as e:
+            log('super key watch:', e)
+        return True
 
 
 
@@ -477,6 +544,10 @@ class Shell:
                 self.wins = Windows(self.on_windows, self.on_app_gone)
             except Exception as e:
                 log('window tracking unavailable:', e)
+            try:
+                self.supertap = SuperTap(lambda: self.toggle_overlay('overview'))
+            except Exception as e:
+                log('tapping Super will not open the overview:', e)
         self.media, self.media_now = None, None
         try:
             self.media = Media(self.on_media, self.media_icon)
@@ -1252,6 +1323,31 @@ class Shell:
 
     # ---------- closing an app quits it
     KEEP_RUNNING = {'grimm-terminal', 'xfce4-terminal'}  # their hidden drop-down terminal is meant to stay
+    QUIT_COMMANDS = {'steam': ['steam', '-shutdown']}  # apps that have their own clean way to quit
+
+    def app_root(self, ident):
+        """The process to end for a closed window. Often the window belongs to a helper (Steam's web helper,
+        an app's renderer) whose parent restarts it when it dies, so the window came straight back. Walk up
+        through same-user parents, skipping shell scripts, and stop at Grimm, the session, a terminal, or a
+        process that shows a window of its own (a game started from another app must not end that app)."""
+        root, pid, uid = ident, ident[0], os.getuid()
+        for _ in range(12):
+            info = proc_info(pid)
+            if not info:
+                break
+            ppid = info[1]
+            parent = proc_info(ppid)
+            if ppid <= 1 or ppid == os.getpid() or not parent or parent[2] != uid:
+                break
+            if parent[0] in self.KEEP_RUNNING or (parent[0] in PROTECTED and parent[0] not in SHELLS):
+                break
+            pid_ = proc_id(ppid)
+            if not pid_ or pid_ in self.wins.app_pids or pid_ in self.wins.xpid.values():
+                break
+            pid = ppid
+            if parent[0] not in SHELLS:
+                root = pid_  # never a shell: from a terminal, that would be your own command line
+        return root
 
     def on_app_gone(self, ident):
         """An app's last window went away. Apps such as Claude, Discord and Brave keep running in a tray when their
@@ -1274,7 +1370,18 @@ class Shell:
         if int(st.get('Uid', '-1').split()[0]) != os.getuid() or name in PROTECTED or name in self.KEEP_RUNNING \
                 or ident[0] == os.getpid():
             return
-        tree = [t for t in proc_tree(ident) if proc_id(t[0]) == t and t[0] != os.getpid()]
+        root = self.app_root(ident)
+        if root != ident:
+            info = proc_info(root[0])
+            if not info or info[0] in PROTECTED or info[0] in self.KEEP_RUNNING:
+                root = ident
+            else:
+                name = info[0]
+        if name in self.QUIT_COMMANDS and have(self.QUIT_COMMANDS[name][0]):
+            log('closed app still running, asking it to quit:', name)
+            self.spawn(self.QUIT_COMMANDS[name])
+            return False
+        tree = [t for t in proc_tree(root) if proc_id(t[0]) == t and t[0] != os.getpid()]
         log('closed app still running, ending it:', name, 'and', len(tree) - 1, 'processes it started')
         for pid, _ in tree:
             try:
@@ -1447,6 +1554,8 @@ class Shell:
         r = self.monitor_rect()
         top_h, bottom_h = self.reserved()
         free = r.height - top_h - bottom_h
+        if panel == 'overview':  # every open window, laid out side by side: the whole work area, in every layout
+            return r.x, r.y + top_h, r.width, free
         if self.s.get('layout') in ('harbor', 'atlas'):  # the bar-and-dock layouts
             if panel == 'launcher':  # search in the middle of the screen, a little above centre (Atlas: Spotlight)
                 w, h = (680, min(430, free - 2 * GAP)) if self.s['layout'] == 'atlas' else (640, min(480, free - 2 * GAP))
@@ -1532,6 +1641,8 @@ class Shell:
         self.emit('overlay', 'geom', {'x': x - r.x, 'y': y - r.y, 'sw': r.width, 'sh': r.height})
         # build the page first, then map: the window grows out of its island (picom) with its content already
         # drawn, instead of an empty panel that fills in afterwards
+        if panel == 'overview':
+            self.emit('overlay', 'overview', {'w': w, 'h': h, 'items': self.overview_model(x, y)})
         if panel == 'more':
             want, model = getattr(self, 'ov_more', {}).get('keys', []), {it['key']: it for it in self.dock_model()}
             self.emit('overlay', 'more', [model[k] for k in want if k in model])
@@ -1542,6 +1653,58 @@ class Shell:
         gw = self.ov.get_window()
         if self.wins and isinstance(gw, GdkX11.X11Window):
             self.wins.activate(gw.get_xid())
+
+    def overview_model(self, ox, oy):
+        """Every app window for the overview: where it is now (relative to the overlay, so each card can fly from
+        its window into the grid), its app icon, and a small picture of it. Minimised windows have no picture."""
+        out = []
+        for w in self.win_list():
+            g = self.wins.geometry(w['xid']) if self.wins else None
+            k = self.key_for(w)
+            a = self.apps.get(k)
+            item = {'xid': w['xid'], 'title': w['title'] or (a['name'] if a else ''), 'app': a['name'] if a else w['cls'],
+                    'icon': a['icon'] if a else self.icon_uri(name=w['inst'] or w['cls']), 'hidden': w['hidden'],
+                    'active': w['xid'] == self.wins.active, 'thumb': None}
+            if g:
+                item.update(x=g[0] - ox, y=g[1] - oy, w=g[2], h=g[3])
+                if not w['hidden']:
+                    item['thumb'] = self.win_thumb(w['xid'], g[2], g[3])
+            out.append(item)
+        return out
+
+    def win_thumb(self, xid, w, h):
+        """A small JPEG of a window's content, as a data URI. With the compositor on, a window's own picture is
+        whole even where other windows cover it."""
+        if w < 2 or h < 2:
+            return None
+        disp = Gdk.Display.get_default()
+        disp.error_trap_push()
+        try:
+            gw = GdkX11.X11Window.foreign_new_for_display(disp, xid)
+            pb = Gdk.pixbuf_get_from_window(gw, 0, 0, w, h) if gw else None
+            if not pb:
+                return None
+            sc = min(1.0, 560 / max(w, h))
+            if sc < 1:
+                pb = pb.scale_simple(max(1, round(w * sc)), max(1, round(h * sc)), 2)  # BILINEAR
+            ok, buf = pb.save_to_bufferv('jpeg', ['quality'], ['80'])
+            return 'data:image/jpeg;base64,' + GLib.base64_encode(buf) if ok else None
+        except Exception as e:
+            log('window picture failed:', e)
+            return None
+        finally:
+            disp.error_trap_pop_ignored()
+
+    def cmd_win_activate(self, a, done, win):
+        xid = a.get('xid')
+        if self.wins and any(w['xid'] == xid for w in self.win_list()):
+            self.hide_overlay()
+            self.wins.activate(xid)
+
+    def cmd_win_close(self, a, done, win):
+        xid = a.get('xid')
+        if self.wins and any(w['xid'] == xid for w in self.win_list()):
+            self.wins.close(xid)
 
     def hide_overlay(self):
         if self.ov.get_visible():
@@ -2623,7 +2786,7 @@ class Shell:
         if not words:
             return
         cmd = words[0]
-        if cmd in ('launcher', 'dash', 'apps'):  # apps: Atlas's app grid
+        if cmd in ('launcher', 'dash', 'apps', 'overview'):  # apps: Atlas's app grid; overview: every open window
             self.toggle_overlay(cmd)
         elif cmd == 'open' and len(words) > 1:
             self.open_builtin(words[1], words[2] if len(words) > 2 else None)

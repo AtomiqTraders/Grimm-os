@@ -264,6 +264,31 @@ body:has(#pad:not([hidden])){border:0;border-radius:0}
 #moreGrid i{position:absolute;top:44px;width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 5px var(--accent)}
 #moreGrid.fan button{animation:more-fan .42s var(--spring) both;animation-delay:calc(var(--i) * 30ms)}
 @keyframes more-fan{from{opacity:0;transform:translate(calc(var(--dx) * -1), -26px) scale(.35) rotate(-8deg)}}
+/* ---------- overview (tap Super): every window flies from where it is into a grid; click one to go there ---------- */
+body:has(#ov:not([hidden])){border:0;border-radius:0}
+#ov{position:relative;padding:0;display:block;background:color-mix(in srgb,var(--bg) 40%,transparent);background-image:none;overflow:hidden}
+#ov .ovhint{position:absolute;left:0;right:0;top:14px;text-align:center;font-size:12.5px;color:var(--muted);pointer-events:none}
+#ov .ovempty{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--muted)}
+.ovw{position:absolute;display:flex;flex-direction:column;align-items:center;gap:8px;
+  transition:left .32s var(--spring-soft),top .32s var(--spring-soft),width .32s var(--spring-soft),opacity .2s var(--ease)}
+.ovw .pic{position:relative;border-radius:var(--r-m);overflow:hidden;background:var(--panel2);cursor:pointer;transform-origin:0 0;
+  box-shadow:0 12px 34px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent);
+  transition:transform .44s var(--spring-soft),box-shadow var(--t) var(--ease),width .32s var(--spring-soft),height .32s var(--spring-soft)}
+.ovw .pic img.shot{display:block;width:100%;height:100%;object-fit:cover}
+.ovw .pic .big{position:absolute;inset:0;display:grid;place-items:center}
+.ovw .pic .big img{width:64px;height:64px;opacity:.9}
+.ovw.min .pic{opacity:.7}
+.ovw:hover .pic,.ovw.sel .pic{box-shadow:0 14px 38px rgba(0,0,0,.5),0 0 0 2px var(--accent),var(--glow)}
+.ovw .lab{display:flex;align-items:center;gap:7px;max-width:100%;padding:4px 10px;border-radius:var(--r-pill);font-size:12.5px;
+  background:color-mix(in srgb,var(--panel) 70%,transparent);transition:opacity .25s var(--ease) .12s}
+.ovw .lab img{width:16px;height:16px;flex:none}
+.ovw .lab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovw.fly .lab{opacity:0;transition:none}
+.ovw .x{position:absolute;top:-10px;right:-10px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;z-index:2;
+  background:var(--panel);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.4);opacity:0;transition:opacity var(--t) var(--ease)}
+.ovw .x .ic{width:13px;height:13px}
+.ovw:hover .x{opacity:1}.ovw .x:hover{background:var(--bad);color:#fff}
+.ovw.gone{opacity:0}
 </style>
 </head>
 <body>
@@ -278,6 +303,7 @@ body:has(#pad:not([hidden])){border:0;border-radius:0}
 <section id="hcc" class="panel" hidden aria-label="Control Centre"></section>
 <section id="spot" class="panel" hidden aria-label="Spotlight"></section>
 <section id="pad" class="panel" hidden aria-label="All apps"></section>
+<section id="ov" class="panel" hidden aria-label="Open windows"></section>
 <section id="more" class="panel" hidden aria-label="More apps"><h3 id="moreH"></h3><div id="moreGrid"></div></section>
 
 <script src="common.js"></script>

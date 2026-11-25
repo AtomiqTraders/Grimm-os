@@ -2,6 +2,7 @@
 """Send a command to the running Grimm shell.
 
   grimmctl launcher | dash | apps   toggle the launcher, dashboard or (Atlas) the app grid
+  grimmctl overview                 every open window side by side (also: tap Super on its own)
   grimmctl open notes|calc|monitor|settings [section]
   grimmctl volume up|down|mute      (shows a popup)
   grimmctl bright up|down           screen brightness (shows a popup)

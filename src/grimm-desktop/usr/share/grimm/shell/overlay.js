@@ -275,7 +275,8 @@ function show(name) {
   const isDash = name === 'dash' || name === 'clock', cc = name === 'dash' && bar, sp = name === 'launcher' && lay === 'atlas';
   $('#launcher').hidden = name !== 'launcher' || sp; $('#dash').hidden = !isDash || cc; $('#hcc').hidden = !cc;  /* the window itself grows in (picom) */
   $('#spot').hidden = !sp; $('#pad').hidden = name !== 'apps';  /* Atlas: Spotlight and the app grid (overlay-harbor.js) */
-  $('#more').hidden = name !== 'more';
+  $('#more').hidden = name !== 'more'; $('#ov').hidden = name !== 'overview';
+  if (name === 'overview') return;  /* drawn by the 'overview' event, which comes first */
   if (name === 'more') { replay($('#moreGrid'), 'fan'); return; }
   if (sp) { openSpot(); return; }
   if (name === 'apps') { openPad(); return; }
@@ -312,6 +313,90 @@ G.on('net', drawNet);
 G.on('volume', drawVol);
 G.on('bright', drawBright);
 G.on('media', m => { mediaNow = m; hccSync(); });
+/* ---------- overview (tap Super) ---------- */
+let ov = { items: [], w: 0, h: 0, sel: 0, cols: 1 };
+const ovStill = () => document.body.classList.contains('perf') || document.body.classList.contains('calm');
+/* the grid: try every column count, keep the one where the windows come out biggest */
+function ovLayout(items, W, H) {
+  const PAD = 48, TOP = 48, GX = 36, GY = 28, LAB = 34, n = items.length;
+  const size = it => it.w && it.h ? [it.w, it.h] : [W * 0.5, H * 0.5];
+  let best = null;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols), cw = (W - 2 * PAD - (cols - 1) * GX) / cols, ch = (H - TOP - PAD - (rows - 1) * GY) / rows - LAB;
+    if (cw < 60 || ch < 40) continue;
+    const sc = items.map(it => { const [w, h] = size(it); return Math.min(cw / w, ch / h, 0.85); });
+    const area = items.reduce((s, it, i) => { const [w, h] = size(it); return s + w * h * sc[i] * sc[i]; }, 0);
+    if (!best || area > best.area) best = { cols, rows, cw, ch, sc, area };
+  }
+  if (!best) return null;
+  const { cols, rows, cw, ch, sc } = best, rects = [];
+  const gridH = rows * (ch + LAB) + (rows - 1) * GY, y0 = TOP + Math.max(0, (H - TOP - PAD - gridH) / 2);
+  for (let r = 0; r < rows; r++) {
+    const row = items.slice(r * cols, r * cols + cols), widths = row.map((it, i) => size(it)[0] * sc[r * cols + i]);
+    let x = (W - (widths.reduce((a, b) => a + b, 0) + (row.length - 1) * GX)) / 2;
+    row.forEach((it, i) => {
+      const k = r * cols + i, [w, h] = size(it), pw = w * sc[k], ph = h * sc[k];
+      rects.push({ x, y: y0 + r * (ch + LAB + GY) + (ch - ph) / 2, w: pw, h: ph }); x += pw + GX;
+    });
+  }
+  return { cols, rects };
+}
+function ovGo(i) {
+  const it = ov.items[i], card = $('#ov').children[i + 1]; if (!it) return;
+  const pic = card && card.querySelector('.pic');
+  if (pic && !ovStill() && it.w && !it.hidden) {  /* the card flies back to where its window is, then the window comes forward */
+    const r = card.rect; card.classList.add('fly');
+    pic.style.transform = `translate(${it.x - r.x}px,${it.y - r.y}px) scale(${it.w / r.w},${it.h / r.h})`;
+    setTimeout(() => G.call('win.activate', { xid: it.xid }), 190);
+  } else G.call('win.activate', { xid: it.xid });
+}
+function ovSelect(i) {
+  ov.sel = Math.max(0, Math.min(ov.items.length - 1, i));
+  [...$('#ov').querySelectorAll('.ovw')].forEach((c, j) => c.classList.toggle('sel', j === ov.sel));
+}
+function drawOverview(fresh) {
+  const box = $('#ov'), L = ovLayout(ov.items, ov.w, ov.h);
+  const hint = h('div', { class: 'ovhint', text: 'Click a window to go to it  ·  arrows and Enter  ·  Esc or Super to close' });
+  if (!ov.items.length || !L) { box.replaceChildren(hint, h('div', { class: 'ovempty', text: 'No windows are open.' })); return; }
+  ov.cols = L.cols;
+  if (!fresh && box.children.length === ov.items.length + 2) {  /* a window was closed: the rest glide to their new places */
+    [...box.querySelectorAll('.ovw')].forEach((c, i) => { const r = L.rects[i]; c.rect = r; Object.assign(c.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px' });
+      Object.assign(c.querySelector('.pic').style, { width: r.w + 'px', height: r.h + 'px' }); });
+    return;
+  }
+  const cards = ov.items.map((it, i) => {
+    const r = L.rects[i];
+    const pic = h('div', { class: 'pic', onclick: () => ovGo(i) }, it.thumb ? h('img', { class: 'shot', alt: '', src: it.thumb }) : h('div', { class: 'big' }, h('img', { alt: '', src: it.icon })));
+    Object.assign(pic.style, { width: r.w + 'px', height: r.h + 'px' });
+    const card = h('div', { class: 'ovw' + (it.hidden ? ' min' : ''), title: it.title }, pic,
+      h('div', { class: 'lab' }, h('img', { alt: '', src: it.icon }), h('span', { text: it.title || it.app })),
+      h('button', { class: 'x', 'aria-label': 'Close ' + (it.title || it.app), onclick: e => { e.stopPropagation(); ovClose(i); } }, icon('x')));
+    card.rect = r; Object.assign(card.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px' });
+    if (!ovStill() && it.w && !it.hidden) {  /* start where the window is, then fly into the grid */
+      card.classList.add('fly'); pic.style.transition = 'none';
+      pic.style.transform = `translate(${it.x - r.x}px,${it.y - r.y}px) scale(${it.w / r.w},${it.h / r.h})`;
+    } else if (!ovStill()) card.classList.add('g-zoom');
+    return card;
+  });
+  box.replaceChildren(hint, ...cards, h('i', { hidden: true }));
+  requestAnimationFrame(() => requestAnimationFrame(() => cards.forEach(c => { const p = c.querySelector('.pic');
+    p.style.transition = ''; p.style.transform = ''; c.classList.remove('fly'); })));
+  ovSelect(Math.max(0, ov.items.findIndex(it => it.active)));
+}
+function ovClose(i) {
+  const it = ov.items[i]; if (!it) return;
+  G.call('win.close', { xid: it.xid });
+  const card = $('#ov').querySelectorAll('.ovw')[i]; card.classList.add('gone');
+  setTimeout(() => { card.remove(); ov.items.splice(i, 1); if (!ov.items.length) { hide(); return; } drawOverview(false); ovSelect(Math.min(ov.sel, ov.items.length - 1)); }, 200);
+}
+G.on('overview', d => { ov = { items: d.items || [], w: d.w, h: d.h, sel: 0, cols: 1 }; drawOverview(true); });
+document.addEventListener('keydown', e => {
+  if ($('#ov').hidden || !ov.items.length) return;
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: ov.cols, ArrowUp: -ov.cols, Tab: e.shiftKey ? -1 : 1 }[e.key];
+  if (step) { ovSelect(ov.sel + step); e.preventDefault(); } else if (e.key === 'Enter') ovGo(ov.sel);
+});
+$('#ov').addEventListener('click', e => { if (e.target === $('#ov')) hide(); });  /* a click on the empty space closes it */
+
 /* the dock's "+N" panel: the apps that did not fit, each flying out of the button's corner in turn */
 G.on('more', items => {
   $('#moreH').textContent = items.length + (items.length === 1 ? ' more app' : ' more apps');
