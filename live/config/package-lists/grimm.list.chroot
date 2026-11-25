@@ -99,6 +99,10 @@ openbox
 fonts-inter
 fonts-dejavu-core
 fonts-noto-color-emoji
+# every language shows as text, not boxes: Chinese, Japanese and Korean (noto-cjk); Hindi and the other Indian scripts,
+# Arabic, Thai and dozens more, plus Noto Sans Math for the styled letters people paste (noto-core)
+fonts-noto-core
+fonts-noto-cjk
 papirus-icon-theme
 # SVG support for GTK: without it every Papirus icon fails (blank or blurry icons)
 librsvg2-common
